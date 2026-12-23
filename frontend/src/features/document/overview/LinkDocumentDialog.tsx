@@ -17,11 +17,12 @@ export interface LinkDocumentDialogProps {
   onClose: () => void;
   /** Documents not offered: this one and those already linked. */
   exclude: readonly string[];
-  onPick: (id: string) => void;
+  onPick: (id: string, name: string) => void;
+  title?: string;
 }
 
 /** Finds the document to link by name or content. */
-export function LinkDocumentDialog({ isOpen, onClose, exclude, onPick }: LinkDocumentDialogProps) {
+export function LinkDocumentDialog({ isOpen, onClose, exclude, onPick, title }: LinkDocumentDialogProps) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState<Match[] | null>(null);
@@ -56,7 +57,7 @@ export function LinkDocumentDialog({ isOpen, onClose, exclude, onPick }: LinkDoc
   const shown = matches?.filter((m) => !exclude.includes(m.id)).slice(0, MAX_RESULTS);
 
   return (
-    <Dialog isOpen={isOpen} onOpenChange={(open) => !open && onClose()} title={t('knowledge.linkTitle', 'Link another document')}>
+    <Dialog isOpen={isOpen} onOpenChange={(open) => !open && onClose()} title={title ?? t('knowledge.linkTitle', 'Link another document')}>
       <div className={styles.form}>
         <SearchField
           aria-label={t('knowledge.linkSearch', 'Find a document')}
@@ -70,7 +71,7 @@ export function LinkDocumentDialog({ isOpen, onClose, exclude, onPick }: LinkDoc
           <ul className={styles.list}>
             {shown.map((match) => (
               <li key={match.id}>
-                <Button variant="ghost" className={styles.match} onPress={() => onPick(match.id)}>
+                <Button variant="ghost" className={styles.match} onPress={() => onPick(match.id, match.name)}>
                   <TruncatedText>{match.name}</TruncatedText>
                 </Button>
               </li>

@@ -1,7 +1,15 @@
 import type { ReactNode } from 'react';
-import { Cloud, Download, Home, LibraryIcon, Search, Settings } from '../../ui/icons';
+import { Business, Cloud, Download, Group, Home, LibraryIcon, Search, Settings } from '../../ui/icons';
 
-export type DestinationId = 'home' | 'search' | 'library' | 'intake' | 'sources' | 'settings';
+export type DestinationId =
+  | 'home'
+  | 'search'
+  | 'library'
+  | 'people'
+  | 'organizations'
+  | 'intake'
+  | 'sources'
+  | 'settings';
 
 export interface Destination {
   id: DestinationId;
@@ -50,6 +58,24 @@ export const DESTINATIONS: readonly Destination[] = [
     icon: <LibraryIcon fontSize="inherit" />,
     matches: ['/documents'],
     inTabBar: true,
+  },
+  {
+    id: 'people',
+    labelKey: 'shell.nav.people',
+    fallback: 'People',
+    path: '/people',
+    icon: <Group fontSize="inherit" />,
+    matches: ['/people'],
+    inTabBar: false,
+  },
+  {
+    id: 'organizations',
+    labelKey: 'shell.nav.organizations',
+    fallback: 'Organisations',
+    path: '/organizations',
+    icon: <Business fontSize="inherit" />,
+    matches: ['/organizations'],
+    inTabBar: false,
   },
   {
     id: 'intake',

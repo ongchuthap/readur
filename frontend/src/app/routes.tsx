@@ -27,6 +27,8 @@ const Search = lazy(async (): Promise<{ default: ComponentType }> => {
 const Shared = lazy(() => import('../features/document/SharedRoute'));
 const Intake = lazy(() => import('../features/intake'));
 const Sources = lazy(() => import('../features/sources'));
+const People = lazy(() => import('../features/parties/PeopleRoute'));
+const Organizations = lazy(() => import('../features/parties/OrganizationsRoute'));
 const Settings = lazy(() => import('../features/settings'));
 const Login = lazy(() => import('../features/auth/LoginRoute'));
 const Callback = lazy(() => import('../features/auth/CallbackRoute'));
@@ -94,6 +96,8 @@ export function AppRoutes() {
         <Route path="/search" element={<SearchEntry />} />
         <Route path="/intake" element={<Intake />} />
         <Route path="/sources" element={<Sources />} />
+        <Route path="/people" element={<People />} />
+        <Route path="/organizations" element={<Organizations />} />
         <Route path="/settings/:section?" element={<Settings />} />
         {LEGACY_ROUTES.map(({ from, to }) => (
           <Route key={from} path={from} element={<LegacyRedirect to={to} />} />

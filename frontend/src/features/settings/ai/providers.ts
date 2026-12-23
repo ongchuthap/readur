@@ -20,6 +20,8 @@ export function toSave(p: AiProviderResponse): SaveAiProvider {
     auto_analyze: p.auto_analyze,
     auto_rename: p.auto_rename,
     create_labels: p.create_labels,
+    extract_facts: p.extract_facts,
+    send_private: p.send_private,
     max_input_chars: p.max_input_chars,
     concurrency: p.concurrency,
   };

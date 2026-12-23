@@ -18,6 +18,8 @@ const NEW: SaveAiProvider = {
   auto_analyze: true,
   auto_rename: false,
   create_labels: true,
+  extract_facts: true,
+  send_private: false,
   max_input_chars: DEFAULT_CHARS,
   concurrency: 1,
 };
@@ -149,6 +151,10 @@ export function ProviderDialog({ isOpen, onClose, provider, onSaved }: ProviderD
           <Switch label={t('settings.ai.auto', 'Analyse new documents automatically')} isSelected={form.auto_analyze} onChange={(v) => set('auto_analyze', v)} />
           <Switch label={t('settings.ai.rename', 'Rename documents automatically')} description={t('settings.ai.renameHint', 'Otherwise the name is only suggested. Names you typed are never replaced.')} isSelected={form.auto_rename} onChange={(v) => set('auto_rename', v)} />
           <Switch label={t('settings.ai.createLabels', 'Create new labels')} description={t('settings.ai.createLabelsHint', 'Otherwise only labels you already have are assigned.')} isSelected={form.create_labels} onChange={(v) => set('create_labels', v)} />
+          <Switch label={t('settings.ai.extractFacts', 'Look for facts about people and organisations')} description={t('settings.ai.extractFactsHint', 'A second question per document. What it finds waits for your approval.')} isSelected={form.extract_facts} onChange={(v) => set('extract_facts', v)} />
+          {isRemote(form.kind, form.base_url) ? (
+            <Switch label={t('settings.ai.sendPrivate', 'Also send private papers')} description={t('settings.ai.sendPrivateHint', 'Identity papers, health records and bank statements are otherwise kept from this provider and not analysed.')} isSelected={form.send_private} onChange={(v) => set('send_private', v)} />
+          ) : null}
         </div>
         {error ? <Notice tone="danger">{error}</Notice> : null}
       </form>

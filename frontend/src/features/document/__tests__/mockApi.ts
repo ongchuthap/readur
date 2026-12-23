@@ -53,6 +53,14 @@ export function createApiMock() {
       unlink: vi.fn(),
     },
     groupService: { list: vi.fn(), addDocuments: vi.fn(), removeDocument: vi.fn() },
+    partyService: {
+      catalogue: vi.fn(() => new Promise<never>(() => undefined)),
+      ofDocument: vi.fn(() => new Promise<never>(() => undefined)),
+      link: vi.fn(),
+      unlink: vi.fn(),
+      list: vi.fn(),
+      settle: vi.fn(),
+    },
     searchService: { enhancedSearch: vi.fn() },
     apiErrorMessage: () => undefined,
     sharedLinksPublicService: {

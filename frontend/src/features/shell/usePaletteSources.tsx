@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { useDocumentDrawer } from '../document/drawer/DocumentDrawerContext';
 import { useTranslation } from 'react-i18next';
 import type { CommandItem, CommandSource } from '../../ui';
-import { Description, History, Search } from '../../ui/icons';
-import { documentService } from '../../services/api';
+import { Business, Description, History, Person, Search } from '../../ui/icons';
+import { documentService, partyService } from '../../services/api';
+import { partyHref } from '../parties/party';
 import { DESTINATIONS, INTAKE_SECTIONS, SETTINGS_SECTIONS, SOURCES_SECTIONS } from './destinations';
 import { readRecentSearches, saveRecentSearch } from './recentSearches';
 
 export const DOCUMENT_RESULT_LIMIT = 8;
+export const PARTY_RESULT_LIMIT = 5;
 
 const matches = (text: string, query: string) =>
   text.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
@@ -105,6 +107,27 @@ export function usePaletteSources(): CommandSource[] {
       },
     };
 
+    const parties: CommandSource = {
+      id: 'parties',
+      label: t('shell.palette.parties', 'People and organisations'),
+      search: async (q) => {
+        const query = q.trim();
+        if (!query) return [];
+        try {
+          const res = await partyService.list({ query, limit: PARTY_RESULT_LIMIT });
+          return res.data.parties.map((party) => ({
+            id: party.id,
+            title: party.name,
+            subtitle: party.description ?? undefined,
+            icon: party.kind === 'person' ? <Person fontSize="inherit" /> : <Business fontSize="inherit" />,
+            onSelect: () => navigate(partyHref(party)),
+          }));
+        } catch {
+          return [];
+        }
+      },
+    };
+
     const recent: CommandSource = {
       id: 'recent',
       label: t('shell.palette.recent', 'Recent searches'),
@@ -123,6 +146,6 @@ export function usePaletteSources(): CommandSource[] {
           })),
     };
 
-    return [navigation, documents, recent];
+    return [navigation, documents, parties, recent];
   }, [navigate, t]);
 }

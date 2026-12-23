@@ -82,12 +82,30 @@ describe('AppShell layout', () => {
 });
 
 describe('primary navigation', () => {
-  it('shows the six destinations in order', () => {
+  it('shows the destinations in order', () => {
     renderShell();
     const nav = screen.getByRole('navigation', { name: 'Main' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((l) => l.textContent)).toEqual(['Home', 'Advanced search', 'Library', 'Intake', 'Sources', 'Settings']);
-    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/home', '/search', '/documents', '/intake', '/sources', '/settings']);
+    expect(links.map((l) => l.textContent)).toEqual([
+      'Home',
+      'Advanced search',
+      'Library',
+      'People',
+      'Organisations',
+      'Intake',
+      'Sources',
+      'Settings',
+    ]);
+    expect(links.map((l) => l.getAttribute('href'))).toEqual([
+      '/home',
+      '/search',
+      '/documents',
+      '/people',
+      '/organizations',
+      '/intake',
+      '/sources',
+      '/settings',
+    ]);
   });
 
   it.each([
@@ -95,6 +113,7 @@ describe('primary navigation', () => {
     ['/documents', 'Library'],
     ['/documents/abc', 'Library'],
     ['/search', 'Advanced search'],
+    ['/organizations', 'Organisations'],
     ['/intake', 'Intake'],
     ['/settings/labels', 'Settings'],
   ])('marks the current destination for %s', (path, name) => {
@@ -230,7 +249,7 @@ describe('language menu', () => {
     await user.click(screen.getByRole('button', { name: 'Change language' }));
     const menu = await screen.findByRole('menu');
     const items = within(menu).getAllByRole('menuitemradio');
-    expect(items.map((i) => i.textContent)).toEqual(['English', 'Español', 'Deutsch', 'Français']);
+    expect(items.map((i) => i.textContent)).toEqual(['English', 'Español', 'Deutsch', 'Français', 'Tiếng Việt']);
     expect(within(menu).getByRole('menuitemradio', { name: 'English' })).toHaveAttribute('aria-checked', 'true');
     await user.click(within(menu).getByRole('menuitemradio', { name: 'Deutsch' }));
     expect(change).toHaveBeenCalledWith('de');

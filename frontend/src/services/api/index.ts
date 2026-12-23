@@ -25,5 +25,6 @@ export * from './apiKeys';
 export * from './labels';
 export * from './groups';
 export * from './knowledge';
+export * from './parties';
 export * from './ignoredFiles';
 export * from './types';

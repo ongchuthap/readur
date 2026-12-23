@@ -6,6 +6,7 @@ import type { DocumentKnowledge, DocumentLink } from '../../../types/generated';
 import { Button, Card, Facts, IconButton, Notice, Skeleton, StatusMark, TruncatedText, useToast } from '../../../ui';
 import { AutoFixHigh, Close, CreateNewFolder, Edit, Add } from '../../../ui/icons';
 import { AddToGroupDialog, flattenGroups, notifyGroupsChanged, useGroups } from '../../groups';
+import { DocumentParties } from '../../parties';
 import { useDocumentDrawer } from '../drawer/DocumentDrawerContext';
 import { EditDetailsDialog } from './EditDetailsDialog';
 import { LinkDocumentDialog } from './LinkDocumentDialog';
@@ -42,10 +43,13 @@ export function DocumentOverview({ state, onRenamed }: DocumentOverviewProps) {
 
 function Loaded({ knowledge, state, onRenamed }: DocumentOverviewProps & { knowledge: DocumentKnowledge }) {
   const { t } = useTranslation();
-  const { profile, entities } = knowledge;
+  const { profile } = knowledge;
+  // People and organisations have a section of their own.
+  const entities = knowledge.entities.filter((e) => e.kind !== 'person' && e.kind !== 'organization');
   return (
     <div className={styles.overview}>
       <About knowledge={knowledge} state={state} onRenamed={onRenamed} />
+      <DocumentParties documentId={profile.document_id} version={profile.analyzed_at} />
       <Links knowledge={knowledge} state={state} />
       <Groups knowledge={knowledge} refresh={state.refresh} />
       {entities.length > 0 ? (

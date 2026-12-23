@@ -45,7 +45,8 @@ const knowledge = (profile: Partial<DocumentProfile> = {}, rest: Partial<Documen
 
 async function openOverview() {
   renderDrawer();
-  await screen.findByRole('dialog', { name: 'invoice.pdf' });
+  // The first test also loads the drawer's code.
+  await screen.findByRole('dialog', { name: 'invoice.pdf' }, { timeout: 5000 });
   await userEvent.click(screen.getByRole('tab', { name: 'Overview' }));
 }
 

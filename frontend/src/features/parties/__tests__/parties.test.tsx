@@ -1,0 +1,276 @@
+import type { ReactNode } from 'react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import '../../../test/test-utils';
+import { partyService } from '../../../services/api';
+import type { Mention, PartyCatalogue, PartyFact, PartyRecord, PartyReview } from '../../../types/generated';
+import { ToastProvider } from '../../../ui';
+import { forgetCatalogue } from '../catalogue';
+import { DocumentParties } from '../DocumentParties';
+import { PartiesPage } from '../PartiesPage';
+
+vi.mock('../../../services/api', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  partyService: Object.fromEntries(
+    [
+      'catalogue', 'list', 'get', 'create', 'rename', 'delete', 'documents', 'addFact', 'updateFact', 'deleteFact',
+      'decide', 'ofDocument', 'link', 'unlink', 'review', 'settle', 'merge', 'separate', 'markDistinct', 'dates',
+      'export', 'import',
+    ].map((name) => [name, vi.fn()]),
+  ),
+}));
+
+const m = vi.mocked(partyService);
+const answer = <T,>(data: T) => ({ data }) as never;
+
+const field = (key: string, shape: string, en: string, rest = {}) => ({
+  key, kind: 'person', group: 'person.1', shape, vi: `${en} (vi)`, en, hint: null, many: false, core: false, secret: false, ai: false, inverse: null, ...rest,
+});
+const CATALOGUE = {
+  roles: [{ key: 'issuer', vi: 'Bên ban hành', en: 'Issuer' }, { key: 'party_b', vi: 'Bên B', en: 'Party B' }],
+  groups: [{ key: 'person.1', kind: 'person', vi: 'Danh tính', en: 'Identity' }],
+  fields: [
+    field('birth.date', 'date', 'Date of birth', { core: true }),
+    field('phone', 'contact', 'Phone', { many: true, core: true }),
+    field('id.national', 'id', 'ID card', { secret: true }),
+    field('id.passport', 'id', 'Passport', { secret: true }),
+    field('rel.father', 'relation', 'Father'),
+    field('rel.mother', 'relation', 'Mother'),
+    field('marriage', 'event', 'Marriage'),
+  ],
+} as unknown as PartyCatalogue;
+
+const AN = { id: 'p-1', kind: 'person' as const, name: 'Nguyễn Văn An' };
+const fact = (id: string, key: string, rest: Partial<PartyFact>): PartyFact => ({
+  id, party: AN, field: key, label: null, value: '', related: null, start: null, start_min: null, start_max: null, end: null,
+  end_min: null, end_max: null, place: null, number: null, issuer: null, note: null, document: null, quote: null,
+  origin: 'user', status: 'accepted', masked: false, warning: null, created_at: '', updated_at: '', ...rest,
+});
+const ID_CARD = fact('f-id', 'id.national', { value: '••••123', masked: true, end: '1/1/2031', warning: 'id_birth_year' });
+const record = (rest: Partial<PartyRecord> = {}): PartyRecord => ({
+  ...AN,
+  life: { born: '12/3/1985', died: null, age: 41, deceased: false, memorial_lunar: null, next_memorial: null },
+  facts: [
+    fact('f-born', 'birth.date', { start: '12/3/1985', start_min: '1985-03-12', start_max: '1985-03-12', document: { id: 'd-2', name: 'ks.pdf' } }),
+    ID_CARD,
+    fact('f-id2', 'id.passport', { value: '••••567', start: '20/1/2017', start_min: '2017-01-20', start_max: '2017-01-20' }),
+    fact('f-dad', 'rel.father', { value: 'Nguyễn Văn Bình', related: { id: 'p-9', kind: 'person', name: 'Nguyễn Văn Bình' } }),
+    fact('f-wed', 'marriage', { value: 'Đăng ký kết hôn', start: '2010', start_min: '2010-01-01', start_max: '2010-12-31', place: 'Hà Nội' }),
+    fact('f-new', 'phone', {
+      value: '0912345678', status: 'proposed', origin: 'ai', quote: 'ĐT: 0912345678', document: { id: 'd-1', name: 'don.pdf' },
+    }),
+  ],
+  incoming: [
+    { fact_id: 'f-son', field: 'rel.father', party: { id: 'p-2', kind: 'person', name: 'Nguyễn Văn Bi' }, label: { vi: 'Con', en: 'Child' }, value: '', start: null, end: null },
+  ],
+  merged: [],
+  document_count: 1,
+  created_at: '',
+  updated_at: '',
+  ...rest,
+});
+const MENTION: Mention = {
+  kind: 'person', name: 'Trần Thị Cúc', document_count: 7, documents: [{ id: 'd-9', name: 'hopdong.pdf' }],
+  roles: ['party_b'], numbers: [], candidates: [{ id: 'p-3', kind: 'person', name: 'Cúc Trần' }],
+};
+const REVIEW: PartyReview = {
+  mentions: [MENTION], mention_total: 1, proposals: [], proposal_total: 0,
+  duplicates: [{ first: AN, second: { id: 'p-4', kind: 'person', name: 'Anh An' }, reason: '0912345678' }],
+};
+
+function Url() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="url">{pathname + search}</output>;
+}
+
+function show(children: ReactNode, path = '/people') {
+  return render(
+    <ToastProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="*" element={<>{children}<Url /></>} />
+        </Routes>
+      </MemoryRouter>
+    </ToastProvider>,
+  );
+}
+const page = (path?: string) => show(<PartiesPage kind="person" />, path);
+const drawer = async () => {
+  const panel = await screen.findByRole('dialog', { name: AN.name });
+  await within(panel).findByRole('switch', { name: 'Show every field' });
+  return panel;
+};
+
+beforeEach(() => {
+  forgetCatalogue();
+  m.catalogue.mockResolvedValue(answer(CATALOGUE));
+  m.review.mockResolvedValue(answer(REVIEW));
+  m.get.mockResolvedValue(answer(record()));
+  m.list.mockResolvedValue(
+    answer({
+      parties: [{ ...AN, description: 'Bác sĩ', photo_document_id: null, birth_date: '12/3/1985', death_date: null, document_count: 1, proposed_count: 1, updated_at: '2026-12-01T00:00:00Z' }],
+      total: 1,
+    }),
+  );
+});
+
+describe('people', () => {
+  it('lists records and opens one in the drawer', async () => {
+    page();
+    await userEvent.click(await screen.findByRole('row', { name: /Nguyễn Văn An/ }));
+    expect(await drawer()).toBeInTheDocument();
+    expect(screen.getByTestId('url')).toHaveTextContent('/people?party=p-1');
+    expect(m.list).toHaveBeenCalledWith({ kind: 'person', query: undefined, limit: 50, offset: 0 });
+  });
+
+  it('stays behind a document the page was reloaded with', async () => {
+    page('/people?party=p-1&document=d-1');
+    await waitFor(() => expect(m.get).toHaveBeenCalled());
+    await screen.findByRole('row', { name: /Nguyễn Văn An/ });
+    expect(screen.queryByRole('dialog', { name: AN.name })).toBeNull();
+  });
+
+  it('offers a first record when there is none', async () => {
+    m.list.mockResolvedValue(answer({ parties: [], total: 0 }));
+    m.create.mockResolvedValue(answer(record()));
+    page();
+    expect(await screen.findByText('No people yet')).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: 'New person' })[0]);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Full name' }), 'Nguyễn Văn An');
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+    expect(m.create).toHaveBeenCalledWith({ kind: 'person', name: 'Nguyễn Văn An' });
+    expect(await drawer()).toBeInTheDocument();
+  });
+
+  it('says what a number does not agree with, and shows it only when asked', async () => {
+    page('/people?party=p-1');
+    const panel = await drawer();
+    expect(within(panel).getByText('••••123')).toBeInTheDocument();
+    expect(within(panel).getByText(/does not match the year of birth/)).toBeInTheDocument();
+    // A date says when; the document it was read in is only its source.
+    expect(within(panel).getByText('Date of birth').nextSibling).toHaveTextContent('12/3/1985');
+    expect(within(panel).getByText('expires 1/1/2031')).toBeInTheDocument();
+    m.get.mockResolvedValue(answer(record({ facts: [{ ...ID_CARD, value: '001085000123', masked: false }] })));
+    await userEvent.click(within(panel).getByRole('button', { name: 'Show secret values' }));
+    expect(await within(panel).findByText('001085000123')).toBeInTheDocument();
+    expect(m.get).toHaveBeenLastCalledWith('p-1', true);
+  });
+
+  it('reads a masked value in full before it is edited', async () => {
+    page('/people?party=p-1');
+    const panel = await drawer();
+    m.get.mockResolvedValue(answer(record({ facts: [{ ...ID_CARD, value: '001085000123', masked: false }] })));
+    m.updateFact.mockResolvedValue(answer(record()));
+    await userEvent.click(within(panel).getByRole('button', { name: 'Edit ID card' }));
+    const number = await screen.findByRole('textbox', { name: 'Number' });
+    expect(number).toHaveValue('001085000123');
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Expires on' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(m.updateFact).toHaveBeenCalledWith('f-id', expect.objectContaining({ value: '001085000123', end: null, place: null }));
+  });
+
+  it('records a fact with only what was typed', async () => {
+    m.addFact.mockResolvedValue(answer(record()));
+    page('/people?party=p-1');
+    const panel = await drawer();
+    await userEvent.click(within(panel).getByRole('button', { name: 'Phone' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Value' }), '0987654321');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(m.addFact).toHaveBeenCalledWith('p-1', { field: 'phone', value: '0987654321' });
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Value' })).toBeNull());
+  });
+
+  it('shows every field when asked', async () => {
+    page('/people?party=p-1');
+    const panel = await drawer();
+    expect(within(panel).queryByRole('button', { name: 'Mother' })).toBeNull();
+    await userEvent.click(within(panel).getByRole('switch', { name: 'Show every field' }));
+    expect(within(panel).getByRole('button', { name: 'Mother' })).toBeInTheDocument();
+  });
+
+  it('records a proposed fact, quoting the document', async () => {
+    m.decide.mockResolvedValue(answer(1));
+    page('/people?party=p-1');
+    const panel = await drawer();
+    const found = within(panel).getByRole('region', { name: 'Found in documents, not checked' });
+    expect(found).toHaveTextContent('ĐT: 0912345678');
+    await userEvent.click(within(found).getByRole('button', { name: 'Record Phone' }));
+    expect(m.decide).toHaveBeenCalledWith(['f-new'], true);
+  });
+
+  it('puts a life in order and shows relations from both sides', async () => {
+    page('/people?party=p-1');
+    const panel = await drawer();
+    await userEvent.click(within(panel).getByRole('tab', { name: 'Timeline' }));
+    const events = within(within(panel).getByRole('tabpanel')).getAllByRole('listitem');
+    expect(events.map((e) => e.textContent)).toEqual([
+      '12/3/1985Date of birth',
+      '2010MarriageĐăng ký kết hônHà Nộiaged about 25',
+      '20/1/2017Passport••••567aged 31',
+    ]);
+    await userEvent.click(within(panel).getByRole('tab', { name: 'Relations' }));
+    expect(within(panel).getByRole('tabpanel')).toHaveTextContent('FatherNguyễn Văn BìnhChildNguyễn Văn Bi');
+  });
+
+  it('settles names and look-alikes', async () => {
+    m.settle.mockResolvedValue(answer(record()));
+    m.merge.mockResolvedValue(answer(record()));
+    page('/people?view=review');
+    const names = await screen.findByRole('region', { name: 'Names without a record' });
+    expect(names).toHaveTextContent('Party B');
+    expect(names).toHaveTextContent('and 6 more');
+    await userEvent.click(within(names).getByRole('button', { name: 'It is Cúc Trần' }));
+    expect(m.settle).toHaveBeenCalledWith({ kind: 'person', name: 'Trần Thị Cúc', action: 'link', party_id: 'p-3' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Merge…' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Anh An' }));
+    expect(m.merge).toHaveBeenCalledWith('p-4', 'p-1');
+  });
+
+  it('lists the days coming up', async () => {
+    m.dates.mockResolvedValue(
+      answer([{ date: '2027-02-06', kind: 'memorial', party: AN, fact_id: 'f', field: 'death.date', years: 5, lunar: '29/12' }]),
+    );
+    page('/people?view=dates');
+    expect(await screen.findByText('Death anniversary · 29/12 in the lunar calendar · 5 years')).toBeInTheDocument();
+    expect(m.dates).toHaveBeenCalledWith('person', 90);
+  });
+
+  it('reads an address book and says what was left out', async () => {
+    m.import.mockResolvedValue(answer({ created: 2, updated: 1, facts_added: 5, skipped: ['Card 3 has no name'] }));
+    page();
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Import address book' }));
+    const input = screen.getByLabelText('Choose file', { selector: 'input' });
+    await userEvent.upload(input, new File(['BEGIN:VCARD'], 'a.vcf', { type: 'text/vcard' }));
+    expect(await screen.findByText('2 new records, 1 already there, 5 facts added')).toBeInTheDocument();
+    expect(screen.getByText('Card 3 has no name')).toBeInTheDocument();
+  });
+});
+
+describe('the parties of a document', () => {
+  it('names them with their role and links another', async () => {
+    m.ofDocument.mockResolvedValue(
+      answer({
+        parties: [{ party: AN, roles: ['issuer'], printed_name: 'Ng. V. An', origin: 'auto', reason: '001085000123' }],
+        unsettled: [MENTION],
+      }),
+    );
+    m.link.mockResolvedValue(answer(null));
+    show(<DocumentParties documentId="d-1" />);
+    const block = await screen.findByRole('region', { name: 'People and organisations' });
+    expect(within(block).getByRole('link', { name: AN.name })).toHaveAttribute('href', '/people?party=p-1');
+    expect(block).toHaveTextContent('Issuer · printed as “Ng. V. An” · recognised by 001085000123');
+    expect(block).toHaveTextContent('Trần Thị Cúc');
+
+    m.list.mockResolvedValue(answer({ parties: [{ id: 'p-5', kind: 'organization', name: 'EVN' }], total: 1 }));
+    await userEvent.click(within(block).getByRole('button', { name: 'Add' }));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Find a record' }), 'evn');
+    await userEvent.click(await screen.findByRole('button', { name: 'EVN' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Party B' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(m.link).toHaveBeenCalledWith('d-1', 'p-5', ['party_b']);
+  });
+});

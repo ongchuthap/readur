@@ -1,0 +1,167 @@
+.page,
+.stack,
+.form,
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.panel {
+  padding-top: var(--s-4);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--fg-2);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-family: var(--font-data);
+  font-size: var(--fs-sm);
+  color: var(--fg-meta);
+}
+
+.search {
+  max-width: 420px;
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.rowMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wrapRow {
+  flex-wrap: wrap;
+}
+
+/* A decision row keeps its words readable before its buttons sit beside them. */
+.wrapRow > .rowMain {
+  flex-basis: 240px;
+}
+
+.label {
+  font-size: var(--fs-sm);
+  color: var(--fg-meta);
+}
+
+.value {
+  font-size: var(--fs-md);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.strong {
+  font-weight: 500;
+}
+
+.link {
+  min-width: 0;
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.quote {
+  margin: 0;
+  padding-left: var(--s-2);
+  border-left: 2px solid var(--line-strong);
+  font-size: var(--fs-sm);
+  color: var(--fg-2);
+  overflow-wrap: anywhere;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--s-4);
+}
+
+.roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: var(--s-2);
+}
+
+.match {
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+}
+
+.profile {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.when {
+  flex: none;
+  width: 104px;
+  padding-top: 1px;
+  font-family: var(--font-data);
+  font-size: var(--fs-sm);
+  color: var(--fg-meta);
+}

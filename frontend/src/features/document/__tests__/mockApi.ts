@@ -45,6 +45,16 @@ export function createApiMock() {
     sourcesService: {
       list: vi.fn(),
     },
+    knowledgeService: {
+      get: vi.fn(),
+      update: vi.fn(),
+      analyze: vi.fn(),
+      link: vi.fn(),
+      unlink: vi.fn(),
+    },
+    groupService: { list: vi.fn(), addDocuments: vi.fn(), removeDocument: vi.fn() },
+    searchService: { enhancedSearch: vi.fn() },
+    apiErrorMessage: () => undefined,
     sharedLinksPublicService: {
       getMetadata: vi.fn(),
       verifyPassword: vi.fn(),
@@ -72,6 +82,8 @@ export function primeApi(m: ApiMock) {
   m.labelService.setDocumentLabels.mockResolvedValue({ data: {} });
   m.sharedLinksService.listByDocument.mockResolvedValue({ data: [] });
   m.sourcesService.list.mockResolvedValue({ data: [] });
+  m.knowledgeService.get.mockRejectedValue(new Error('none'));
+  m.groupService.list.mockResolvedValue({ data: [] });
   window.localStorage.clear();
 }
 

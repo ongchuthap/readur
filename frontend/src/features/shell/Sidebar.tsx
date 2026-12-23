@@ -6,7 +6,7 @@ import { HOME_PATH, type DestinationId } from './destinations';
 import { LanguageMenu } from './LanguageMenu';
 import { PrimaryNav } from './PrimaryNav';
 import { SearchTrigger } from './SearchTrigger';
-import { CollectionsList, SourcesList } from './SidebarLists';
+import { CollectionsList, GroupsList, SourcesList } from './SidebarLists';
 import { SyncedReadout } from './SyncedReadout';
 import { ThemeToggle } from './ThemeToggle';
 import { UserMenu } from './UserMenu';
@@ -39,6 +39,7 @@ export function Sidebar({ onOpenPalette, labels, sources, lastSynced, counts, sh
       </div>
       <div className={styles.scroll}>
         <PrimaryNav variant="side" label={t('shell.nav.label', 'Main')} counts={counts} />
+        <GroupsList />
         <CollectionsList labels={labels} />
         <SourcesList sources={sources} aside={<SyncedReadout last={lastSynced} />} />
       </div>

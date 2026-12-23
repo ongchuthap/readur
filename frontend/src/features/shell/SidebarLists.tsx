@@ -1,9 +1,11 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { LabelResponse, SourceResponse } from '../../services/api';
-import { SourceTile } from '../../ui';
+import { IconButton, SourceTile } from '../../ui';
+import { CreateNewFolder, Folder } from '../../ui/icons';
 import { cx } from '../../ui/shared/FieldParts';
+import { GroupDialog, useGroups, visibleNodes } from '../groups';
 import { swatchStyle } from '../labels/labelData';
 import { topCollections } from './useCollections';
 import styles from './Sidebar.module.css';
@@ -34,15 +36,18 @@ interface ItemProps {
   mark: ReactNode;
   name: string;
   trailing?: ReactNode;
+  /** Levels to indent a nested item. */
+  depth?: number;
 }
 
-function SidebarItem({ to, isCurrent, mark, name, trailing }: ItemProps) {
+function SidebarItem({ to, isCurrent, mark, name, trailing, depth = 0 }: ItemProps) {
   return (
     <li>
       <Link
         to={to}
         className={cx(styles.item, isCurrent && styles.itemCurrent)}
         aria-current={isCurrent ? 'page' : undefined}
+        style={depth ? ({ '--depth': depth } as CSSProperties) : undefined}
       >
         {mark}
         <span className={styles.itemName} title={name}>
@@ -51,6 +56,53 @@ function SidebarItem({ to, isCurrent, mark, name, trailing }: ItemProps) {
         {trailing}
       </Link>
     </li>
+  );
+}
+
+export const groupPath = (id: string) => `/documents?group=${encodeURIComponent(id)}`;
+
+/** The user's groups: the top level, unfolded down to the group on screen. */
+export function GroupsList() {
+  const { t } = useTranslation();
+  const { pathname, search } = useLocation();
+  const [creating, setCreating] = useState(false);
+  const groups = useGroups();
+  const current = pathname === '/documents' ? new URLSearchParams(search).get('group') : null;
+  const shown = visibleNodes(groups ?? [], current);
+
+  return (
+    <SidebarList
+      title={t('groups.title', 'Groups')}
+      aside={
+        <IconButton
+          size="sm"
+          label={t('groups.new', 'New group')}
+          icon={<CreateNewFolder fontSize="inherit" />}
+          onPress={() => setCreating(true)}
+        />
+      }
+    >
+      {groups && shown.length === 0 ? (
+        <li className={styles.empty}>{t('groups.empty', 'No groups yet')}</li>
+      ) : null}
+      {shown.map(({ group, depth }) => (
+        <SidebarItem
+          key={group.id}
+          to={groupPath(group.id)}
+          isCurrent={current === group.id}
+          name={group.name}
+          depth={depth}
+          mark={<Folder fontSize="small" aria-hidden="true" />}
+          trailing={<span className={styles.count}>{group.document_count}</span>}
+        />
+      ))}
+      <GroupDialog
+        isOpen={creating}
+        onClose={() => setCreating(false)}
+        groups={groups ?? []}
+        defaultParent={current}
+      />
+    </SidebarList>
   );
 }
 

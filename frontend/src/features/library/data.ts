@@ -90,6 +90,7 @@ function filterParams(query: LibraryQuery, mimeTypes: string[]) {
     ocr_status: query.status ?? undefined,
     mime_types: mimeTypes.length ? mimeTypes : undefined,
     label_ids: query.labels.length ? query.labels : undefined,
+    group_ids: query.group ? [query.group] : undefined,
     source_ids: kinds.length ? undefined : connections.length ? connections : undefined,
     source_types: kinds.length ? kinds : undefined,
     created_from: from ?? undefined,
@@ -124,6 +125,7 @@ export function timelineParams(query: LibraryQuery, mimeTypes: string[]): Enhanc
     ocr_status: filters.ocr_status,
     mime_types: filters.mime_types,
     label_ids: filters.label_ids,
+    group_ids: filters.group_ids,
     source_ids: filters.source_ids,
     source_types: filters.source_types,
   };

@@ -37,6 +37,8 @@ export interface LibraryQuery {
   relevance: boolean;
   types: TypeGroup[];
   labels: string[];
+  /** The group whose documents are shown. */
+  group: string | null;
   status: OcrStatus | null;
   /** Connection ids, or any of `UPLOADED` / `WATCHED` (never both kinds together). */
   sources: string[];
@@ -75,6 +77,7 @@ export function parseQuery(params: URLSearchParams): LibraryQuery {
     relevance: relevance && sort === null,
     types: list(params.get('type')).filter((t): t is TypeGroup => (TYPE_GROUPS as readonly string[]).includes(t)),
     labels: Array.from(new Set(labels)),
+    group: params.get('group') || null,
     status: oneOf(params.get('status'), STATUSES),
     sources: list(params.get('source')),
     from: day(params.get('from')),
@@ -97,6 +100,7 @@ export function toParams(query: LibraryQuery): URLSearchParams {
   }
   if (query.types.length) p.set('type', query.types.join(','));
   if (query.labels.length) p.set('labels', query.labels.join(','));
+  if (query.group) p.set('group', query.group);
   if (query.status) p.set('status', query.status);
   if (query.sources.length) p.set('source', query.sources.join(','));
   if (query.from) p.set('from', query.from);
@@ -108,7 +112,7 @@ export function toParams(query: LibraryQuery): URLSearchParams {
 }
 
 /** Every URL key the Library owns; anything else (an open drawer, say) belongs to someone else. */
-export const LIBRARY_KEYS = ['q', 'sort', 'order', 'type', 'labels', 'label', 'status', 'source', 'from', 'to', 'page', 'size', 'mode'] as const;
+export const LIBRARY_KEYS = ['q', 'sort', 'order', 'type', 'labels', 'label', 'group', 'status', 'source', 'from', 'to', 'page', 'size', 'mode'] as const;
 
 /** `query`'s params followed by every param of `prev` the Library does not own, as they were. */
 export function withQuery(prev: URLSearchParams, query: LibraryQuery): URLSearchParams {
@@ -121,11 +125,17 @@ export function withQuery(prev: URLSearchParams, query: LibraryQuery): URLSearch
 export type QueryPatch = Partial<Omit<LibraryQuery, 'sortExplicit'>>;
 
 /** The patch that removes every filter (not the search text). */
-export const NO_FILTERS: QueryPatch = { types: [], labels: [], status: null, sources: [], from: null, to: null };
+export const NO_FILTERS: QueryPatch = { types: [], labels: [], group: null, status: null, sources: [], from: null, to: null };
 
 export function hasFilters(query: LibraryQuery): boolean {
   return Boolean(
-    query.types.length || query.labels.length || query.status || query.sources.length || query.from || query.to,
+    query.types.length ||
+      query.labels.length ||
+      query.group ||
+      query.status ||
+      query.sources.length ||
+      query.from ||
+      query.to,
   );
 }
 

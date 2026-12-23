@@ -28,6 +28,7 @@ import { useDocumentLabels } from '../hooks/useDocumentLabels';
 import { useOcrText } from '../hooks/useOcrText';
 import { useRetryHistory } from '../hooks/useRetryHistory';
 import { useSourceName } from '../hooks/useSourceName';
+import { DocumentOverview, useKnowledge } from '../overview';
 import { DocumentViewer } from '../reading/DocumentViewer';
 import { OcrTextPanel } from '../reading/OcrTextPanel';
 import { SharedLinksManager } from '../sharing/SharedLinksManager';
@@ -42,7 +43,7 @@ import { PREVIEW_MIN, usePreviewHeight } from './usePreviewHeight';
 import { ocrRetryOutcome } from '../../../lib/ocrRetry';
 import styles from './DocumentDrawer.module.css';
 
-export type DocumentTab = 'text' | 'details' | 'comments' | 'links';
+export type DocumentTab = 'text' | 'overview' | 'details' | 'comments' | 'links';
 
 /** Stepping through records waits this long before loading a preview, so ↑/↓ stays light. */
 export const PREVIEW_DELAY_MS = 200;
@@ -144,6 +145,12 @@ function DocumentBody({
   const labels = useDocumentLabels(id);
   const retry = useRetryHistory(id, `${doc?.ocr_status ?? ''}:${awaitingRetry}`);
   const sourceName = useSourceName(doc?.source_id);
+  // An analysis may have added labels and a name.
+  const onAnalyzed = () => {
+    labels.reload();
+    void refresh();
+  };
+  const knowledge = useKnowledge(id, onAnalyzed);
   const comments = useComments(id, { poll: tab === 'comments' });
 
   const [retrying, setRetrying] = useState(false);
@@ -314,6 +321,11 @@ function DocumentBody({
     });
   };
 
+  const renamed = (name: string) => {
+    list?.onChanged?.(doc.id, { original_filename: name });
+    void refresh();
+  };
+
   const noPreview = fileKind(doc.mime_type) === 'other';
 
   return (
@@ -364,6 +376,7 @@ function DocumentBody({
           className={styles.tabList}
         >
           <Tab id="text">{t('document.tabs.text', 'Text')}</Tab>
+          <Tab id="overview">{t('document.tabs.overview', 'Overview')}</Tab>
           <Tab id="details">{t('document.tabs.details', 'Details')}</Tab>
           <Tab id="comments">
             {t('document.tabs.comments', 'Comments')}
@@ -384,6 +397,9 @@ function DocumentBody({
             failure={doc.ocr_status === 'failed' ? retry.lastFailure : null}
             initialQuery={query}
           />
+        </TabPanel>
+        <TabPanel id="overview" className={styles.panel}>
+          <DocumentOverview state={knowledge} onRenamed={renamed} />
         </TabPanel>
         <TabPanel id="details" className={styles.panel}>
           <DocumentDetails

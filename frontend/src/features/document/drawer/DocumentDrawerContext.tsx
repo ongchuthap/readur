@@ -10,6 +10,7 @@ export const DOCUMENT_PARAM = 'document';
 export interface DocumentPatch {
   labels?: LabelData[];
   ocr_status?: string | null;
+  original_filename?: string;
 }
 
 /**

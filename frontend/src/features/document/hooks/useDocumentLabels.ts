@@ -24,6 +24,8 @@ export interface UseDocumentLabelsResult {
    */
   save: (next: LabelData[]) => Promise<LabelSaveResult>;
   create: (label: NewLabel) => Promise<LabelData>;
+  /** Re-reads the labels, when something other than this drawer changed them. */
+  reload: () => void;
 }
 
 /** Labels on one document plus the user's label catalogue. */
@@ -31,6 +33,7 @@ export function useDocumentLabels(documentId: string | undefined): UseDocumentLa
   const [labels, setLabels] = useState<LabelData[]>([]);
   const [available, setAvailable] = useState<LabelData[]>([]);
   const [isLoading, setLoading] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   // The newest save started, and the newest labels the server accepted.
   const latest = useRef(0);
   const saved = useRef<LabelData[]>([]);
@@ -54,7 +57,9 @@ export function useDocumentLabels(documentId: string | undefined): UseDocumentLa
     return () => {
       cancelled = true;
     };
-  }, [documentId]);
+  }, [documentId, attempt]);
+
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
   const save = useCallback(
     async (next: LabelData[]): Promise<LabelSaveResult> => {
@@ -85,5 +90,5 @@ export function useDocumentLabels(documentId: string | undefined): UseDocumentLa
     return created;
   }, []);
 
-  return { labels, available, isLoading, save, create };
+  return { labels, available, isLoading, save, create, reload };
 }

@@ -2,6 +2,7 @@ export type SectionId =
   | 'general'
   | 'account'
   | 'ocr'
+  | 'ai'
   | 'users'
   | 'server'
   | 'api-keys'
@@ -164,6 +165,13 @@ export const SECTIONS: readonly SectionDef[] = [
       ),
       e('ocr-image-size', 'settings.ocrSettings.imageSizeScaling.upscaleFactor', 'Upscale Factor'),
     ],
+  },
+  {
+    id: 'ai',
+    label: 'settings.sections.ai',
+    fallback: 'AI analysis',
+    adminOnly: true,
+    entries: [e('ai', 'settings.ai.add', 'Add provider')],
   },
   {
     id: 'users',

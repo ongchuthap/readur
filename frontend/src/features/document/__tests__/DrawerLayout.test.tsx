@@ -311,7 +311,7 @@ describe('document drawer: preview and tabs', () => {
       within(tabs)
         .getAllByRole('tab')
         .map((tab) => tab.textContent),
-    ).toEqual(['Text', 'Details', 'Comments', 'Share links']);
+    ).toEqual(['Text', 'Overview', 'Details', 'Comments', 'Share links']);
     expect(within(tabs).getByRole('tab', { name: 'Text' })).toHaveAttribute(
       'aria-selected',
       'true',

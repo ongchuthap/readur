@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FilterChip, Select, SelectItem } from '../../ui';
+import { useGroups } from '../groups';
 import type { LabelData } from '../labels';
 import type { LibrarySource } from './data';
 import { ADDED_PRESETS, AddedPanel, LabelPanel, SourcePanel, STATUS_WORDS, StatusPanel, TypePanel, presetFrom } from './filterPanels';
@@ -38,6 +39,7 @@ function summarize(names: string[]): string | undefined {
 /** Search, the filter chips (type, collection, status, source, added) and view controls. */
 export function FilterStrip({ query, update, clearFilters, labels, sources, search, controls }: FilterStripProps) {
   const { t } = useTranslation();
+  const groups = useGroups();
 
   const typeNames = query.types.map((g) => t(TYPE_GROUP_LABELS[g].key, TYPE_GROUP_LABELS[g].fallback));
   const labelNames = query.labels.map((id) => labels.find((l) => l.id === id)?.name ?? '…');
@@ -59,6 +61,15 @@ export function FilterStrip({ query, update, clearFilters, labels, sources, sear
     <div className={styles.strip} role="search" aria-label={t('library.filters.region', 'Search and filter')}>
       {search ? <div className={styles.searchGroup}>{search}</div> : null}
       <div className={styles.chips}>
+        {query.group ? (
+          <FilterChip
+            label={t('groups.group', 'Group')}
+            value={groups?.find((g) => g.id === query.group)?.name ?? '…'}
+            isActive
+            onPress={() => update({ group: null })}
+            onClear={() => update({ group: null })}
+          />
+        ) : null}
         <FilterChip
           label={t('library.filters.type', 'Type')}
           value={summarize(typeNames)}

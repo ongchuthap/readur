@@ -5,6 +5,7 @@ import { Button, EmptyState, Pagination, Switch, type Selection } from '../../ui
 import { Add, GridView, TableChart } from '../../ui/icons';
 import { useLitCount } from '../board/litStore';
 import { MarkAllSeen } from '../board/MarkAllSeen';
+import { GroupActions, flattenGroups, notifyGroupsChanged, useGroups } from '../groups';
 import { swatchStyle } from '../labels/labelData';
 import { PageHeader } from '../shell';
 import { BulkActions } from './BulkActions';
@@ -75,11 +76,22 @@ function LibraryBoard() {
 
   // A single collection (label) filter makes this the collection's page.
   const collection = query.labels.length === 1 ? facets.labels.find((l) => l.id === query.labels[0]) ?? null : null;
+  const groups = useGroups();
+  const group = query.group ? (flattenGroups(groups ?? []).find((n) => n.group.id === query.group) ?? null) : null;
+  // A deleted document leaves its groups too, so their counts change.
+  const onDeleted = useCallback(
+    (ids: string[]) => {
+      closeIfDeleted(ids);
+      notifyGroupsChanged();
+    },
+    [closeIfDeleted],
+  );
   const shownRows = status === 'ready' || status === 'loading' ? rows : [];
   const emptyState = (
     <LibraryEmpty
       status={status}
       collection={collection && onlyCollection(query) ? collection.name : null}
+      group={group && !hasFilters({ ...query, group: null }) ? group.group.name : null}
       onSearch={() => navigate('/search')}
       filtered={hasFilters(query)}
       onRetry={reload}
@@ -92,7 +104,9 @@ function LibraryBoard() {
     <div className={styles.page}>
       <PageHeader
         title={
-          collection ? (
+          group ? (
+            group.group.name
+          ) : collection ? (
             <span className={styles.collectionTitle}>
               <span className={styles.collectionSwatch} style={swatchStyle(collection.color) as CSSProperties} aria-hidden="true" />
               {collection.name}
@@ -101,7 +115,13 @@ function LibraryBoard() {
             t('library.title', 'Library')
           )
         }
-        meta={collection?.description ? <span>{collection.description}</span> : undefined}
+        meta={
+          group && group.path.length > 1 ? (
+            <span>{group.path.slice(0, -1).join(' / ')}</span>
+          ) : !group && collection?.description ? (
+            <span>{collection.description}</span>
+          ) : undefined
+        }
         figure={
           <span aria-live="polite">
             {status === 'loading' && total === 0
@@ -111,6 +131,9 @@ function LibraryBoard() {
         }
         actions={
           <>
+            {group ? (
+              <GroupActions group={group.group} groups={groups ?? []} onDeleted={() => update({ group: null })} />
+            ) : null}
             <MarkAllSeen kinds={SEEN_KINDS} />
             <Button variant="primary" icon={<Add fontSize="small" />} onPress={() => navigate('/intake?section=upload')}>
               {t('library.add', 'Add documents')}
@@ -177,7 +200,8 @@ function LibraryBoard() {
         availableLabels={facets.labels}
         onLabelCreated={facets.addLabel}
         onChanged={reload}
-        onDeleted={closeIfDeleted}
+        onDeleted={onDeleted}
+        group={group?.group ?? null}
       />
     </div>
   );
@@ -224,6 +248,8 @@ interface LibraryEmptyProps {
   status: ReturnType<typeof useRows>['status'];
   /** Name of the collection whose page this is, when it has no other filters. */
   collection: string | null;
+  /** Name of the group whose page this is, when it has no other filters. */
+  group: string | null;
   onSearch: () => void;
   filtered: boolean;
   onRetry: () => void;
@@ -231,13 +257,22 @@ interface LibraryEmptyProps {
   onAdd: () => void;
 }
 
-function LibraryEmpty({ status, collection, onSearch, filtered, onRetry, onClear, onAdd }: LibraryEmptyProps) {
+function LibraryEmpty({ status, collection, group, onSearch, filtered, onRetry, onClear, onAdd }: LibraryEmptyProps) {
   const { t } = useTranslation();
   if (status === 'error') {
     return (
       <EmptyState
         title={t('library.empty.error', 'Documents could not be loaded')}
         action={<Button onPress={onRetry}>{t('library.retry', 'Try again')}</Button>}
+      />
+    );
+  }
+  if (group) {
+    return (
+      <EmptyState
+        title={t('library.empty.collection', { name: group, defaultValue: 'Nothing in “{{name}}” yet' })}
+        description={t('groups.emptyHint', 'Tick documents in the library or in search and choose “Add to group”.')}
+        action={<Button onPress={onSearch}>{t('library.empty.goSearch', 'Go to search')}</Button>}
       />
     );
   }

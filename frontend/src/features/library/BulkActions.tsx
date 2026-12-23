@@ -2,9 +2,11 @@ import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BulkRetryModal } from '../../components/BulkRetryModal';
 import { documentService } from '../../services/api';
+import { groupService, type DocumentGroup } from '../../services/api/groups';
 import { labelService } from '../../services/api/labels';
 import { BulkActionBar, Button, Dialog, useToast } from '../../ui';
-import { BookmarkBorder, Delete, Download, Label as LabelIcon, Refresh } from '../../ui/icons';
+import { BookmarkBorder, Delete, Download, Folder, RemoveCircle, Label as LabelIcon, Refresh } from '../../ui/icons';
+import { AddToGroupDialog, notifyGroupsChanged } from '../groups';
 import { LabelSelector, notifyLabelsChanged, toLabelData, type LabelData, type LabelDraft } from '../labels';
 import { bulkDeleteResult, toneOf } from '../intake/attention/outcome';
 import { displayName, type LibraryRow } from './data';
@@ -21,12 +23,14 @@ interface BulkActionsProps {
   onDeleted?: (ids: string[]) => void;
   /** Offers "Save as collection" first in the bar (the Search page). */
   onSaveCollection?: () => void;
+  /** The group on screen; offers taking the documents out of it. */
+  group?: DocumentGroup | null;
 }
 
-type Open = 'label' | 'retry' | 'delete' | null;
+type Open = 'label' | 'group' | 'retry' | 'delete' | null;
 
 /** The floating bar for the rows the user ticked, and the dialogs behind its actions. */
-export function BulkActions({ selected, onClear, availableLabels, onLabelCreated, onChanged, onDeleted, onSaveCollection }: BulkActionsProps) {
+export function BulkActions({ selected, onClear, availableLabels, onLabelCreated, onChanged, onDeleted, onSaveCollection, group }: BulkActionsProps) {
   const { t } = useTranslation();
   const toast = useToast();
   const [open, setOpen] = useState<Open>(null);
@@ -57,6 +61,19 @@ export function BulkActions({ selected, onClear, availableLabels, onLabelCreated
     } finally {
       setBusy(false);
     }
+  };
+
+  const ungroup = async (from: DocumentGroup) => {
+    const results = await Promise.allSettled(ids.map((id) => groupService.removeDocument(from.id, id)));
+    const failed = results.some((r) => r.status === 'rejected');
+    notifyGroupsChanged();
+    toast.show(
+      failed
+        ? { title: t('groups.removeFailed', 'Could not remove from the group'), tone: 'danger' }
+        : { title: t('groups.removed', { name: from.name, defaultValue: 'Removed from “{{name}}”' }), tone: 'success' },
+    );
+    if (!failed) onClear();
+    onChanged();
   };
 
   const remove = async () => {
@@ -134,6 +151,10 @@ export function BulkActions({ selected, onClear, availableLabels, onLabelCreated
             ? [{ id: 'collection', label: t('library.collection.action', 'Save as collection'), icon: <BookmarkBorder fontSize="small" />, onPress: onSaveCollection }]
             : []),
           { id: 'label', label: t('library.bulk.addLabel', 'Add label'), icon: <LabelIcon fontSize="small" />, onPress: () => setOpen('label') },
+          { id: 'group', label: t('groups.addTitle', 'Add to group'), icon: <Folder fontSize="small" />, onPress: () => setOpen('group') },
+          ...(group
+            ? [{ id: 'ungroup', label: t('groups.remove', 'Remove from group'), icon: <RemoveCircle fontSize="small" />, onPress: () => void ungroup(group) }]
+            : []),
           { id: 'retry', label: t('library.bulk.retry', 'Retry OCR'), icon: <Refresh fontSize="small" />, onPress: () => setOpen('retry') },
           {
             id: 'download',
@@ -145,6 +166,8 @@ export function BulkActions({ selected, onClear, availableLabels, onLabelCreated
           { id: 'delete', label: t('library.bulk.delete', 'Delete'), icon: <Delete fontSize="small" />, tone: 'danger', onPress: () => setOpen('delete') },
         ]}
       />
+
+      <AddToGroupDialog isOpen={open === 'group'} onClose={() => setOpen(null)} documentIds={ids} onAdded={onChanged} />
 
       <Dialog
         isOpen={open === 'label'}

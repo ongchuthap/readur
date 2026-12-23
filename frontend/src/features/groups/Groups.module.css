@@ -1,0 +1,14 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.hint {
+  margin: 0;
+  color: var(--fg-2);
+}
+
+.start {
+  align-self: flex-start;
+}

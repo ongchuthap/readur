@@ -10,7 +10,7 @@ export type CommaList = string | readonly string[]
 /** `created_from` / `created_to` are RFC 3339 strings on the wire. */
 export type DateInput = string | Date
 
-const LIST_KEYS = ['tags', 'mime_types', 'label_ids', 'source_ids', 'source_types'] as const
+const LIST_KEYS = ['tags', 'mime_types', 'label_ids', 'group_ids', 'source_ids', 'source_types'] as const
 const DATE_KEYS = ['created_from', 'created_to'] as const
 type ListKey = (typeof LIST_KEYS)[number]
 type DateKey = (typeof DATE_KEYS)[number]

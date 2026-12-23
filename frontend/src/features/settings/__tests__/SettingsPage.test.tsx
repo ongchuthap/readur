@@ -75,6 +75,7 @@ describe('SettingsPage admin gating', () => {
       'General',
       'Account',
       'OCR',
+      'AI analysis',
       'Users',
       'Server',
       'API keys',
@@ -185,7 +186,7 @@ describe('SettingsPage search', () => {
     const field = screen.getByRole('searchbox', { name: 'Search settings' });
     await user.type(field, 'appear');
     await user.keyboard('{Escape}');
-    expect(within(nav()).getAllByRole('link')).toHaveLength(9);
+    expect(within(nav()).getAllByRole('link')).toHaveLength(10);
   });
 });
 

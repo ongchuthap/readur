@@ -19,6 +19,10 @@ mime_types: Array<string> | null,
  */
 label_ids: Array<string> | null, 
 /**
+ * Match documents filed in any of these groups, not counting nested groups
+ */
+group_ids: Array<string> | null, 
+/**
  * Match documents carrying any label with one of these names (legacy `tags` filter)
  */
 tags: Array<string> | null, 

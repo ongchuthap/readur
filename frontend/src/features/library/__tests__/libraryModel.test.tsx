@@ -15,7 +15,7 @@ describe('URL state', () => {
   });
 
   test('reads every parameter', () => {
-    const q = parse('q=tax&sort=file_size&order=asc&type=pdf,image&labels=a,b&status=failed&source=s1,s2&from=2026-01-01&to=2026-02-01&page=3&size=100&mode=fuzzy');
+    const q = parse('q=tax&sort=file_size&order=asc&type=pdf,image&labels=a,b&group=g1&status=failed&source=s1,s2&from=2026-01-01&to=2026-02-01&page=3&size=100&mode=fuzzy');
     expect(q).toEqual({
       q: 'tax',
       sort: 'file_size',
@@ -24,6 +24,7 @@ describe('URL state', () => {
       relevance: false,
       types: ['pdf', 'image'],
       labels: ['a', 'b'],
+      group: 'g1',
       status: 'failed',
       sources: ['s1', 's2'],
       from: '2026-01-01',

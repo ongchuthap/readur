@@ -36,6 +36,10 @@ label_ids?: string,
  */
 tags?: string, 
 /**
+ * Filter by group IDs (comma-separated UUIDs, matches any; nested groups are not included)
+ */
+group_ids?: string, 
+/**
  * Filter by source IDs (comma-separated UUIDs, matches any)
  */
 source_ids?: string, 

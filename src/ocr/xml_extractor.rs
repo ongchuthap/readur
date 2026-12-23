@@ -285,7 +285,7 @@ impl XmlOfficeExtractor {
         let config = reader.config_mut();
         
         // Security configurations to prevent XML attacks
-        config.trim_text(true);
+        config.trim_text(false); // Spaces at the ends of a formatted run separate words
         config.check_end_names = false; // Performance: disable end name checking
         config.expand_empty_elements = false; // Security: don't expand empty elements
         
@@ -968,7 +968,7 @@ impl XmlOfficeExtractor {
                                     
                                     // If this is a shared string reference (t="s"), look up the string
                                     if current_cell_type == "s" {
-                                        if let Ok(index) = text.parse::<usize>() {
+                                        if let Ok(index) = text.trim().parse::<usize>() {
                                             if let Some(shared_string) = shared_strings.get(index) {
                                                 all_text.push(shared_string.clone());
                                             }

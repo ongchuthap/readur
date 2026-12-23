@@ -297,6 +297,34 @@ async fn xlsx_reads_inline_text_and_formatted_strings() -> Result<()> {
     Ok(())
 }
 
+/// Word splits a sentence into runs wherever the formatting changes.
+#[tokio::test]
+async fn docx_keeps_the_spaces_between_formatted_runs() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("runs.docx");
+    let mut zip = zip::ZipWriter::new(fs::File::create(&path)?);
+    zip.start_file(
+        "word/document.xml",
+        zip::write::SimpleFileOptions::default(),
+    )?;
+    zip.write_all(
+        r#"<w:document><w:body>
+            <w:p><w:r><w:t xml:space="preserve">Số tiền </w:t></w:r><w:r><w:t>phải</w:t></w:r><w:r><w:t xml:space="preserve"> trả</w:t></w:r></w:p>
+        </w:body></w:document>"#
+            .as_bytes(),
+    )?;
+    zip.finish()?;
+
+    let result = create_test_ocr_service(&dir.path().to_string_lossy())
+        .extract_text_from_office_document(
+            &path.to_string_lossy(),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+        .await?;
+    assert_eq!(result.text.trim(), "Số tiền phải trả");
+    Ok(())
+}
+
 #[tokio::test]
 async fn test_extraction_modes() -> Result<()> {
     let test_docs = OfficeTestDocuments::new()?;

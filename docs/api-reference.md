@@ -16,6 +16,8 @@ Readur's REST API is what the web interface itself uses: everything the interfac
   - [Documents](#document-endpoints)
   - [Search](#search-endpoints)
   - [Labels](#labels)
+  - [Groups](#group-endpoints)
+  - [Knowledge and AI Analysis](#knowledge-and-ai-analysis-endpoints)
   - [Comments](#comment-endpoints)
   - [Shared Links](#shared-link-endpoints)
   - [Notifications](#notification-endpoints)
@@ -487,6 +489,7 @@ The two cleanup endpoints act on the caller's own documents, administrators incl
 | `ocr_status` | string | | `pending`, `processing`, `completed` or `failed` |
 | `mime_types` | comma-separated strings | | Documents of any of these MIME types |
 | `label_ids` | comma-separated UUIDs | | Documents carrying any of these labels |
+| `group_ids` | comma-separated UUIDs | | Documents filed directly in any of these groups |
 | `tags` | comma-separated strings | | Documents carrying any label with one of these names |
 | `source_ids` | comma-separated UUIDs | | Documents ingested from any of these sources |
 | `source_types` | comma-separated strings | | Documents from any of these source types; `direct_upload` also matches documents without a source |
@@ -703,6 +706,7 @@ All search endpoints only see the documents the caller may see (their own; admin
 | `tags` | comma-separated strings | | Documents carrying any label with one of these names |
 | `mime_types` | comma-separated strings | | Documents of any of these MIME types |
 | `label_ids` | comma-separated UUIDs | | Documents carrying any of these labels; an invalid UUID is a 400 |
+| `group_ids` | comma-separated UUIDs | | Documents filed directly in any of these groups; an invalid UUID is a 400 |
 | `source_ids` | comma-separated UUIDs | | Documents ingested from any of these sources |
 | `source_types` | comma-separated strings | | Documents from any of these source types; `direct_upload` also matches documents without a source |
 | `ocr_status` | string | | `pending` (also documents without a status), `processing`, `completed` or `failed` |
@@ -917,6 +921,39 @@ Content-Type: application/json
 ```
 
 The list replaces the document's labels: labels not listed are removed, and an empty list removes them all.
+
+### Group Endpoints
+
+A [group](ai-analysis.md#groups) holds shortcuts to documents. Groups belong to the user who creates them, nest, and are listed flat with their `parent_id`.
+
+| Endpoint | Access | What it does |
+|----------|--------|--------------|
+| `GET /api/groups` | user | The user's groups, each with the `document_count` filed directly in it |
+| `POST /api/groups` | user | Create a group: a `name`, unique among its siblings, and optionally a `parent_id` |
+| `PUT /api/groups/{id}` | user | Rename (`name`) or move (`parent_id`; `null` for the top level) a group |
+| `DELETE /api/groups/{id}` | user | Delete a group and those nested in it; the documents are kept |
+| `POST /api/groups/{id}/documents` | user | File documents in a group: `{"document_ids": [...]}` |
+| `DELETE /api/groups/{id}/documents/{document_id}` | user | Take a document out of a group |
+
+### Knowledge and AI Analysis Endpoints
+
+Names, metadata, links and the [AI analysis](ai-analysis.md) that fills them in.
+
+| Endpoint | Access | What it does |
+|----------|--------|--------------|
+| `GET /api/knowledge/documents/{id}` | user | Everything known about a document: its `profile`, the `entities` it mentions, its `links` and `group_ids` |
+| `PATCH /api/knowledge/documents/{id}` | user | Rename a document or change its metadata. Send only what changes; `null` clears a field and lets analysis fill it in again |
+| `POST /api/knowledge/documents/{id}/analyze` | user | Queue a document for analysis |
+| `POST /api/knowledge/documents/{id}/links` | user | Link two documents: a `target_id` and optionally a `reason` |
+| `DELETE /api/knowledge/links/{id}` | user | Remove a link; analysis does not make it again |
+| `GET /api/knowledge/status` | user | The active model and how many of the user's documents are analysed |
+| `POST /api/knowledge/analyze` | user | Queue every document not analysed yet |
+| `GET /api/knowledge/training-data` | user | The user's analysed documents with their corrections, paged with `limit` and `offset` |
+| `GET /api/knowledge/providers` | admin | The AI providers; `has_api_key` tells whether a key is stored, the key itself is never returned |
+| `POST /api/knowledge/providers` | admin | Add a provider: `name`, `kind` (`ollama`, `openai_compatible` or `anthropic`), `model` and options |
+| `PUT /api/knowledge/providers/{id}` | admin | Replace a provider's settings; without `api_key` the stored key is kept, unless the address changes |
+| `DELETE /api/knowledge/providers/{id}` | admin | Delete a provider and its key |
+| `POST /api/knowledge/providers/{id}/test` | admin | Have the provider read a sample invoice |
 
 ### Comment Endpoints
 

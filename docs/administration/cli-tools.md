@@ -2,9 +2,10 @@
 
 ## Overview
 
-Readur has two kinds of command-line tools:
+Readur has three kinds of command-line tools:
 
-- **The `readur` binary**, which is the server. Besides starting the server it has two maintenance subcommands. This is the only binary in the Docker image (`/app/readur`).
+- **The `readur` binary**, which is the server. Besides starting the server it has two maintenance subcommands. In the Docker image it is `/app/readur`.
+- **[`readur-cli`](#readur-cli)**, a client for people, scripts and AI agents. It talks to a running server with an API key, from any computer. In the Docker image it is on `PATH`.
 - **Developer and admin tools** in `src/bin/`. They are not part of the Docker image; build and run them from a source checkout with Cargo.
 
 **Available CLI Tools:**
@@ -14,6 +15,7 @@ Readur has two kinds of command-line tools:
 | `readur serve` | Start the web server (the default when no subcommand is given) |
 | `readur reset-admin-password` | Reset the admin user's password |
 | `readur rotate-jwt-secret` | Replace the JWT signing key stored in the database |
+| `readur-cli` | Upload, search, organise and download documents from a shell |
 | `migrate_to_s3` | Move documents stored on the local filesystem to S3 |
 | `enqueue_pending_ocr` | Add documents with pending OCR status to the OCR queue |
 | `batch_ingest` | Import every file in a directory for one user |
@@ -41,6 +43,38 @@ Options:
 All settings come from environment variables (see the [configuration reference](../configuration-reference.md)); there are no command-line options for settings. Every subcommand reads the database settings (`DATABASE_URL` or the `POSTGRES_*` variables).
 
 In the Docker image the working directory is `/app` and `/app` is not on `PATH`, so call the binary as `/app/readur` inside a container.
+
+## readur-cli
+
+**Purpose:** Work with a Readur server from a shell or a script, with everything the owner of the API key can do and nothing more. Answers are JSON on standard output; a failure is explained on standard error with exit code 1.
+
+Create a key under **Settings → API keys**, then:
+
+```bash
+export READUR_URL=https://readur.example.com
+export READUR_API_KEY=readur_pat_XXXXXXXX
+readur-cli upload hoa-don.pdf --language vie --language eng
+readur-cli search "hoa don tien dien"
+```
+
+| Command | Purpose |
+|---------|---------|
+| `upload` | Upload files, optionally into a `--group` and with an OCR `--language` |
+| `search`, `list` | Find documents, optionally in a `--group` |
+| `show`, `text` | A document's metadata, links and groups; its extracted text |
+| `download` | Save the original file (`-o`, `-` for standard output) |
+| `set` | Rename a document or change its metadata (`--name`, `--summary`, `--type`, `--correspondent`, `--date`, `--language`, `--meta key=value`); an empty value clears a field |
+| `delete` | Delete a document for good, with all its shortcuts |
+| `analyze` | Analyse a document again, or with `--all` every one not analysed yet |
+| `link`, `unlink` | Link two documents, or remove a link |
+| `group` | `list`, `create`, `update`, `delete`, `add`, `remove` ([groups](../ai-analysis.md#groups)) |
+| `labels` | List labels |
+| `training-data` | Export analysed documents for [fine-tuning a model](../ai-analysis.md#train-a-model-on-your-documents) |
+| `api` | Call any other endpoint, for example `readur-cli api GET /api/settings` |
+
+`readur-cli help` and `readur-cli help <command>` list every option. Unlike over MCP, `delete` needs no server setting: give an agent a key of an account that may lose what it can delete.
+
+To build it from a source checkout run `cargo build --release --bin readur-cli`.
 
 ## reset-admin-password
 

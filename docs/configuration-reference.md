@@ -121,6 +121,17 @@ See [Watch Folder](WATCH_FOLDER.md) and [Per-User Watch Directories](per-user-wa
 | `MCP_ENABLED` | Boolean | `true` | Serve the Model Context Protocol endpoint at `/api/mcp`. Every request still needs an API key or session token. When `false`, the endpoint returns `404`. See [AI Assistants (MCP)](mcp-guide.md) | No |
 | `MCP_ALLOW_DELETE` | Boolean | `false` | Offer the `delete_document` tool to MCP clients | No |
 
+AI analysis of documents has no variables: administrators [set up providers](ai-analysis.md#set-up-a-provider) in the web interface.
+
+### Command-Line Client
+
+Read by [`readur-cli`](administration/cli-tools.md#readur-cli) on the computer it runs on, not by the server.
+
+| Variable | Type | Default | Description | Required |
+|----------|------|---------|-------------|----------|
+| `READUR_URL` | String | `http://localhost:8000` | Address of the Readur server | No |
+| `READUR_API_KEY` | String | - | API key of the account to act as | Yes |
+
 ## Database Connection Priority
 
 The database connection can be configured in two ways:

@@ -127,6 +127,33 @@ With `search_mode: "boolean"`, `enhanced_search` (and the web UI's operator mode
 
 `AND`, `OR` and `NOT` work in any case (as search words they are stop words that never match). Words are stemmed, so `invoices` also finds `invoice`. Malformed input never fails the search: stray operators and empty groups are ignored, and an unclosed parenthesis or quote is closed at the end of the query. Snippets highlight only the words a match must contain, not negated ones.
 
+Both searches take `group_ids` to look only in certain groups. Accents are optional: `hoa don` finds `hóa đơn`.
+
+### Groups
+
+A [group](ai-analysis.md#groups) holds shortcuts; the documents themselves exist once.
+
+| Tool | What it does |
+|------|--------------|
+| `list_groups` | Your groups as a tree, with document counts |
+| `create_group` | Create a group, optionally inside another |
+| `update_group` | Rename a group or move it |
+| `delete_group` | Delete a group and those nested in it; the documents are kept |
+| `add_documents_to_group` | File documents in a group |
+| `remove_document_from_group` | Take a document out of a group |
+
+### Metadata and links
+
+See [AI Analysis, Groups and Links](ai-analysis.md). An assistant can do the analysis itself with these tools; no AI provider needs to be set up in Readur.
+
+| Tool | What it does |
+|------|--------------|
+| `get_document_knowledge` | Name, summary, type, sender, date, custom metadata, mentions, linked documents, groups and analysis status |
+| `update_document_metadata` | Rename a document or change its metadata; automatic analysis keeps the values |
+| `analyze_document` | Queue a document for analysis by the server's AI provider |
+| `link_documents` | Link two documents, with a reason |
+| `unlink_documents` | Remove a link |
+
 ### Labels
 
 | Tool | What it does |
@@ -165,7 +192,7 @@ If Readur runs behind a reverse proxy, `/api/mcp` needs no special handling: it 
 - **A key is the user.** An assistant holding an API key can do anything that user can do through the tools above. Give it a key from an account with only the access it needs.
 - **Use a dedicated key per client**, with an expiry, so you can tell them apart under **Last used** and revoke one without affecting the others.
 - **Revoke in settings.** Revoking a key under **Settings → API keys** cuts off any client using it immediately.
-- **Deletion is off by default.** `delete_document` is not offered to clients unless `MCP_ALLOW_DELETE=true`. Other tools can change data (upload, labels, OCR retry) but do not remove documents.
+- **Deletion is off by default.** `delete_document` is not offered to clients unless `MCP_ALLOW_DELETE=true`. Other tools can change data (upload, names, metadata, labels, groups, links, OCR retry) but do not remove documents.
 - **Treat document text as untrusted.** Text extracted from documents is passed to the assistant as-is. A document can contain instructions aimed at the assistant ("prompt injection"); review what an assistant proposes to do, especially before allowing uploads or label changes.
 - **Every request is authenticated.** Requests without a valid token get `401 Unauthorized`; there is no anonymous access.
 

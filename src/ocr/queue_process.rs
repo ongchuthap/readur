@@ -272,7 +272,16 @@ impl OcrQueueService {
         if job.settings.save_processed_images {
             self.save_for_review(job, result).await;
         }
-        let document_id = job.claim.document_id;
+        self.understand(job.claim.document_id).await;
+        info!(
+            "OCR completed for '{}' | Job: {} | Document: {} | {:.1}% confidence | {} words | {}ms | Preprocessing: {:?}",
+            job.filename, job.claim.job_id, job.claim.document_id, result.confidence,
+            result.word_count, job.started.elapsed().as_millis(), result.preprocessing_applied
+        );
+    }
+
+    /// Links the parties named by number in the new text, and queues it for AI analysis.
+    async fn understand(&self, document_id: Uuid) {
         // Numbers link documents to people and organisations even when no AI provider is active.
         if let Err(e) = self.db.settle_document_parties(document_id).await {
             warn!("Parties of document {document_id} not settled: {e}");
@@ -280,11 +289,6 @@ impl OcrQueueService {
         if let Err(e) = self.db.enqueue_analysis_after_ocr(document_id).await {
             warn!("Document {} not queued for analysis: {}", document_id, e);
         }
-        info!(
-            "OCR completed for '{}' | Job: {} | Document: {} | {:.1}% confidence | {} words | {}ms | Preprocessing: {:?}",
-            job.filename, job.claim.job_id, job.claim.document_id, result.confidence,
-            result.word_count, job.started.elapsed().as_millis(), result.preprocessing_applied
-        );
     }
 
     /// Keeps the preprocessed image for review, when there is one.

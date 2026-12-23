@@ -619,16 +619,7 @@ impl Api {
                 name,
                 party,
                 ignore,
-            } => {
-                let action = match (&party, ignore) {
-                    (Some(_), _) => "link",
-                    (None, true) => "ignore",
-                    (None, false) => "create",
-                };
-                let body =
-                    json!({ "kind": kind, "name": name, "action": action, "party_id": party });
-                self.post("/api/parties/mentions", body).await
-            }
+            } => self.settle_name(kind, name, party, ignore).await,
             PartyCommand::Accept { fact_ids } => self.decide(fact_ids, true).await,
             PartyCommand::Reject { fact_ids } => self.decide(fact_ids, false).await,
             PartyCommand::Merge { id, other } => {
@@ -646,22 +637,42 @@ impl Api {
             PartyCommand::Dates { days } => {
                 self.get(&format!("/api/parties/dates?days={days}")).await
             }
-            PartyCommand::Import { file } => {
-                let text = tokio::fs::read_to_string(&file)
-                    .await
-                    .context("the file cannot be read as UTF-8 text")?;
-                let request = self.request(Method::POST, "/api/parties/import");
-                self.json(request.body(text)).await
-            }
-            PartyCommand::Export { format, reveal } => {
-                let path = "/api/parties/export";
-                let request = self.request(Method::GET, path);
-                let query = [("format", format), ("reveal", reveal.to_string())];
-                let text = self.send(request.query(&query)).await?.text().await?;
-                std::io::stdout().write_all(text.as_bytes())?;
-                Ok(Value::Null)
-            }
+            PartyCommand::Import { file } => self.import_parties(&file).await,
+            PartyCommand::Export { format, reveal } => self.export_parties(format, reveal).await,
         }
+    }
+
+    async fn settle_name(
+        &self,
+        kind: String,
+        name: String,
+        party: Option<String>,
+        ignore: bool,
+    ) -> Result<Value> {
+        let action = match (&party, ignore) {
+            (Some(_), _) => "link",
+            (None, true) => "ignore",
+            (None, false) => "create",
+        };
+        let body = json!({ "kind": kind, "name": name, "action": action, "party_id": party });
+        self.post("/api/parties/mentions", body).await
+    }
+
+    async fn import_parties(&self, file: &Path) -> Result<Value> {
+        let text = tokio::fs::read_to_string(file)
+            .await
+            .context("the file cannot be read as UTF-8 text")?;
+        let request = self.request(Method::POST, "/api/parties/import");
+        self.json(request.body(text)).await
+    }
+
+    /// Writes the address book itself to standard output, not JSON.
+    async fn export_parties(&self, format: String, reveal: bool) -> Result<Value> {
+        let request = self.request(Method::GET, "/api/parties/export");
+        let query = [("format", format), ("reveal", reveal.to_string())];
+        let text = self.send(request.query(&query)).await?.text().await?;
+        std::io::stdout().write_all(text.as_bytes())?;
+        Ok(Value::Null)
     }
 
     async fn decide(&self, fact_ids: Vec<String>, accept: bool) -> Result<Value> {

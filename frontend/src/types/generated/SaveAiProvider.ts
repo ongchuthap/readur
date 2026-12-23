@@ -8,4 +8,4 @@ export type SaveAiProvider = { name: string, kind: AiProviderKind, base_url?: st
 /**
  * Absent keeps the stored key; an empty string removes it.
  */
-api_key?: string, model: string, is_active: boolean, auto_analyze: boolean, auto_rename: boolean, create_labels: boolean, max_input_chars?: number, concurrency?: number, };
+api_key?: string, model: string, is_active: boolean, auto_analyze: boolean, auto_rename: boolean, create_labels: boolean, extract_facts: boolean, send_private: boolean, max_input_chars?: number, concurrency?: number, };

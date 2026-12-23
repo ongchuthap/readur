@@ -10,7 +10,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::provider::{Prompt, ProviderError};
+use crate::db::knowledge::FoundEntity;
 use crate::models::knowledge::EntityKind;
+use crate::parties::catalogue;
 
 const MAX_TAGS: usize = 6;
 const MAX_TAG_CHARS: usize = 40;
@@ -33,7 +35,11 @@ Answer with one JSON object holding:
 - correspondent: the person or organisation that issued the document, or \"\".
 - document_date: the date the document itself carries, as YYYY-MM-DD, or \"\". Vietnamese and European dates put the day first.
 - tags: two to five short topics to file it under. Reuse an existing tag whenever one fits; never invent a near-duplicate of one.
-- entities: the names worth cross-referencing with other documents. kind is person, organization, place, identifier (an invoice, contract, account, case or serial number, copied exactly) or topic (a specific subject, not a general word).
+- entities: the names worth cross-referencing with other documents. kind is person, organization, place, identifier (an invoice, contract, account, case or serial number, copied exactly) or topic (a specific subject, not a general word). \
+Write people and organisations in full, without titles such as Ông, Bà or Mr. For a person or organisation, \
+role is what it is to this document: issuer, signer, recipient, subject (whom the paper is about), party_a, party_b, \
+buyer, seller, beneficiary, representative, witness, notary or mentioned; and number is the personal ID number, passport \
+number or tax code printed with that name, copied exactly. Leave both \"\" for anything else.
 
 Write title, summary and new tags in the document's own language, with correct accents. Correct \
 obvious OCR mistakes in names, but never in identifiers. Use only what the document says: leave a \
@@ -57,6 +63,10 @@ struct Answer {
 struct AnswerEntity {
     kind: EntityKind,
     name: String,
+    #[serde(default)]
+    role: String,
+    #[serde(default)]
+    number: String,
 }
 
 /// The answer, cleaned and bounded.
@@ -69,12 +79,14 @@ pub struct Analysis {
     pub correspondent: Option<String>,
     pub document_date: Option<NaiveDate>,
     pub tags: Vec<String>,
-    pub entities: Vec<(&'static str, String)>,
+    pub entities: Vec<FoundEntity>,
 }
 
 fn schema() -> Value {
     let text = json!({ "type": "string" });
     let kinds = ["person", "organization", "place", "identifier", "topic"];
+    let mut roles = vec![""];
+    roles.extend(catalogue::catalogue().roles.iter().map(|r| r.key.as_str()));
     json!({
         "type": "object",
         "additionalProperties": false,
@@ -89,8 +101,9 @@ fn schema() -> Value {
                 "items": {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["kind", "name"],
-                    "properties": { "kind": { "type": "string", "enum": kinds }, "name": text },
+                    "required": ["kind", "name", "role", "number"],
+                    "properties": { "kind": { "type": "string", "enum": kinds }, "name": text,
+                                    "role": { "type": "string", "enum": roles }, "number": text },
                 },
             },
         },
@@ -136,6 +149,7 @@ pub fn read_answer(answer: &Value) -> Result<Analysis, ProviderError> {
     let answer: Answer = serde_json::from_value(answer.clone())
         .map_err(|e| ProviderError::BadAnswer(format!("unexpected answer: {e}")))?;
     let mut seen = HashSet::new();
+    let issuer = answer.correspondent.trim().to_lowercase();
     let analysis = Analysis {
         title: field(&answer.title, MAX_FIELD_CHARS),
         summary: field(&answer.summary, MAX_SUMMARY_CHARS),
@@ -147,9 +161,8 @@ pub fn read_answer(answer: &Value) -> Result<Analysis, ProviderError> {
         entities: answer
             .entities
             .iter()
-            .filter_map(|e| Some((e.kind.as_str(), field(&e.name, MAX_ENTITY_CHARS)?)))
-            .filter(|(_, name)| name.chars().count() >= MIN_ENTITY_CHARS)
-            .filter(|(kind, name)| seen.insert((*kind, name.to_lowercase())))
+            .filter_map(|e| entity(e, &issuer))
+            .filter(|e| seen.insert((e.kind, e.name.to_lowercase())))
             .take(MAX_ENTITIES)
             .collect(),
     };
@@ -159,6 +172,25 @@ pub fn read_answer(answer: &Value) -> Result<Analysis, ProviderError> {
         ));
     }
     Ok(analysis)
+}
+
+fn entity(e: &AnswerEntity, issuer: &str) -> Option<FoundEntity> {
+    let name = field(&e.name, MAX_ENTITY_CHARS)?;
+    if name.chars().count() < MIN_ENTITY_CHARS {
+        return None;
+    }
+    let is_party = matches!(e.kind, EntityKind::Person | EntityKind::Organization);
+    let role = if name.to_lowercase() == issuer {
+        Some("issuer".to_string())
+    } else {
+        Some(e.role.clone()).filter(|r| catalogue::is_role(r))
+    };
+    Some(FoundEntity {
+        kind: e.kind.as_str(),
+        name,
+        role: role.filter(|_| is_party),
+        number: field(&e.number, 50).filter(|_| is_party),
+    })
 }
 
 /// `value` on one line within `max_chars`; `None` when empty or a stand-in for "nothing".
@@ -205,7 +237,8 @@ mod tests {
             "entities": [
                 { "kind": "identifier", "name": "HD-001" },
                 { "kind": "identifier", "name": "hd-001" },
-                { "kind": "organization", "name": "EVN" },
+                { "kind": "organization", "name": "EVN", "role": "seller", "number": "0100100079" },
+                { "kind": "organization", "name": "EVN Hà Nội", "role": "boss" },
                 { "kind": "topic", "name": "x" },
             ],
         }))
@@ -214,11 +247,25 @@ mod tests {
         assert_eq!(read.document_type.as_deref(), Some("invoice"));
         assert_eq!(read.document_date, NaiveDate::from_ymd_opt(2026, 3, 15));
         assert_eq!(read.tags, ["Hóa đơn", "Điện nước"]);
+        let entities: Vec<_> = read
+            .entities
+            .iter()
+            .map(|e| {
+                (
+                    e.kind,
+                    e.name.as_str(),
+                    e.role.as_deref(),
+                    e.number.as_deref(),
+                )
+            })
+            .collect();
         assert_eq!(
-            read.entities,
+            entities,
             [
-                ("identifier", "HD-001".to_string()),
-                ("organization", "EVN".to_string())
+                ("identifier", "HD-001", None, None),
+                ("organization", "EVN", Some("seller"), Some("0100100079")),
+                // The correspondent issued the document, whatever role the model gave it.
+                ("organization", "EVN Hà Nội", Some("issuer"), None),
             ]
         );
     }

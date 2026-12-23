@@ -5,4 +5,12 @@ export type AiProviderResponse = { id: string, name: string, kind: AiProviderKin
 /**
  * Whether an API key is stored. The key itself is never returned.
  */
-has_api_key: boolean, model: string, is_active: boolean, auto_analyze: boolean, auto_rename: boolean, create_labels: boolean, max_input_chars: number, concurrency: number, };
+has_api_key: boolean, model: string, is_active: boolean, auto_analyze: boolean, auto_rename: boolean, create_labels: boolean, 
+/**
+ * Ask what each document says about the people and organisations in it.
+ */
+extract_facts: boolean, 
+/**
+ * Send identity, health and bank papers even to a provider outside the local network.
+ */
+send_private: boolean, max_input_chars: number, concurrency: number, };

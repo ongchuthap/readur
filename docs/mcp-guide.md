@@ -154,6 +154,25 @@ See [AI Analysis, Groups and Links](ai-analysis.md). An assistant can do the ana
 | `link_documents` | Link two documents, with a reason |
 | `unlink_documents` | Remove a link |
 
+### People and organisations
+
+See [People and Organisations](people-and-organisations.md). Secret values such as ID numbers are masked unless the assistant asks with `reveal`.
+
+| Tool | What it does |
+|------|--------------|
+| `find_parties` | Find people and organisations by name, phone, email, ID number or tax code |
+| `get_party` | Everything known about one: facts, relations, age, death anniversary |
+| `get_party_fields` | Every field that can be recorded, with its key |
+| `create_party`, `rename_party`, `delete_party` | Make, rename or delete a record; documents are kept |
+| `add_party_fact`, `update_party_fact`, `delete_party_fact` | Record, change or delete a fact |
+| `list_party_documents` | Documents that concern someone |
+| `get_document_parties` | Who a document concerns, and names in it without a record |
+| `link_document_party`, `unlink_document_party` | Link a document to a record, with roles, or remove the link |
+| `review_parties` | Names without a record, proposed facts and records that look alike |
+| `settle_party_name`, `decide_party_facts` | Decide what a name stands for; accept or reject proposed facts |
+| `merge_parties`, `separate_party`, `mark_parties_distinct` | Join two records of the same party, undo it, or remember that they differ |
+| `list_upcoming_dates` | Birthdays, death anniversaries and expiring papers |
+
 ### Labels
 
 | Tool | What it does |
@@ -192,7 +211,7 @@ If Readur runs behind a reverse proxy, `/api/mcp` needs no special handling: it 
 - **A key is the user.** An assistant holding an API key can do anything that user can do through the tools above. Give it a key from an account with only the access it needs.
 - **Use a dedicated key per client**, with an expiry, so you can tell them apart under **Last used** and revoke one without affecting the others.
 - **Revoke in settings.** Revoking a key under **Settings → API keys** cuts off any client using it immediately.
-- **Deletion is off by default.** `delete_document` is not offered to clients unless `MCP_ALLOW_DELETE=true`. Other tools can change data (upload, names, metadata, labels, groups, links, OCR retry) but do not remove documents.
+- **Deletion is off by default.** `delete_document` is not offered to clients unless `MCP_ALLOW_DELETE=true`. Other tools can change data (upload, names, metadata, labels, groups, links, OCR retry, records of people and organisations) but do not remove documents.
 - **Treat document text as untrusted.** Text extracted from documents is passed to the assistant as-is. A document can contain instructions aimed at the assistant ("prompt injection"); review what an assistant proposes to do, especially before allowing uploads or label changes.
 - **Every request is authenticated.** Requests without a valid token get `401 Unauthorized`; there is no anonymous access.
 

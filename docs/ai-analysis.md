@@ -12,7 +12,7 @@ Analysis is optional. Without a provider, documents are stored, read and searcha
     - **Name**: suggested, or applied if you allow automatic renaming. The name of the uploaded file is kept as *Original file name*.
     - **Summary, type, sender, date, language**.
     - **Labels**: yours first; new ones only if you allow it.
-    - **Mentions**: people, organisations, places, topics, and reference numbers such as invoice or contract numbers.
+    - **Mentions**: people, organisations, places, topics, and reference numbers such as invoice or contract numbers. [People and organisations](people-and-organisations.md) get a record, and what the document states about them is proposed for it.
 4. **Links.** Readur, not the model, links documents that mention the same reference number or several of the same uncommon names. Each link says what the two have in common, so a model cannot invent one.
 
 The **Overview** tab of a document shows the result.
@@ -27,7 +27,7 @@ Administrators add providers under **Settings → AI analysis**. One provider is
 | OpenAI-compatible | `https://api.openai.com/v1` | OpenAI, Gemini, OpenRouter, vLLM, LM Studio, llama.cpp and anything else with that API |
 | Anthropic | `https://api.anthropic.com` | Claude models |
 
-With a cloud provider, the text of every analysed document is sent to that provider. With a local model, nothing leaves your network.
+With a cloud provider, the text of every analysed document is sent to that provider, except [identity, health and bank papers](people-and-organisations.md#papers-that-stay-at-home) unless you allow it. With a local model, nothing leaves your network.
 
 ### A small local model
 
@@ -56,6 +56,8 @@ A small model is right most of the time, not always. Leave automatic renaming of
 | Analyse new documents automatically | Off: only when you ask, per document or with **Analyse remaining** |
 | Rename documents automatically | Off: the name is only suggested |
 | Create new labels | Off: only labels you already have are assigned |
+| Look for facts about people and organisations | Off: names are still linked, but no facts are proposed |
+| Also send private papers | Only for providers outside your network. Off: such papers are not analysed |
 
 API keys are stored in the database as they are, so protect its backups. They are never shown again, and changing a provider's address removes its key.
 

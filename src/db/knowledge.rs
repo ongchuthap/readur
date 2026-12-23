@@ -9,6 +9,17 @@ use crate::models::knowledge::{
     DocumentEntity, DocumentKnowledge, DocumentLink, DocumentProfile, UpdateDocumentProfile,
 };
 
+/// A name found in a document by analysis.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FoundEntity {
+    pub kind: &'static str,
+    pub name: String,
+    /// What a person or organisation is to the document.
+    pub role: Option<String>,
+    /// The ID number or tax code printed with it.
+    pub number: Option<String>,
+}
+
 /// Most automatic links one document gets.
 const MAX_AUTO_LINKS: i64 = 8;
 
@@ -46,7 +57,7 @@ impl Database {
             return Ok(None);
         };
         let entities = sqlx::query_as::<_, DocumentEntity>(
-            "SELECT kind, name FROM document_entities WHERE document_id = $1 ORDER BY kind, name",
+            "SELECT kind, name, role FROM document_entities WHERE document_id = $1 ORDER BY kind, name",
         )
         .bind(document_id)
         .fetch_all(&self.pool)
@@ -279,23 +290,34 @@ pub(super) async fn replace_entities_and_links(
     tx: &mut sqlx::Transaction<'_, Postgres>,
     document_id: Uuid,
     user_id: Uuid,
-    entities: &[(&str, &str)],
+    entities: &[FoundEntity],
 ) -> Result<()> {
-    let (kinds, names): (Vec<&str>, Vec<&str>) = entities.iter().copied().unzip();
     sqlx::query("DELETE FROM document_entities WHERE document_id = $1")
         .bind(document_id)
         .execute(&mut **tx)
         .await?;
     sqlx::query(
-        "INSERT INTO document_entities (document_id, user_id, kind, name, norm)
-         SELECT $1, $2, e.kind, e.name, LOWER(unaccent(e.name))
-         FROM unnest($3::text[], $4::text[]) AS e(kind, name)
+        "INSERT INTO document_entities (document_id, user_id, kind, name, norm, role, number)
+         SELECT $1, $2, e.kind, e.name, LOWER(unaccent(e.name)), e.role, e.number
+         FROM unnest($3::text[], $4::text[], $5::text[], $6::text[]) AS e(kind, name, role, number)
          ON CONFLICT DO NOTHING",
     )
     .bind(document_id)
     .bind(user_id)
-    .bind(kinds)
-    .bind(names)
+    .bind(entities.iter().map(|e| e.kind).collect::<Vec<_>>())
+    .bind(entities.iter().map(|e| e.name.as_str()).collect::<Vec<_>>())
+    .bind(
+        entities
+            .iter()
+            .map(|e| e.role.as_deref())
+            .collect::<Vec<_>>(),
+    )
+    .bind(
+        entities
+            .iter()
+            .map(|e| e.number.as_deref())
+            .collect::<Vec<_>>(),
+    )
     .execute(&mut **tx)
     .await?;
     // Links made from the other end by a later document are kept: they are about this pair too.

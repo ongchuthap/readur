@@ -556,6 +556,7 @@ async fn main() -> anyhow::Result<()> {
 
     // Analyse documents whose text was extracted, when an AI provider is active
     background_runtime.spawn(readur::knowledge::worker::run(background_state.db.clone()));
+    background_runtime.spawn(readur::parties::reminders::run(background_state.db.clone()));
 
     // Start OCR maintenance tasks on dedicated OCR runtime
     let queue_maintenance = shared_queue_service.clone();

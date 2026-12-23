@@ -5,6 +5,7 @@ pub mod documents;
 pub mod groups;
 pub mod knowledge;
 pub mod labels;
+pub mod parties;
 pub mod resources;
 pub mod search;
 pub mod sources;

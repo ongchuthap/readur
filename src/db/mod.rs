@@ -18,6 +18,7 @@ pub mod knowledge;
 pub mod labels;
 pub mod notifications;
 pub mod ocr_retry;
+pub mod parties;
 pub mod sanitize;
 pub mod server_secrets;
 pub mod settings;

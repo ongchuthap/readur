@@ -18,6 +18,7 @@ Readur's REST API is what the web interface itself uses: everything the interfac
   - [Labels](#labels)
   - [Groups](#group-endpoints)
   - [Knowledge and AI Analysis](#knowledge-and-ai-analysis-endpoints)
+  - [People and Organisations](#people-and-organisation-endpoints)
   - [Comments](#comment-endpoints)
   - [Shared Links](#shared-link-endpoints)
   - [Notifications](#notification-endpoints)
@@ -954,6 +955,35 @@ Names, metadata, links and the [AI analysis](ai-analysis.md) that fills them in.
 | `PUT /api/knowledge/providers/{id}` | admin | Replace a provider's settings; without `api_key` the stored key is kept, unless the address changes |
 | `DELETE /api/knowledge/providers/{id}` | admin | Delete a provider and its key |
 | `POST /api/knowledge/providers/{id}/test` | admin | Have the provider read a sample invoice |
+
+### People and Organisation Endpoints
+
+Records of [people and organisations](people-and-organisations.md), called parties here, and their links to documents. Secret values are masked unless `reveal=true`.
+
+| Endpoint | Access | What it does |
+|----------|--------|--------------|
+| `GET /api/parties` | user | The user's records by name; filter with `kind` (`person`, `organization`) and `query`, page with `limit` and `offset` |
+| `POST /api/parties` | user | Create a record: `kind`, `name` and optionally `facts` |
+| `GET /api/parties/catalogue` | user | Every field, with its key and what it holds, and the roles a party can have in a document |
+| `GET /api/parties/dates` | user | Birthdays, anniversaries and expiries in the next `days` (default 60, at most 400) |
+| `GET /api/parties/review` | user | What waits for a decision: names without a record, proposed facts, records that look alike |
+| `POST /api/parties/mentions` | user | Decide what a name stands for: `kind`, `name` and `action` (`link` with a `party_id`, `create` or `ignore`) |
+| `GET /api/parties/export` | user | The records as an address book; `format` is `vcard` or `csv` |
+| `POST /api/parties/import` | user | Read a vCard or CSV file sent as the request body |
+| `POST /api/parties/facts/decide` | user | Accept or reject proposed facts: `fact_ids` and `accept` |
+| `PATCH /api/parties/facts/{fact_id}` | user | Change a fact. Send only what changes; `null` clears a member |
+| `DELETE /api/parties/facts/{fact_id}` | user | Delete a fact |
+| `GET /api/parties/documents/{document_id}` | user | The parties of a document with their roles, and the names in it without a record |
+| `PUT /api/parties/documents/{document_id}/{id}` | user | Link a document to a party, or change its `roles` |
+| `DELETE /api/parties/documents/{document_id}/{id}` | user | Remove the link; analysis does not make it again |
+| `GET /api/parties/{id}` | user | A record: its facts, the relations others have to it, age and death anniversary |
+| `PATCH /api/parties/{id}` | user | Rename; the old name is kept as another name |
+| `DELETE /api/parties/{id}` | user | Delete a record with its facts; documents are kept |
+| `GET /api/parties/{id}/documents` | user | The documents of a party, newest first |
+| `POST /api/parties/{id}/facts` | user | Record a fact: a `field` and any of `value`, `related_party_id`, `start`, `end`, `place`, `number`, `issuer`, `note`, `document_id` |
+| `POST /api/parties/{id}/merge` | user | Make the record `party_id` part of this one |
+| `POST /api/parties/{id}/separate` | user | Undo the merge of this record into another |
+| `POST /api/parties/{id}/distinct` | user | Remember that `party_id` is someone else |
 
 ### Comment Endpoints
 

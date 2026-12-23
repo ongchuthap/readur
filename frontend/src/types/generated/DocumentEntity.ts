@@ -4,4 +4,8 @@ export type DocumentEntity = {
 /**
  * person, organization, place, identifier or topic
  */
-kind: string, name: string, };
+kind: string, name: string, 
+/**
+ * What a person or organisation is to the document: a role key of the party catalogue.
+ */
+role: string | null, };

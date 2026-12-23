@@ -84,6 +84,8 @@ pub struct DocumentEntity {
     /// person, organization, place, identifier or topic
     pub kind: String,
     pub name: String,
+    /// What a person or organisation is to the document: a role key of the party catalogue.
+    pub role: Option<String>,
 }
 
 /// A link between two documents, seen from one of them.
@@ -231,6 +233,10 @@ pub struct AiProvider {
     pub auto_analyze: bool,
     pub auto_rename: bool,
     pub create_labels: bool,
+    /// Ask what each document says about the people and organisations in it.
+    pub extract_facts: bool,
+    /// Send identity, health and bank papers even to a provider outside the local network.
+    pub send_private: bool,
     pub max_input_chars: i32,
     pub concurrency: i32,
 }
@@ -249,6 +255,10 @@ pub struct AiProviderResponse {
     pub auto_analyze: bool,
     pub auto_rename: bool,
     pub create_labels: bool,
+    /// Ask what each document says about the people and organisations in it.
+    pub extract_facts: bool,
+    /// Send identity, health and bank papers even to a provider outside the local network.
+    pub send_private: bool,
     pub max_input_chars: i32,
     pub concurrency: i32,
 }
@@ -267,6 +277,8 @@ impl From<AiProvider> for AiProviderResponse {
             auto_analyze: p.auto_analyze,
             auto_rename: p.auto_rename,
             create_labels: p.create_labels,
+            extract_facts: p.extract_facts,
+            send_private: p.send_private,
             max_input_chars: p.max_input_chars,
             concurrency: p.concurrency,
         }
@@ -291,6 +303,10 @@ pub struct SaveAiProvider {
     pub auto_rename: bool,
     #[serde(default = "yes")]
     pub create_labels: bool,
+    #[serde(default = "yes")]
+    pub extract_facts: bool,
+    #[serde(default)]
+    pub send_private: bool,
     pub max_input_chars: Option<i32>,
     pub concurrency: Option<i32>,
 }

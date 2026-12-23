@@ -263,7 +263,8 @@ impl OcrQueueService {
         Ok(())
     }
 
-    /// What follows a stored result: its review copy, AI analysis, then the log line.
+    /// What follows a stored result: its review copy, who it concerns, AI analysis, then the log
+    /// line.
     async fn stored(&self, job: &LoadedJob, result: &OcrResult) {
         // Test builds only: see `with_post_commit_pause`.
         #[cfg(any(test, feature = "test-utils"))]
@@ -272,6 +273,10 @@ impl OcrQueueService {
             self.save_for_review(job, result).await;
         }
         let document_id = job.claim.document_id;
+        // Numbers link documents to people and organisations even when no AI provider is active.
+        if let Err(e) = self.db.settle_document_parties(document_id).await {
+            warn!("Parties of document {document_id} not settled: {e}");
+        }
         if let Err(e) = self.db.enqueue_analysis_after_ocr(document_id).await {
             warn!("Document {} not queued for analysis: {}", document_id, e);
         }

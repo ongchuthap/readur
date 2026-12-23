@@ -4,16 +4,18 @@ use anyhow::Result;
 use chrono::NaiveDate;
 use uuid::Uuid;
 
-use super::{knowledge, Database};
+use super::knowledge::{self, FoundEntity};
+use super::{parties, Database};
 use crate::models::knowledge::{AiProvider, AnalysisStatus, SaveAiProvider};
+use crate::parties::facts::Proposal;
 
 /// Attempts before a job is given up as failed.
 pub const MAX_ANALYSIS_ATTEMPTS: i32 = 3;
 /// A job held this long belongs to a worker that died; no model call may take longer.
-pub const CLAIM_EXPIRY_MINUTES: i32 = 20;
+pub const CLAIM_EXPIRY_MINUTES: i32 = 35;
 
 const PROVIDER_FIELDS: &str = "id, name, kind, base_url, api_key, model, is_active, auto_analyze, \
-     auto_rename, create_labels, max_input_chars, concurrency";
+     auto_rename, create_labels, extract_facts, send_private, max_input_chars, concurrency";
 
 /// Queues the documents selected by the rest of the statement (a FROM-able `documents d`), or
 /// re-queues them unless a worker holds them right now.
@@ -77,8 +79,10 @@ pub struct AnalysisResult {
     pub correspondent: Option<String>,
     pub document_date: Option<NaiveDate>,
     pub language: Option<String>,
-    /// `(kind, name)`
-    pub entities: Vec<(&'static str, String)>,
+    pub entities: Vec<FoundEntity>,
+    /// What the document says about the people and organisations among them. `None` when that
+    /// was not asked, which leaves earlier proposals alone.
+    pub proposals: Option<Vec<Proposal>>,
     pub label_ids: Vec<Uuid>,
     pub raw: serde_json::Value,
     pub model: String,
@@ -131,15 +135,17 @@ impl Database {
                      api_key = NULLIF(COALESCE($5, CASE WHEN kind = $3 AND base_url IS NOT DISTINCT FROM $4
                                                         THEN api_key END), ''),
                      model = $6, is_active = $7, auto_analyze = $8, auto_rename = $9,
-                     create_labels = $10, max_input_chars = $11, concurrency = $12, updated_at = NOW()
+                     create_labels = $10, max_input_chars = $11, concurrency = $12,
+                     extract_facts = $13, send_private = $14, updated_at = NOW()
                  WHERE id = $1 RETURNING {PROVIDER_FIELDS}"
             )
         } else {
             format!(
                 "INSERT INTO ai_providers (id, name, kind, base_url, api_key, model, is_active,
-                     auto_analyze, auto_rename, create_labels, max_input_chars, concurrency)
+                     auto_analyze, auto_rename, create_labels, max_input_chars, concurrency,
+                     extract_facts, send_private)
                  VALUES (COALESCE($1, gen_random_uuid()), $2, $3, $4, NULLIF($5, ''), $6, $7, $8,
-                         $9, $10, $11, $12) RETURNING {PROVIDER_FIELDS}"
+                         $9, $10, $11, $12, $13, $14) RETURNING {PROVIDER_FIELDS}"
             )
         };
         let saved = sqlx::query_as(sqlx::AssertSqlSafe(sql))
@@ -155,6 +161,8 @@ impl Database {
             .bind(p.create_labels)
             .bind(p.max_input_chars.unwrap_or(12_000))
             .bind(p.concurrency.unwrap_or(1))
+            .bind(p.extract_facts)
+            .bind(p.send_private)
             .fetch_optional(&mut *tx)
             .await?;
         if saved.is_some() {
@@ -306,13 +314,12 @@ impl Database {
         {
             knowledge::rename(&mut tx, job.document_id, name).await?;
         }
-        let entities: Vec<(&str, &str)> = r
-            .entities
-            .iter()
-            .map(|(kind, name)| (*kind, name.as_str()))
-            .collect();
-        knowledge::replace_entities_and_links(&mut tx, job.document_id, job.user_id, &entities)
-            .await?;
+        let (document_id, user_id) = (job.document_id, job.user_id);
+        knowledge::replace_entities_and_links(&mut tx, document_id, user_id, &r.entities).await?;
+        if let Some(proposals) = &r.proposals {
+            parties::replace_proposals(&mut tx, user_id, document_id, proposals).await?;
+        }
+        parties::settle_document(&mut tx, document_id, user_id, &job.text).await?;
         tx.commit().await?;
         self.add_labels_to_document(job.document_id, &r.label_ids, job.user_id)
             .await?;

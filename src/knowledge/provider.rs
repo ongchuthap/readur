@@ -13,7 +13,8 @@ use serde_json::{json, Value};
 use crate::models::knowledge::{AiProvider, AiProviderKind};
 use crate::utils::outbound;
 
-/// Longest one model call may take; two of them fit in `db::ai::CLAIM_EXPIRY_MINUTES`.
+/// Longest one model call may take. An analysis makes at most four (two questions, each asked
+/// again once), which fit in `db::ai::CLAIM_EXPIRY_MINUTES`.
 const CALL_TIMEOUT: Duration = Duration::from_secs(8 * 60);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// Most tokens an answer may take, reasoning included.

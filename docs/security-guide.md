@@ -129,6 +129,10 @@ Personal API keys (see [API Key Authentication](api-reference.md#api-key-authent
 - **Serving files back**: Downloads and previews are sent with `X-Content-Type-Options: nosniff`. Types a browser could run as active content (HTML, SVG, XML, JavaScript, and unknown types) are always sent as attachments, and every type except PDF also gets a sandboxing `Content-Security-Policy`, so an uploaded file cannot run scripts on Readur's origin.
 - **File types**: Uploads through the web interface and API are not limited by type. `ALLOWED_FILE_TYPES` limits only what is imported from watch folders and by batch ingestion. Readur does not scan files for malware; scan them before they reach Readur if you need that.
 
+## Personal Data
+
+Records of [people and organisations](people-and-organisations.md) and the text of documents hold ID numbers, health records and bank accounts. Readur masks such numbers in the interface, the API and MCP until they are asked for, and does not send papers it recognises as identity, health or bank papers to an AI provider outside your network. It does not encrypt them: encrypt the disk of the server and its backups, and give an API key that can read them only to clients you trust.
+
 ## Network Security
 
 ### TLS Configuration

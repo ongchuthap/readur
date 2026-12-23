@@ -69,6 +69,8 @@ reqwest = { version = "0.13", default-features = false, features = [
   "form",
   "query",
 ] }
+# Address books exported as CSV (src/parties/exchange.rs)
+csv = "1"
 quick-xml = { version = "0.42", features = ["serialize"] }
 urlencoding = "2.1"
 url = "2.4"

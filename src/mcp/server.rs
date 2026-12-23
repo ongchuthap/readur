@@ -19,7 +19,10 @@ or enhanced_search to find documents by content, get_document_ocr_text to read a
 extracted text, and labels to organise documents. Groups are nested folders of shortcuts: one \
 document can be in many groups without being copied, so file documents with \
 add_documents_to_group instead of uploading them again. get_document_knowledge returns a \
-document's summary, metadata, entities and links to related documents. All results are limited to what the \
+document's summary, metadata, entities and links to related documents. People and organisations have \
+records: find_parties and get_party tell what is known about one, list_party_documents its \
+documents, get_document_parties who a document concerns, and add_party_fact records something \
+new with the document that states it. All results are limited to what the \
 authenticated user can access.";
 
 /// One MCP server instance. A fresh instance is built per request (the
@@ -56,6 +59,7 @@ impl ReadurMcp {
                     + Self::labels_router()
                     + Self::groups_router()
                     + Self::knowledge_router()
+                    + Self::parties_router()
                     + Self::sources_router();
                 if !allow_delete {
                     router.remove_route("delete_document");
@@ -167,11 +171,17 @@ mod tests {
                 "add_documents_to_group",
                 // A repeat finds nothing to cancel: same end state, success.
                 "cancel_document_ocr",
+                "decide_party_facts",
+                "link_document_party",
                 "link_documents",
+                "mark_parties_distinct",
                 "remove_document_label",
+                "rename_party",
+                "unlink_document_party",
                 "update_document_metadata",
                 "update_group",
-                "update_label"
+                "update_label",
+                "update_party_fact"
             ]
         );
     }

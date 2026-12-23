@@ -5,11 +5,13 @@ use std::time::Duration;
 use tracing::{error, info, warn};
 use uuid::Uuid;
 
-use super::{analysis, naming, provider};
+use super::{analysis, extraction, naming, privacy, provider};
 use crate::db::ai::{AnalysisFailure, AnalysisJob, AnalysisResult};
+use crate::db::knowledge::FoundEntity;
 use crate::db::Database;
 use crate::models::knowledge::AiProvider;
 use crate::models::label::CreateLabel;
+use crate::parties::facts::Proposal;
 
 /// How long to wait when nothing is due, and when no provider is active.
 const IDLE: Duration = Duration::from_secs(2);
@@ -85,6 +87,14 @@ async fn analyse(
     if job.text.trim().is_empty() {
         return Err(("the document has no text".into(), AnalysisFailure::Final));
     }
+    if !provider.send_private
+        && !privacy::is_local(provider)
+        && privacy::looks_private(&job.name, &job.text)
+    {
+        let message = "not sent: it looks like an identity, health or bank paper, and this \
+                       provider is outside the local network";
+        return Err((message.into(), AnalysisFailure::Final));
+    }
     let mut labels = db.list_labels(job.user_id, true).await.map_err(internal)?;
     labels.sort_by_key(|l| std::cmp::Reverse(l.document_count));
     let offered: Vec<String> = labels
@@ -100,6 +110,12 @@ async fn analyse(
         .map_err(provider_failure)?;
     let read = analysis::read_answer(&raw).map_err(provider_failure)?;
 
+    let proposals = if provider.extract_facts {
+        extract_facts(provider, job, &text, &read.entities).await?
+    } else {
+        None
+    };
+
     let known: Vec<(Uuid, String)> = labels.into_iter().map(|l| (l.id, l.name)).collect();
     let label_ids = resolve_tags(db, job.user_id, &read.tags, &known, provider.create_labels).await;
     Ok(AnalysisResult {
@@ -112,12 +128,36 @@ async fn analyse(
         document_date: read.document_date,
         language: read.language,
         entities: read.entities,
+        proposals,
         label_ids,
         raw,
         model: provider.model.clone(),
         truncated,
         rename: provider.auto_rename,
     })
+}
+
+/// What the document says about the names in it. A useless answer costs the proposals, not the
+/// analysis.
+async fn extract_facts(
+    provider: &AiProvider,
+    job: &AnalysisJob,
+    text: &str,
+    entities: &[FoundEntity],
+) -> Result<Option<Vec<Proposal>>, (String, AnalysisFailure)> {
+    let subjects = extraction::subjects(entities);
+    if subjects.is_empty() {
+        return Ok(Some(Vec::new()));
+    }
+    let answer = provider::ask(provider, &extraction::prompt(text, &subjects)).await;
+    match answer.and_then(|a| extraction::read_answer(&a, text, &subjects)) {
+        Ok(proposals) => Ok(Some(proposals)),
+        Err(e @ provider::ProviderError::BadAnswer(_)) => {
+            warn!("Document {}: no facts extracted: {e}", job.document_id);
+            Ok(None)
+        }
+        Err(e) => Err(provider_failure(e)),
+    }
 }
 
 fn provider_failure(e: provider::ProviderError) -> (String, AnalysisFailure) {

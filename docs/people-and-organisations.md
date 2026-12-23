@@ -1,0 +1,66 @@
+# People and Organisations
+
+Most documents concern someone: the person on a birth certificate, the company behind an invoice. Readur keeps a record of each, linked to every document about them, in the documents' own words where possible.
+
+Open **People** or **Organisations** in the sidebar. The same records are available over the [API](api-reference.md#people-and-organisation-endpoints), over [MCP](mcp-guide.md#people-and-organisations) and with [`readur-cli party`](administration/cli-tools.md#readur-cli). Each user has their own records; nobody else sees them, administrators included.
+
+## A record is a list of facts
+
+A fact is one field with its value, and optionally when it began and ended, where, the number of the paper, who issued it, a note, and the document that says so. Nothing is overwritten: an old address gets an end date and stays.
+
+The fields cover a person's life from birth to the death anniversary (174 fields: names, civil status, papers, family, schooling, work, property, health, last wishes) and an organisation's from founding to dissolution (71 fields). A record shows only the usual ones; **Show every field** shows the rest. For anything else, use *Custom field*, which you name yourself.
+
+- **Relations** are recorded on one side only. Say who someone's father is, and the father's record shows the child.
+- **Dates** are kept as you write them, as precisely as you know them: `12/3/1948`, `3/1948`, `1948`, `khoảng 1948`, `trước 1950`, `29/1/2021 âm lịch`. The day comes first.
+- **Timeline** puts everything with a date in order, with the person's age at the time.
+- **Numbers are checked**, not refused: Readur says when a Vietnamese ID number does not match the year of birth or the sex, or a tax code is not valid.
+
+## Linking documents
+
+When a document's text has been read, Readur looks in it for the ID numbers and tax codes on your records and links what it finds. This needs no AI. With an [AI provider](ai-analysis.md), it also learns the names in the document and the role of each, such as issuer, signer or party A.
+
+| Name in a document | What happens |
+|--------------------|--------------|
+| Its ID number or tax code is on a record | Linked |
+| An organisation known by exactly this name | Linked |
+| An organisation printed with a valid tax code, on no record yet | A record is made and linked |
+| A person, or an organisation without a number | You are asked once, under **To decide** |
+
+People are never linked by name alone the first time, because names repeat. Once you say who a name stands for, all documents with that name follow, later ones too. Remove a link and it is not made again.
+
+**To decide** also lists records that look alike, for example two that share a phone number. **Merge** shows them as one; **separate** undoes it with nothing lost.
+
+## Facts found by AI
+
+The model can also read what a document states about the people and organisations in it. Such a fact always quotes the document, the quote is looked up in the text, and it stays a proposal until you accept it. A fact you reject is not proposed again.
+
+Turn this off per provider with **Look for facts about people and organisations**.
+
+### Papers that stay at home
+
+Identity papers, civil status papers, health records and bank statements are recognised by their file name and heading, and are **not** sent to a provider outside your network. Their analysis is marked as failed, with this reason. Allow it per provider with **Also send private papers**. A provider counts as inside your network when its address is `localhost`, a private address, or a name only your network knows.
+
+The recognition works on headings in Vietnamese and English and can miss a paper. If none of your documents may leave, use a [local model](ai-analysis.md#a-small-local-model).
+
+## Dates and reminders
+
+**Coming up** lists birthdays, wedding and founding anniversaries, death anniversaries, and papers and contracts that expire. A death anniversary follows the Vietnamese lunar calendar when the day of death is known.
+
+A notification comes 3 days before a birthday or anniversary, 7 days before a death anniversary and 30 days before something expires. These notifications are written in Vietnamese.
+
+## Secret fields
+
+A person's ID, passport, tax and social insurance numbers, bank accounts, debts, health, beliefs and similar fields are masked; of a number, the last characters stay visible. The eye button on a record shows them in full; over the API, MCP and CLI, ask with `reveal`.
+
+This protects against someone looking over your shoulder and against an assistant reading more than it needs. It is not encryption: the values are stored as they are in the database, and the same numbers are in the text of your documents. Encrypt the server's disk and your [backups](backup-recovery.md).
+
+## Address books
+
+**Import address book** in the menu of either page reads:
+
+- **vCard** (`.vcf`), as exported by phones, iCloud, Google Contacts and Outlook.
+- **CSV** with a header line. Columns are recognised by the names Google Contacts and Outlook use, by common Vietnamese and English names, and by field keys such as `birth.date`.
+
+An entry that shares a number, phone or email with a record, or has the same name, adds to that record. Importing the same file twice changes nothing.
+
+**Export** writes a vCard for phones and mail programs, or a CSV with every field in use, which Readur can read back. Secret fields are left out; `readur-cli party export --reveal` includes them.

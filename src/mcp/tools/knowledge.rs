@@ -67,7 +67,7 @@ pub(crate) fn failure(error: ApiError) -> Result<CallToolResult, McpError> {
     match error {
         ApiError::InternalServerError { message } => Err(McpError::internal_error(message, None)),
         ApiError::NotFound => Ok(format::tool_error(
-            "Not found among your documents or groups.",
+            "Not found among your documents, groups, people or organisations.",
         )),
         other => Ok(format::tool_error(other.user_message())),
     }

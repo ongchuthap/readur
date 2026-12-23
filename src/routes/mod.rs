@@ -10,6 +10,7 @@ pub mod labels;
 pub mod metrics;
 pub mod notifications;
 pub mod ocr;
+pub mod parties;
 pub mod prometheus_metrics;
 pub mod queue;
 pub mod search;
@@ -53,6 +54,7 @@ pub fn mounted_routers() -> Vec<(&'static str, Router<Arc<AppState>>)> {
         ("/api/comments", comments::router()),
         ("/api/groups", groups::router()),
         ("/api/knowledge", knowledge::router()),
+        ("/api/parties", parties::router()),
         ("/api/mcp", crate::mcp::router()),
     ]
 }

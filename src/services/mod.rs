@@ -5,6 +5,7 @@ pub mod knowledge;
 pub mod local_folder_service;
 pub mod ocr_languages;
 pub mod ocr_retry_service;
+pub mod parties;
 pub mod s3_client;
 pub mod s3_listing;
 pub mod s3_service;

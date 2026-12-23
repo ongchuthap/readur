@@ -1,0 +1,430 @@
+//! People and organisations. Every query is scoped to the owner.
+//!
+//! A merged record keeps its own facts and links and is read through the record it was merged
+//! into, so whatever takes a record's id looks at its members: itself and what was merged into it.
+
+mod facts;
+mod linking;
+
+pub(super) use facts::replace_proposals;
+pub use facts::StoredFact;
+pub(super) use linking::settle_document;
+
+use anyhow::Result;
+use sqlx::{FromRow, Postgres, Transaction};
+use uuid::Uuid;
+
+use super::Database;
+use crate::models::parties::{DuplicatePair, PartyDocument, PartyRef, PartySummary};
+use crate::parties::catalogue::PartyKind;
+use crate::parties::facts::NewFact;
+
+/// The ids of `$1` and of the records merged into it.
+const MEMBERS: &str = "(SELECT m.id FROM parties m WHERE m.id = $1 OR m.merged_into = $1)";
+
+#[derive(Debug, FromRow)]
+struct PartyRow {
+    id: Uuid,
+    kind: String,
+    name: String,
+}
+
+impl From<PartyRow> for PartyRef {
+    fn from(row: PartyRow) -> Self {
+        Self {
+            id: row.id,
+            kind: kind(&row.kind),
+            name: row.name,
+        }
+    }
+}
+
+/// The column is limited to the two kinds by the schema.
+fn kind(value: &str) -> PartyKind {
+    PartyKind::parse(value).unwrap_or(PartyKind::Person)
+}
+
+/// Serialises changes to which records exist and which are merged.
+async fn lock_records(tx: &mut Transaction<'_, Postgres>, user_id: Uuid) -> Result<()> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('parties:' || $1::text, 0))")
+        .bind(user_id)
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
+}
+
+async fn insert_party(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: Uuid,
+    kind: PartyKind,
+    name: &str,
+) -> Result<Uuid> {
+    Ok(sqlx::query_scalar(
+        "INSERT INTO parties (user_id, kind, name, norm) VALUES ($1, $2, $3, LOWER(unaccent($3)))
+         RETURNING id",
+    )
+    .bind(user_id)
+    .bind(kind.as_str())
+    .bind(name)
+    .fetch_one(&mut **tx)
+    .await?)
+}
+
+/// When a record was made and last changed, and in how many documents it appears.
+#[derive(Debug, FromRow)]
+pub struct PartyHeader {
+    pub id: Uuid,
+    pub kind: String,
+    pub name: String,
+    pub document_count: i64,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub updated_at: chrono::DateTime<chrono::Utc>,
+}
+
+impl Database {
+    /// The user's records whose name contains `query`, or that have the number, phone or email
+    /// `exact`. People are sorted by given name, which Vietnamese names end with.
+    pub async fn list_parties(
+        &self,
+        user_id: Uuid,
+        kind: Option<PartyKind>,
+        query: Option<&str>,
+        exact: &[String],
+        limit: i64,
+        offset: i64,
+    ) -> Result<(Vec<PartySummary>, i64)> {
+        const MATCHING: &str = "FROM parties p WHERE p.user_id = $1 AND p.merged_into IS NULL
+             AND ($2::text IS NULL OR p.kind = $2)
+             AND ($3::text IS NULL
+                  OR p.id IN (SELECT n.party_id FROM party_known_names n
+                              WHERE n.user_id = $1 AND strpos(n.norm, LOWER(unaccent($3))) > 0)
+                  OR p.id IN (SELECT COALESCE(m.merged_into, m.id) FROM party_facts f
+                              JOIN parties m ON m.id = f.party_id
+                              WHERE f.user_id = $1 AND f.status = 'accepted' AND f.norm = ANY($4)))";
+        let kind = kind.map(PartyKind::as_str);
+        let sql = format!(
+            "WITH page AS (
+                 SELECT p.* {MATCHING}
+                 ORDER BY CASE WHEN p.kind = 'person' THEN substring(p.norm FROM '[^ ]+$') ELSE p.norm END,
+                          p.norm, p.id
+                 LIMIT $5 OFFSET $6
+             ), known AS (
+                 SELECT page.id AS record_id, f.field, f.value, f.status, f.start_text, f.document_id,
+                        f.end_text, f.created_at
+                 FROM page JOIN parties m ON m.id = page.id OR m.merged_into = page.id
+                 JOIN party_facts f ON f.party_id = m.id
+             )
+             SELECT p.id, p.kind, p.name, p.updated_at,
+                    (SELECT k.value FROM known k WHERE k.record_id = p.id AND k.status = 'accepted'
+                       AND k.field IN ('employment.title', 'occupation', 'org_type') AND k.value <> ''
+                     ORDER BY k.end_text IS NOT NULL, k.field, k.created_at DESC LIMIT 1) AS description,
+                    (SELECT k.document_id FROM known k WHERE k.record_id = p.id AND k.status = 'accepted'
+                       AND k.field IN ('photo', 'logo') AND k.document_id IS NOT NULL
+                     ORDER BY k.created_at DESC LIMIT 1) AS photo_document_id,
+                    (SELECT k.start_text FROM known k WHERE k.record_id = p.id AND k.status = 'accepted'
+                       AND k.field IN ('birth.date', 'founding.date') LIMIT 1) AS birth_date,
+                    (SELECT k.start_text FROM known k WHERE k.record_id = p.id AND k.status = 'accepted'
+                       AND k.field = 'death.date' LIMIT 1) AS death_date,
+                    (SELECT COUNT(DISTINCT l.document_id) FROM document_parties l
+                     JOIN parties m ON m.id = l.party_id
+                     WHERE (m.id = p.id OR m.merged_into = p.id) AND NOT l.dismissed) AS document_count,
+                    (SELECT COUNT(*) FROM known k WHERE k.record_id = p.id AND k.status = 'proposed')
+                        AS proposed_count
+             FROM page p
+             ORDER BY CASE WHEN p.kind = 'person' THEN substring(p.norm FROM '[^ ]+$') ELSE p.norm END,
+                      p.norm, p.id"
+        );
+        let parties = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+            .bind(user_id)
+            .bind(kind)
+            .bind(query)
+            .bind(exact)
+            .bind(limit)
+            .bind(offset)
+            .fetch_all(&self.pool)
+            .await?;
+        let total = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) {MATCHING}")))
+            .bind(user_id)
+            .bind(kind)
+            .bind(query)
+            .bind(exact)
+            .fetch_one(&self.pool)
+            .await?;
+        Ok((parties, total))
+    }
+
+    /// The record `id` is read through: itself, or the one it was merged into.
+    pub async fn party_header(&self, user_id: Uuid, id: Uuid) -> Result<Option<PartyHeader>> {
+        Ok(sqlx::query_as(
+            "SELECT p.id, p.kind, p.name, p.created_at, p.updated_at,
+                    (SELECT COUNT(DISTINCT l.document_id) FROM document_parties l
+                     JOIN parties m ON m.id = l.party_id
+                     WHERE (m.id = p.id OR m.merged_into = p.id) AND NOT l.dismissed) AS document_count
+             FROM parties p WHERE p.user_id = $1
+               AND p.id = (SELECT COALESCE(merged_into, id) FROM parties WHERE id = $2 AND user_id = $1)",
+        )
+        .bind(user_id)
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await?)
+    }
+
+    /// The records merged into `id`.
+    pub async fn merged_parties(&self, id: Uuid) -> Result<Vec<PartyRef>> {
+        let rows: Vec<PartyRow> = sqlx::query_as(
+            "SELECT id, kind, name FROM parties WHERE merged_into = $1 ORDER BY norm",
+        )
+        .bind(id)
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(rows.into_iter().map(Into::into).collect())
+    }
+
+    /// The user's records that go by exactly this name.
+    pub async fn parties_named(
+        &self,
+        user_id: Uuid,
+        kind: PartyKind,
+        name: &str,
+    ) -> Result<Vec<Uuid>> {
+        Ok(sqlx::query_scalar(
+            "SELECT DISTINCT party_id FROM party_known_names
+             WHERE user_id = $1 AND kind = $2 AND norm = LOWER(unaccent($3))",
+        )
+        .bind(user_id)
+        .bind(kind.as_str())
+        .bind(name)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    /// The user's records holding one of these numbers, phones or emails.
+    pub async fn parties_with_numbers(
+        &self,
+        user_id: Uuid,
+        kind: PartyKind,
+        numbers: &[String],
+    ) -> Result<Vec<Uuid>> {
+        Ok(sqlx::query_scalar(
+            "SELECT DISTINCT COALESCE(p.merged_into, p.id)
+             FROM party_facts f JOIN parties p ON p.id = f.party_id
+             WHERE f.user_id = $1 AND p.kind = $2 AND f.status = 'accepted' AND f.norm = ANY($3)
+               AND (f.field LIKE 'id.%' OR f.field IN ('phone', 'email', 'bank_account'))",
+        )
+        .bind(user_id)
+        .bind(kind.as_str())
+        .bind(numbers)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    pub async fn create_party(
+        &self,
+        user_id: Uuid,
+        kind: PartyKind,
+        name: &str,
+        facts: &[NewFact],
+    ) -> Result<Uuid> {
+        let mut tx = self.pool.begin().await?;
+        let id = insert_party(&mut tx, user_id, kind, name).await?;
+        for fact in facts {
+            facts::insert(&mut tx, user_id, id, fact).await?;
+        }
+        tx.commit().await?;
+        Ok(id)
+    }
+
+    /// Renames a record. The old name is kept as another name, so documents that print it are
+    /// still recognised.
+    pub async fn rename_party(&self, user_id: Uuid, id: Uuid, name: &str) -> Result<bool> {
+        let mut tx = self.pool.begin().await?;
+        let old: Option<(String, String, bool)> = sqlx::query_as(
+            "SELECT kind, name, norm = LOWER(unaccent($3)) FROM parties
+             WHERE id = $1 AND user_id = $2 FOR UPDATE",
+        )
+        .bind(id)
+        .bind(user_id)
+        .bind(name)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let Some((old_kind, old_name, same)) = old else {
+            return Ok(false);
+        };
+        if !same {
+            let field = match kind(&old_kind) {
+                PartyKind::Person => "name.alias",
+                PartyKind::Organization => "name.trading",
+            };
+            facts::insert_unless_known(&mut tx, user_id, id, &NewFact::text(field, &old_name))
+                .await?;
+        }
+        sqlx::query(
+            "UPDATE parties SET name = $2, norm = LOWER(unaccent($2)), updated_at = NOW() WHERE id = $1",
+        )
+        .bind(id)
+        .bind(name)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(true)
+    }
+
+    /// Deletes a record, everything merged into it, and their facts. Documents are kept.
+    pub async fn delete_party(&self, user_id: Uuid, id: Uuid) -> Result<bool> {
+        let deleted = sqlx::query("DELETE FROM parties WHERE id = $1 AND user_id = $2")
+            .bind(id)
+            .bind(user_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(deleted.rows_affected() > 0)
+    }
+
+    /// Makes `other` part of `into`. False unless both are separate records of the user's and of
+    /// one kind.
+    pub async fn merge_parties(&self, user_id: Uuid, into: Uuid, other: Uuid) -> Result<bool> {
+        let mut tx = self.pool.begin().await?;
+        lock_records(&mut tx, user_id).await?;
+        let merged = sqlx::query(
+            "UPDATE parties p SET merged_into = a.id, updated_at = NOW()
+             FROM parties a, parties b
+             WHERE a.id = $2 AND b.id = $3 AND a.id <> b.id AND a.kind = b.kind
+               AND a.user_id = $1 AND b.user_id = $1
+               AND a.merged_into IS NULL AND b.merged_into IS NULL
+               AND (p.id = b.id OR p.merged_into = b.id)",
+        )
+        .bind(user_id)
+        .bind(into)
+        .bind(other)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(merged.rows_affected() > 0)
+    }
+
+    /// Makes a merged record stand on its own again, and remembers that the two are not the same.
+    pub async fn separate_party(&self, user_id: Uuid, id: Uuid) -> Result<bool> {
+        let mut tx = self.pool.begin().await?;
+        lock_records(&mut tx, user_id).await?;
+        let from: Option<Uuid> = sqlx::query_scalar(
+            "UPDATE parties p SET merged_into = NULL, updated_at = NOW()
+             FROM parties old WHERE old.id = p.id AND p.id = $1 AND p.user_id = $2
+               AND old.merged_into IS NOT NULL
+             RETURNING old.merged_into",
+        )
+        .bind(id)
+        .bind(user_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let Some(from) = from else {
+            return Ok(false);
+        };
+        insert_distinct(&mut tx, user_id, id, from).await?;
+        tx.commit().await?;
+        Ok(true)
+    }
+
+    /// Remembers that two records that look alike are different parties.
+    pub async fn mark_parties_distinct(&self, user_id: Uuid, a: Uuid, b: Uuid) -> Result<bool> {
+        let mut tx = self.pool.begin().await?;
+        let known = insert_distinct(&mut tx, user_id, a, b).await?;
+        tx.commit().await?;
+        Ok(known)
+    }
+
+    /// Records that share a name, number, phone or email and were not told apart.
+    pub async fn duplicate_parties(
+        &self,
+        user_id: Uuid,
+        only: Option<PartyKind>,
+        limit: i64,
+    ) -> Result<Vec<DuplicatePair>> {
+        let rows: Vec<(Uuid, String, String, Uuid, String, String, String)> = sqlx::query_as(
+            "WITH marks AS (
+                 SELECT party_id, kind, 'name' AS sort, norm, name AS shown FROM party_known_names
+                 WHERE user_id = $1
+                 UNION
+                 SELECT COALESCE(p.merged_into, p.id), p.kind,
+                        CASE WHEN f.field IN ('phone', 'email') THEN f.field ELSE 'number' END, f.norm, f.value
+                 FROM party_facts f JOIN parties p ON p.id = f.party_id
+                 WHERE f.user_id = $1 AND f.status = 'accepted' AND f.norm <> ''
+                   AND (f.field LIKE 'id.%' OR f.field IN ('phone', 'email', 'bank_account'))
+             ), pairs AS (
+                 SELECT a.party_id AS low, b.party_id AS high, MIN(a.shown) AS shown
+                 FROM marks a JOIN marks b
+                   ON b.sort = a.sort AND b.norm = a.norm AND b.kind = a.kind AND a.party_id < b.party_id
+                 GROUP BY a.party_id, b.party_id
+             )
+             SELECT a.id, a.kind, a.name, b.id, b.kind, b.name, pairs.shown
+             FROM pairs JOIN parties a ON a.id = pairs.low JOIN parties b ON b.id = pairs.high
+             WHERE NOT EXISTS (SELECT 1 FROM party_distinct_pairs d
+                               WHERE d.low_id = pairs.low AND d.high_id = pairs.high)
+               AND ($3::text IS NULL OR a.kind = $3)
+             ORDER BY a.norm, a.id, b.id LIMIT $2",
+        )
+        .bind(user_id)
+        .bind(limit)
+        .bind(only.map(PartyKind::as_str))
+        .fetch_all(&self.pool)
+        .await?;
+        let party = |id, k: &str, name| PartyRef {
+            id,
+            kind: kind(k),
+            name,
+        };
+        Ok(rows
+            .into_iter()
+            .map(|(a, ak, an, b, bk, bn, reason)| DuplicatePair {
+                first: party(a, &ak, an),
+                second: party(b, &bk, bn),
+                reason,
+            })
+            .collect())
+    }
+
+    /// The documents of a record, newest first by the date they carry.
+    pub async fn party_documents(
+        &self,
+        id: Uuid,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Vec<PartyDocument>> {
+        let sql = format!(
+            "SELECT * FROM (
+                 SELECT DISTINCT ON (d.id) d.id AS document_id, d.original_filename AS name,
+                        p.document_type, p.summary, p.document_date, l.roles, l.printed_name, l.origin,
+                        l.reason, d.created_at
+                 FROM document_parties l JOIN documents d ON d.id = l.document_id
+                 LEFT JOIN document_profiles p ON p.document_id = d.id
+                 WHERE l.party_id IN {MEMBERS} AND NOT l.dismissed
+                 ORDER BY d.id, cardinality(l.roles) DESC
+             ) found
+             ORDER BY COALESCE(document_date, created_at::date) DESC, document_id LIMIT $2 OFFSET $3"
+        );
+        Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
+            .bind(id)
+            .bind(limit)
+            .bind(offset)
+            .fetch_all(&self.pool)
+            .await?)
+    }
+}
+
+async fn insert_distinct(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: Uuid,
+    a: Uuid,
+    b: Uuid,
+) -> Result<bool> {
+    let inserted: Option<bool> = sqlx::query_scalar(
+        "INSERT INTO party_distinct_pairs (low_id, high_id)
+         SELECT LEAST(a.id, b.id), GREATEST(a.id, b.id) FROM parties a, parties b
+         WHERE a.id = $2 AND b.id = $3 AND a.id <> b.id AND a.user_id = $1 AND b.user_id = $1
+         ON CONFLICT (low_id, high_id) DO UPDATE SET low_id = EXCLUDED.low_id RETURNING TRUE",
+    )
+    .bind(user_id)
+    .bind(a)
+    .bind(b)
+    .fetch_optional(&mut **tx)
+    .await?;
+    Ok(inserted.is_some())
+}

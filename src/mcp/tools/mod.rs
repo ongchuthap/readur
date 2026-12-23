@@ -2,6 +2,8 @@
 //! `#[tool_router]` that `ReadurMcp::new` combines.
 
 pub mod documents;
+pub mod groups;
+pub mod knowledge;
 pub mod labels;
 pub mod resources;
 pub mod search;

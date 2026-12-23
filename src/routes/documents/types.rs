@@ -37,6 +37,10 @@ pub struct PaginationQuery {
     #[serde(default, deserialize_with = "deserialize_comma_separated")]
     #[ts(optional = nullable, type = "string")]
     pub tags: Option<Vec<String>>,
+    /// Filter by group IDs (comma-separated UUIDs, matches any; nested groups are not included)
+    #[serde(default, deserialize_with = "deserialize_comma_separated_uuids")]
+    #[ts(optional = nullable, type = "string")]
+    pub group_ids: Option<Vec<Uuid>>,
     /// Filter by source IDs (comma-separated UUIDs, matches any)
     #[serde(default, deserialize_with = "deserialize_comma_separated_uuids")]
     #[ts(optional = nullable, type = "string")]
@@ -58,6 +62,7 @@ impl PaginationQuery {
             ocr_status: self.ocr_status.clone(),
             mime_types: self.mime_types.clone(),
             label_ids: self.label_ids.clone(),
+            group_ids: self.group_ids.clone(),
             tags: self.tags.clone(),
             source_ids: self.source_ids.clone(),
             source_types: self.source_types.clone(),
@@ -203,6 +208,7 @@ impl Default for PaginationQuery {
             ocr_status: None,
             mime_types: None,
             label_ids: None,
+            group_ids: None,
             tags: None,
             source_ids: None,
             source_types: None,

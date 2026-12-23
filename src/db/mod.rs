@@ -4,14 +4,17 @@ use sqlx::{postgres::PgPoolOptions, PgPool};
 use std::time::Duration;
 use tokio::time::{sleep, timeout};
 
+pub mod ai;
 pub mod api_keys;
 pub mod arrivals;
 pub mod auth_ephemeral;
 pub mod comments;
 pub mod constraint_validation;
 pub mod documents;
+pub mod groups;
 pub mod ignored_files;
 pub mod images;
+pub mod knowledge;
 pub mod labels;
 pub mod notifications;
 pub mod ocr_retry;

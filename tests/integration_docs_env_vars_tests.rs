@@ -55,6 +55,7 @@ const READ_BY_OTHER_SOFTWARE: &[(&str, &str)] = &[
         "PGDATA",
         "the postgres container image, for its data directory",
     ),
+    ("OLLAMA_HOST", "Ollama, for the address it listens on"),
 ];
 
 /// Variables the server reads that are not settings for users: test harness switches and
@@ -78,7 +79,9 @@ fn is_test_support(path: &Path) -> bool {
 /// Variable name -> the files reading it.
 fn variables_read() -> BTreeMap<String, BTreeSet<String>> {
     let call =
-        Regex::new(r#"(?:env::var(?:_os)?|env_flag|env_list)\(\s*"([A-Z][A-Z0-9_]*)""#).unwrap();
+        // The last form is clap's, in readur-cli.
+        Regex::new(r#"(?:(?:env::var(?:_os)?|env_flag|env_list)\(\s*|\benv = )"([A-Z][A-Z0-9_]*)""#)
+            .unwrap();
     let call_const =
         Regex::new(r"(?:env::var(?:_os)?|env_flag|env_list)\(\s*([A-Z][A-Z0-9_]*)\s*\)").unwrap();
     let const_def = Regex::new(r#"const ([A-Z][A-Z0-9_]*): &str = "([A-Z][A-Z0-9_]*)";"#).unwrap();
@@ -305,6 +308,7 @@ fn reading_detection_sees_every_reader_form() {
         "CLIENT_PORT",
         "READUR_TEST_POSTGRES_URL",
         "PLAYWRIGHT_BASE_URL",
+        "READUR_API_KEY",
     ] {
         assert!(read.contains_key(name), "{name} not detected");
     }

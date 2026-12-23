@@ -58,6 +58,8 @@ WORKDIR /app
 
 # Copy backend binary
 COPY --from=backend-builder /app/target/release/readur /app/readur
+# Command-line client: docker exec <container> readur-cli --help
+COPY --from=backend-builder /app/target/release/readur-cli /usr/local/bin/readur-cli
 
 # Copy migrations directory
 COPY --from=backend-builder /app/migrations /app/migrations

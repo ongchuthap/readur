@@ -1,6 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
+use std::sync::OnceLock;
 use ts_rs::TS;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -314,14 +315,43 @@ impl UpdateSettings {
     }
 }
 
+static DEFAULT_OCR_LANGUAGES: OnceLock<Vec<String>> = OnceLock::new();
+
+/// Sets the OCR languages of users who have not chosen their own, from
+/// `OCR_LANGUAGE` (`vie`, or `vie+eng` with the main one first). Call once, at startup.
+/// Parts that are no Tesseract language code are left out.
+pub fn set_default_ocr_languages(languages: &str) {
+    let _ = DEFAULT_OCR_LANGUAGES.set(parse_ocr_languages(languages));
+}
+
+fn parse_ocr_languages(languages: &str) -> Vec<String> {
+    let mut codes: Vec<String> = Vec::new();
+    for code in languages.split(['+', ',']).map(str::trim) {
+        if crate::ocr::tesseract_params::is_tesseract_language_code(code)
+            && !codes.iter().any(|c| c == code)
+        {
+            codes.push(code.to_string());
+        }
+    }
+    if codes.is_empty() {
+        codes.push("eng".to_string());
+    }
+    codes
+}
+
 impl Default for Settings {
     fn default() -> Self {
+        let languages = DEFAULT_OCR_LANGUAGES
+            .get()
+            .cloned()
+            .unwrap_or_else(|| vec!["eng".to_string()]);
+        let primary = languages[0].clone();
         Self {
             id: Uuid::new_v4(),
             user_id: Uuid::nil(),
-            ocr_language: "eng".to_string(),
-            preferred_languages: vec!["eng".to_string()],
-            primary_language: "eng".to_string(),
+            ocr_language: primary.clone(),
+            preferred_languages: languages,
+            primary_language: primary,
             ocr_timeout_seconds: 300,
             max_file_size_mb: None, // the server's MAX_FILE_SIZE_MB
             auto_rotate_images: true,
@@ -379,6 +409,14 @@ impl Default for Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_ocr_languages_keep_their_order_and_drop_what_is_no_code() {
+        assert_eq!(parse_ocr_languages("vie+eng"), ["vie", "eng"]);
+        assert_eq!(parse_ocr_languages(" vie , eng+vie"), ["vie", "eng"]);
+        assert_eq!(parse_ocr_languages("chi_sim+../x"), ["chi_sim"]);
+        assert_eq!(parse_ocr_languages(""), ["eng"]);
+    }
 
     #[test]
     fn null_clears_a_field_and_a_missing_field_keeps_it() {

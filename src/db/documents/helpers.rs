@@ -130,6 +130,13 @@ pub fn apply_document_filters(query: &mut QueryBuilder<Postgres>, filters: &Docu
         query.push("))");
     }
 
+    if let Some(group_ids) = filters.group_ids.as_ref().filter(|v| !v.is_empty()) {
+        // Joined to the owner's group: a group id says nothing about anyone else's documents.
+        query.push(" AND documents.id IN (SELECT i.document_id FROM document_group_items i JOIN document_groups g ON g.id = i.group_id JOIN documents gd ON gd.id = i.document_id AND gd.user_id = g.user_id WHERE g.id = ANY(");
+        query.push_bind(group_ids.clone());
+        query.push("))");
+    }
+
     if let Some(tags) = filters.tags.as_ref().filter(|v| !v.is_empty()) {
         query.push(" AND documents.id IN (SELECT dl.document_id FROM document_labels dl JOIN labels l ON dl.label_id = l.id WHERE l.name = ANY(");
         query.push_bind(strip_nul_vec(tags));
@@ -280,6 +287,7 @@ mod tests {
             ocr_status: Some(hostile.clone()),
             mime_types: Some(vec![hostile.clone()]),
             label_ids: Some(vec![Uuid::new_v4()]),
+            group_ids: Some(vec![Uuid::new_v4()]),
             tags: Some(vec![hostile.clone()]),
             source_ids: Some(vec![Uuid::new_v4()]),
             source_types: Some(vec![hostile.clone(), "direct_upload".to_string()]),
@@ -310,11 +318,12 @@ mod tests {
             "ocr_status = $1",
             "mime_type = ANY($2)",
             "dl.label_id = ANY($3)",
-            "l.name = ANY($4)",
-            "source_id = ANY($5)",
-            "source_type = ANY($6) OR source_id IS NULL",
-            "created_at >= $7",
-            "created_at <= $8",
+            "g.id = ANY($4)",
+            "l.name = ANY($5)",
+            "source_id = ANY($6)",
+            "source_type = ANY($7) OR source_id IS NULL",
+            "created_at >= $8",
+            "created_at <= $9",
             "ORDER BY mime_type ASC NULLS LAST, id ASC",
         ] {
             assert!(sql.contains(fragment), "missing {:?} in {}", fragment, sql);

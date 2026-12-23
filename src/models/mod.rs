@@ -4,6 +4,7 @@ pub mod api_key;
 pub mod arrivals;
 pub mod comment;
 pub mod document;
+pub mod knowledge;
 pub mod label;
 pub mod ocr;
 pub mod queue;

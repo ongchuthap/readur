@@ -396,18 +396,19 @@ fn sql(query: &str, lexemes: &[i32]) -> Option<String> {
     parsed.to_sql(lexemes).map(|parts| sql_shape(&parts).0)
 }
 
-const DOC: &str = "to_tsvector('english', COALESCE(content, '') || ' ' || COALESCE(ocr_text, ''))";
-const CONTENT: &str = "to_tsvector('english', COALESCE(content, ''))";
-const OCR: &str = "to_tsvector('english', COALESCE(ocr_text, ''))";
+const DOC: &str =
+    "to_tsvector('public.readur_search', COALESCE(content, '') || ' ' || COALESCE(ocr_text, ''))";
+const CONTENT: &str = "to_tsvector('public.readur_search', COALESCE(content, ''))";
+const OCR: &str = "to_tsvector('public.readur_search', COALESCE(ocr_text, ''))";
 
 fn doc_match(tsquery: &str) -> String {
-    format!("({DOC} @@ to_tsquery('english', $<{tsquery}>))")
+    format!("({DOC} @@ to_tsquery('public.readur_search', $<{tsquery}>))")
 }
 
 fn field_match(tsquery: &str, prefilter: Option<&str>) -> String {
     let fields = format!(
-        "(({CONTENT} @@ to_tsquery('english', $<{tsquery}>)) OR \
-         ({OCR} @@ to_tsquery('english', $<{tsquery}>)))"
+        "(({CONTENT} @@ to_tsquery('public.readur_search', $<{tsquery}>)) OR \
+         ({OCR} @@ to_tsquery('public.readur_search', $<{tsquery}>)))"
     );
     match prefilter {
         Some(words) => format!("({} AND {fields})", doc_match(words)),
@@ -544,7 +545,7 @@ fn phrase_and_simple_mode_conditions() {
     let (simple, binds) = sql_shape(&document_match(PLAINTO_TSQUERY, "total due"));
     assert_eq!(
         simple,
-        format!("({DOC} @@ plainto_tsquery('english', $<total due>))")
+        format!("({DOC} @@ plainto_tsquery('public.readur_search', $<total due>))")
     );
     assert_eq!(binds, ["total due"]);
     let (phrase, binds) = sql_shape(&single_field_match(
@@ -555,11 +556,11 @@ fn phrase_and_simple_mode_conditions() {
     assert_eq!(
         phrase,
         format!(
-            "(({DOC} @@ plainto_tsquery('english', $<total due>)) AND \
-             (({CONTENT} @@ phraseto_tsquery('english', $<total due>)) OR \
-             ({OCR} @@ phraseto_tsquery('english', $<total due>))))"
+            "(({DOC} @@ plainto_tsquery('public.readur_search', $<total due>)) AND \
+             (({CONTENT} @@ phraseto_tsquery('public.readur_search', $<total due>)) OR \
+             ({OCR} @@ phraseto_tsquery('public.readur_search', $<total due>))))"
         )
     );
     assert_eq!(binds.len(), 3);
-    assert_eq!(TO_TSQUERY, "to_tsquery('english', ");
+    assert_eq!(TO_TSQUERY, "to_tsquery('public.readur_search', ");
 }

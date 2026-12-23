@@ -59,7 +59,8 @@ services:
       WATCH_FOLDER: /app/watch
 
       # OCR configuration
-      OCR_LANGUAGE: eng
+      # Main language first. Users can choose their own in Settings.
+      OCR_LANGUAGE: ${OCR_LANGUAGE:-vie+eng}
       CONCURRENT_OCR_JOBS: 4
       OCR_TIMEOUT_SECONDS: 300
       MAX_FILE_SIZE_MB: 50

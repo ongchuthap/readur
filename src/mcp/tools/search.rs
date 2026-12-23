@@ -39,6 +39,8 @@ pub struct SearchDocumentsParams {
     pub tags: Option<Vec<String>>,
     /// Only documents carrying one of these label IDs.
     pub label_ids: Option<Vec<Uuid>>,
+    /// Only documents filed directly in one of these groups (IDs from list_groups).
+    pub group_ids: Option<Vec<Uuid>>,
     /// Only documents with this OCR status: pending, processing, completed or failed.
     pub ocr_status: Option<String>,
 }
@@ -92,6 +94,8 @@ pub struct EnhancedSearchParams {
     pub tags: Option<Vec<String>>,
     /// Only documents carrying one of these label IDs.
     pub label_ids: Option<Vec<Uuid>>,
+    /// Only documents filed directly in one of these groups (IDs from list_groups).
+    pub group_ids: Option<Vec<Uuid>>,
     /// Only documents with this OCR status: pending, processing, completed or failed.
     pub ocr_status: Option<String>,
 }
@@ -116,6 +120,7 @@ impl From<SearchDocumentsParams> for SearchRequest {
             mime_types: non_empty(p.mime_types),
             tags: non_empty(p.tags),
             label_ids: non_empty(p.label_ids),
+            group_ids: non_empty(p.group_ids),
             ocr_status: p.ocr_status,
             ..Default::default()
         }
@@ -138,6 +143,7 @@ impl From<EnhancedSearchParams> for SearchRequest {
             mime_types: non_empty(p.mime_types),
             tags: non_empty(p.tags),
             label_ids: non_empty(p.label_ids),
+            group_ids: non_empty(p.group_ids),
             ocr_status: p.ocr_status,
             ..Default::default()
         }

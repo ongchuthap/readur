@@ -14,9 +14,7 @@ pub async fn available_languages_for_user(
     // Get user's current OCR language setting
     let user_settings = db.get_user_settings(user_id).await?;
 
-    let current_language = user_settings
-        .map(|s| s.ocr_language)
-        .unwrap_or_else(|| "eng".to_string());
+    let current_language = user_settings.unwrap_or_default().ocr_language;
 
     // Get available languages from Tesseract
     let health_checker = OcrHealthChecker::new();

@@ -596,7 +596,7 @@ fn command_checks_follow_the_documented_rules() {
         "docker compose exec readur /app/readur create-user",
         "docker compose exec readur readur reset-admin-password",
         "kubectl exec deploy/readur -- env ADMIN_PASSWORD=x readur reset-admin-password",
-        "cargo run --bin readur-cli",
+        "cargo run --bin no_such_binary",
         "cargo run",
         "RUST_LOG=debug cargo run --release",
         "cargo watch -x run",
@@ -835,6 +835,10 @@ const PUBLIC_SITES: &[&str] = &[
     "amazonaws.com",
     "digitaloceanspaces.com",
     "backblazeb2.com",
+    // Model providers and software.
+    "ollama.com",
+    "api.openai.com",
+    "api.anthropic.com",
     // Reference documentation.
     "doc.rust-lang.org",
     "react.dev",

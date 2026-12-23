@@ -3,7 +3,9 @@ pub mod auth;
 pub mod comments;
 pub mod documents;
 pub mod documents_ocr_retry;
+pub mod groups;
 pub mod ignored_files;
+pub mod knowledge;
 pub mod labels;
 pub mod metrics;
 pub mod notifications;
@@ -49,6 +51,8 @@ pub fn mounted_routers() -> Vec<(&'static str, Router<Arc<AppState>>)> {
         ("/api/shared/links", shared_links::authenticated_router()),
         ("/api/public/shared", shared_links::public_router()),
         ("/api/comments", comments::router()),
+        ("/api/groups", groups::router()),
+        ("/api/knowledge", knowledge::router()),
         ("/api/mcp", crate::mcp::router()),
     ]
 }

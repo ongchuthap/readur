@@ -142,6 +142,8 @@ async fn main() -> anyhow::Result<()> {
         }
     };
 
+    readur::models::settings::set_default_ocr_languages(&config.ocr_language);
+
     // Log critical configuration values that affect startup
     println!("\n🔗 STARTUP CONFIGURATION:");
     println!("{}", "=".repeat(50));
@@ -551,6 +553,9 @@ async fn main() -> anyhow::Result<()> {
             info!("✅ OCR queue worker started successfully");
         }
     });
+
+    // Analyse documents whose text was extracted, when an AI provider is active
+    background_runtime.spawn(readur::knowledge::worker::run(background_state.db.clone()));
 
     // Start OCR maintenance tasks on dedicated OCR runtime
     let queue_maintenance = shared_queue_service.clone();

@@ -438,21 +438,22 @@ fn push_highlight(terms: &mut Vec<String>, text: &str) {
 /// matches the expression of the `idx_documents_content_search` GIN index, so
 /// the planner can use it.
 pub(crate) const DOCUMENT_TSVECTOR: &str =
-    "to_tsvector('english', COALESCE(content, '') || ' ' || COALESCE(ocr_text, ''))";
+    "to_tsvector('public.readur_search', COALESCE(content, '') || ' ' || COALESCE(ocr_text, ''))";
 /// Each field's own tsvector. No index serves these, so single-field
 /// matches are prefiltered on `DOCUMENT_TSVECTOR` (see `single_field_match`).
-const CONTENT_TSVECTOR: &str = "to_tsvector('english', COALESCE(content, ''))";
-const OCR_TSVECTOR: &str = "to_tsvector('english', COALESCE(ocr_text, ''))";
+const CONTENT_TSVECTOR: &str = "to_tsvector('public.readur_search', COALESCE(content, ''))";
+const OCR_TSVECTOR: &str = "to_tsvector('public.readur_search', COALESCE(ocr_text, ''))";
 
 /// The SQL opening a tsquery function call; the bound input and `)` follow.
-pub(crate) const TO_TSQUERY: &str = "to_tsquery('english', ";
-pub(crate) const PLAINTO_TSQUERY: &str = "plainto_tsquery('english', ";
-pub(crate) const PHRASETO_TSQUERY: &str = "phraseto_tsquery('english', ";
+pub(crate) const TO_TSQUERY: &str = "to_tsquery('public.readur_search', ";
+pub(crate) const PLAINTO_TSQUERY: &str = "plainto_tsquery('public.readur_search', ";
+pub(crate) const PHRASETO_TSQUERY: &str = "phraseto_tsquery('public.readur_search', ";
 
 /// Counts the lexemes of each leaf's tsquery (see `BooleanQuery::leaves`),
 /// in order. `numnode` counts operands and operators, so 0 means the leaf
 /// is only stop words and 1 a single lexeme.
-pub(crate) const LEAF_LEXEMES_SQL: &str = "SELECT numnode(to_tsquery('english', leaf)) \
+pub(crate) const LEAF_LEXEMES_SQL: &str =
+    "SELECT numnode(to_tsquery('public.readur_search', leaf)) \
      FROM unnest($1::text[]) WITH ORDINALITY AS leaves(leaf, n) ORDER BY n";
 
 /// One piece of a SQL condition. SQL text is a `&'static str`, so it can
@@ -522,7 +523,7 @@ impl BooleanQuery {
 
     /// The query as a SQL condition on a `documents` row, or `None` when it
     /// can match nothing (no leaf has a lexeme). `lexemes[i]` is
-    /// `numnode(to_tsquery('english', leaves()[i]))` (`LEAF_LEXEMES_SQL`).
+    /// `numnode(to_tsquery('public.readur_search', leaves()[i]))` (`LEAF_LEXEMES_SQL`).
     ///
     /// `AND`, `OR` and `NOT` become SQL operators over the leaves. A leaf of
     /// one lexeme is matched against the whole document; a longer one (a

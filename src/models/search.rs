@@ -151,6 +151,8 @@ pub struct DocumentFilters {
     pub mime_types: Option<Vec<String>>,
     /// Match documents carrying any of these label IDs
     pub label_ids: Option<Vec<Uuid>>,
+    /// Match documents filed in any of these groups, not counting nested groups
+    pub group_ids: Option<Vec<Uuid>>,
     /// Match documents carrying any label with one of these names (legacy `tags` filter)
     pub tags: Option<Vec<String>>,
     /// Match documents ingested from any of these sources
@@ -191,6 +193,7 @@ impl DocumentFilters {
         let lists = [
             ("mime_types", count(&self.mime_types)),
             ("label_ids", count(&self.label_ids)),
+            ("group_ids", count(&self.group_ids)),
             ("tags", count(&self.tags)),
             ("source_ids", count(&self.source_ids)),
             ("source_types", count(&self.source_types)),
@@ -211,6 +214,7 @@ impl DocumentFilters {
         self.ocr_status.is_some()
             || non_empty(&self.mime_types)
             || non_empty(&self.label_ids)
+            || non_empty(&self.group_ids)
             || non_empty(&self.tags)
             || non_empty(&self.source_ids)
             || non_empty(&self.source_types)
@@ -255,6 +259,10 @@ pub struct SearchRequest {
     #[serde(default, deserialize_with = "deserialize_comma_separated_uuids")]
     #[ts(optional = nullable, type = "string")]
     pub label_ids: Option<Vec<Uuid>>,
+    /// Filter by group IDs (comma-separated UUIDs, matches any; nested groups are not included)
+    #[serde(default, deserialize_with = "deserialize_comma_separated_uuids")]
+    #[ts(optional = nullable, type = "string")]
+    pub group_ids: Option<Vec<Uuid>>,
     /// Filter by source IDs (comma-separated UUIDs, matches any)
     #[serde(default, deserialize_with = "deserialize_comma_separated_uuids")]
     #[ts(optional = nullable, type = "string")]
@@ -276,6 +284,7 @@ impl SearchRequest {
             ocr_status: self.ocr_status.clone(),
             mime_types: self.mime_types.clone(),
             label_ids: self.label_ids.clone(),
+            group_ids: self.group_ids.clone(),
             tags: self.tags.clone(),
             source_ids: self.source_ids.clone(),
             source_types: self.source_types.clone(),

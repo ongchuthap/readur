@@ -7,7 +7,7 @@ const make = async (lng: string) => {
   await instance.init({
     lng,
     fallbackLng: 'en',
-    supportedLngs: ['en', 'de', 'es', 'fr'],
+    supportedLngs: ['en', 'de', 'es', 'fr', 'vi'],
     resources: { en: { translation: {} }, de: { translation: {} }, es: { translation: {} }, fr: { translation: {} } },
   });
   return instance;

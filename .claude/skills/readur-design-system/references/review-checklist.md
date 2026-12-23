@@ -9,6 +9,6 @@ Report each line as done / not done in your final message.
 5. **Phone width** — viewed at 390px: no horizontal page scroll, long names truncate.
 6. **Keyboard** — every action reachable and visibly focused.
 7. **Names and roles** — existing accessible names, roles and visible copy unchanged unless the task asked.
-8. **i18n** — new strings added to `public/locales/{en,de,es,fr}/translation.json`.
+8. **i18n** — new strings added to `public/locales/{en,de,es,fr,vi}/translation.json`.
 9. **Reduced motion** — new keyframes stop under `prefers-reduced-motion`.
 10. **Checks** — from `frontend/`: `npm run type-check` and `npm run test:unit` pass; `node ../scripts/contrast-check.mjs` passes if tokens changed.

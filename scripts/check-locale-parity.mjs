@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fails unless en, de, es and fr have an identical key set. Keys are flattened
+// Fails unless en, de, es, fr and vi have an identical key set. Keys are flattened
 // to dotted paths, so nested namespaces are compared leaf by leaf. en is the
 // reference; missing and extra keys are listed per locale.
 //
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const LOCALES_DIR = join(ROOT, 'frontend', 'public', 'locales')
 const REFERENCE = 'en'
-const LOCALES = ['en', 'de', 'es', 'fr']
+const LOCALES = ['en', 'de', 'es', 'fr', 'vi']
 
 function flatten(value, prefix = '', out = new Set()) {
   if (value !== null && typeof value === 'object' && !Array.isArray(value)) {

@@ -3,6 +3,7 @@ export const supportedLanguages = {
   es: 'Español',
   de: 'Deutsch',
   fr: 'Français',
+  vi: 'Tiếng Việt',
 } as const;
 
 export type SupportedLanguage = keyof typeof supportedLanguages;

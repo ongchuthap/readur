@@ -22,7 +22,9 @@ add_documents_to_group instead of uploading them again. get_document_knowledge r
 document's summary, metadata, entities and links to related documents. People and organisations have \
 records: find_parties and get_party tell what is known about one, list_party_documents its \
 documents, get_document_parties who a document concerns, and add_party_fact records something \
-new with the document that states it. All results are limited to what the \
+new with the document that states it. Image documents are photos unless they show papers: \
+find_photos finds them by date, place and person, view_photo shows one, and list_photo_people \
+the faces recognised in them. All results are limited to what the \
 authenticated user can access.";
 
 /// One MCP server instance. A fresh instance is built per request (the
@@ -60,6 +62,7 @@ impl ReadurMcp {
                     + Self::groups_router()
                     + Self::knowledge_router()
                     + Self::parties_router()
+                    + Self::photos_router()
                     + Self::sources_router();
                 if !allow_delete {
                     router.remove_route("delete_document");
@@ -175,6 +178,8 @@ mod tests {
                 "link_document_party",
                 "link_documents",
                 "mark_parties_distinct",
+                "name_photo_person",
+                "pin_address",
                 "remove_document_label",
                 "rename_party",
                 "unlink_document_party",
@@ -205,7 +210,9 @@ mod tests {
                     tool.name
                 );
             }
-            assert_eq!(annotations.open_world_hint, Some(false), "{}", tool.name);
+            // Only this one can ask a service outside (GEOCODER_URL).
+            let outside = tool.name == "search_places";
+            assert_eq!(annotations.open_world_hint, Some(outside), "{}", tool.name);
         }
     }
 

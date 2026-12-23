@@ -11,6 +11,9 @@ use clap::{Args, Parser, Subcommand};
 use reqwest::{multipart, Client, Method, RequestBuilder};
 use serde_json::{json, Map, Value};
 
+#[path = "readur-cli/photos.rs"]
+mod photos;
+
 #[derive(Parser)]
 #[command(
     name = "readur-cli",
@@ -107,6 +110,12 @@ enum Command {
     /// People and organisations
     #[command(subcommand)]
     Party(PartyCommand),
+    /// Photos and the people in them
+    #[command(subcommand)]
+    Photo(photos::PhotoCommand),
+    /// Where photos were taken, and the addresses of people and organisations are
+    #[command(subcommand)]
+    Map(photos::MapCommand),
     /// List labels
     Labels,
     /// Export analysed documents with their corrections as JSON lines, for fine-tuning a model
@@ -680,6 +689,18 @@ impl Api {
         self.post("/api/parties/facts/decide", body).await
     }
 
+    /// Writes what is at `path` to a file, or to standard output for "-".
+    async fn save(&self, path: &str, output: &Path) -> Result<Value> {
+        let answer = self.send(self.request(Method::GET, path)).await?;
+        let data = answer.bytes().await?;
+        if output == Path::new("-") {
+            std::io::stdout().write_all(&data)?;
+        } else {
+            tokio::fs::write(output, &data).await?;
+        }
+        Ok(Value::Null)
+    }
+
     async fn patch(&self, path: &str, body: Value) -> Result<Value> {
         self.json(self.request(Method::PATCH, path).json(&body))
             .await
@@ -777,17 +798,7 @@ async fn run(api: &Api, command: Command) -> Result<Value> {
         }
         Command::Download { id, output } => {
             let path = format!("/api/documents/{id}/download");
-            let data = api
-                .send(api.request(Method::GET, &path))
-                .await?
-                .bytes()
-                .await?;
-            if output == Path::new("-") {
-                std::io::stdout().write_all(&data)?;
-            } else {
-                tokio::fs::write(&output, &data).await?;
-            }
-            Ok(Value::Null)
+            api.save(&path, &output).await
         }
         Command::Set(args) => {
             let path = document(&args.id);
@@ -807,6 +818,8 @@ async fn run(api: &Api, command: Command) -> Result<Value> {
         Command::Unlink { link_id } => api.delete(&format!("/api/knowledge/links/{link_id}")).await,
         Command::Group(command) => api.group(command).await,
         Command::Party(command) => api.party(command).await,
+        Command::Photo(command) => api.photo(command).await,
+        Command::Map(command) => api.map(command).await,
         Command::Labels => api.get("/api/labels?include_counts=true").await,
         Command::TrainingData => training_data(api).await.map(|()| Value::Null),
         Command::Api { method, path, data } => {

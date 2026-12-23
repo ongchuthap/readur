@@ -81,4 +81,4 @@
 
 .found { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 
-.foundPlace { justify-content: flex-start; width: 100%; }
+.foundPlace { justify-content: flex-start; width: 100%; height: auto; min-height: 36px; padding-block: var(--s-2); text-align: start; white-space: normal; line-height: var(--lh-body); }

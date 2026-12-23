@@ -457,7 +457,7 @@ impl ReadurMcp {
     }
 
     #[tool(
-        description = "Where the addresses, birthplaces and offices in the records of people and organisations are. A position is exact, or that of the commune or province the address names.",
+        description = "Where the addresses, birthplaces and offices in the records of people and organisations are. A position is exact, or somewhere in the street, commune or province the address names.",
         annotations(
             title = "List Places on the Map",
             read_only_hint = true,

@@ -27,6 +27,8 @@ const NEAR_KM: f64 = 60.0;
 pub enum Precision {
     /// The address itself: set by hand or found by the geocoder.
     Exact,
+    /// Somewhere in this street, found by the geocoder.
+    Street,
     /// Somewhere in this commune, district or town.
     Town,
     /// Somewhere in this province.
@@ -343,6 +345,22 @@ fn unit(part: &str) -> (Unit, String) {
         Some(name) => (Unit::District, name),
         None => (Unit::Unmarked, plain),
     }
+}
+
+/// The street or building an address begins with; `None` when it begins with a commune or
+/// something larger, which the tables place as well as anybody.
+pub fn street(address: &str) -> Option<&str> {
+    let (first, _) = address.split_once([',', ';', '\n'])?;
+    let is_finer = match unit(first) {
+        (Unit::Street, _) => true,
+        (Unit::Unmarked, name) => {
+            !name.is_empty()
+                && !GAZETTEER.former.contains_key(&name)
+                && GAZETTEER.named(&name).next().is_none()
+        }
+        _ => false,
+    };
+    is_finer.then(|| first.trim())
 }
 
 /// Where an address is, as finely as its commune, district, town or province tells.

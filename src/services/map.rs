@@ -66,12 +66,17 @@ pub async fn places(
     let mut to_ask: Vec<String> = Vec::new();
     for recorded in addresses {
         let known = known.get(&places::plain(&recorded.address));
-        if known.is_none() && places::coordinates(&recorded.address).is_none() {
+        if known.is_none() && geocoder::is_worth_asking(&recorded.address) {
             to_ask.push(recorded.address.clone());
         }
-        match known.and_then(|k| Some((k.lat?, k.lon?, k.by_user))) {
-            Some((lat, lon, by_user)) => {
-                let at = (lat, lon, Precision::Exact, by_user);
+        match known.and_then(|k| Some((k.lat?, k.lon?, k))) {
+            Some((lat, lon, known)) => {
+                let precision = if known.on_street {
+                    Precision::Street
+                } else {
+                    Precision::Exact
+                };
+                let at = (lat, lon, precision, known.by_user);
                 placed.places.push(on_map(recorded, at));
             }
             None => match places::locate(&recorded.address) {
@@ -142,12 +147,13 @@ pub async fn search(
         if *online && !query.trim().is_empty() && places::coordinates(query).is_none() {
             let answer = geocoder::find(server, query).await;
             let answer = answer.inspect_err(|e| tracing::warn!("Geocoder: {e:#}"));
-            found.extend(answer.ok().flatten().map(|(lat, lon)| Place {
-                name: query.trim().to_string(),
+            // The whole address it found: the way to see that it is the right one.
+            found.extend(answer.unwrap_or_default().into_iter().map(|f| Place {
+                name: f.name,
                 region: None,
                 country: String::new(),
-                lat,
-                lon,
+                lat: f.lat,
+                lon: f.lon,
             }));
         }
     }

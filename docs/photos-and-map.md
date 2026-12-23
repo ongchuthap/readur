@@ -55,7 +55,7 @@ An address is placed by its commune, district or town, from tables inside Readur
 
 **Set the exact place** moves a pin where it belongs, by name, by coordinates or by pressing the map. It counts for every record with the same address.
 
-To have house numbers found automatically, set [`GEOCODER_URL`](configuration-reference.md#photos-and-map) to a [Nominatim](https://nominatim.org) server. **The addresses in your records are then sent to that server**, at most one a second, which is why it is off by default. What you type into the search of the map is sent only when you press *Find the exact address online*. Run your own server to keep addresses at home.
+To have house numbers found automatically, set [`GEOCODER_URL`](configuration-reference.md#photos-and-map) to a [Nominatim](https://nominatim.org) server. **The addresses in your records are then sent to that server**, at most one a second, which is why it is off by default. A result is used only when it lies where the address says it is. The panel says whether the house was found or only its street. What you type into the search of the map is sent only when you press *Find the exact address online*. Run your own server to keep addresses at home.
 
 ### The background of the map
 

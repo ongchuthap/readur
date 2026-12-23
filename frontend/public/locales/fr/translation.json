@@ -3653,7 +3653,8 @@
     "unplacedHint": "Aucun lieu n’est reconnu dans ces adresses. Placez-les vous-même sur la carte.",
     "zoomIn": "Zoomer",
     "zoomOut": "Dézoomer",
-    "askOnline": "Chercher l’adresse exacte en ligne"
+    "askOnline": "Chercher l’adresse exacte en ligne",
+    "street": "Dans cette rue ; le numéro n'est pas connu"
   },
   "photos": {
     "title": "Photos",

@@ -173,39 +173,50 @@ async fn addresses_are_placed_without_asking_anybody() {
 #[tokio::test]
 async fn exact_positions_are_asked_for_once_and_kept() {
     let server = MockServer::start().await;
-    let answer = json!([{ "lat": "21.0251", "lon": "105.8532" }]);
-    Mock::given(method("GET"))
-        .and(path("/search"))
-        .and(query_param_contains("q", "Tràng Tiền"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(answer))
-        .expect(1)
-        .mount(&server)
-        .await;
+    for (street, lat, rank) in [("Tràng Tiền", "21.0251", 30), ("Hàng Bài", "21.0221", 26)] {
+        let name = format!("{street}, Hà Nội, Việt Nam");
+        let answer =
+            json!([{ "lat": lat, "lon": "105.8532", "place_rank": rank, "display_name": name }]);
+        Mock::given(method("GET"))
+            .and(path("/search"))
+            .and(query_param_contains("q", street))
+            .respond_with(ResponseTemplate::new(200).set_body_json(answer))
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
     let map = Map::new(Some(&server)).await;
     map.party(
         "person",
         "Mai",
         json!([
             { "field": "address.current", "value": "12 Tràng Tiền, Hoàn Kiếm, Hà Nội" },
+            { "field": "address.work", "value": "25 Hàng Bài, Hoàn Kiếm, Hà Nội" },
         ]),
     )
     .await;
     let first = map.get("/api/map/places").await;
-    assert_eq!(placed(&first), [("address.current", "town")]);
-    let mut exact = false;
+    assert_eq!(
+        placed(&first),
+        [("address.current", "town"), ("address.work", "town")]
+    );
+    let mut now = first;
     for _ in 0..50 {
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-        let now = map.get("/api/map/places").await;
-        exact = now["places"][0]["precision"] == "exact";
-        if exact {
-            assert_eq!(
-                (&now["places"][0]["lat"], &now["places"][0]["pinned"]),
-                (&json!(21.0251), &json!(false))
-            );
+        now = map.get("/api/map/places").await;
+        if now["places"][1]["precision"] != "town" {
             break;
         }
     }
-    assert!(exact, "the answer was kept");
+    assert_eq!(
+        placed(&now),
+        [("address.current", "exact"), ("address.work", "street")]
+    );
+    let house = &now["places"][0];
+    assert_eq!(
+        (&house["lat"], &house["pinned"]),
+        (&json!(21.0251), &json!(false))
+    );
 }
 
 #[tokio::test]

@@ -3653,7 +3653,8 @@
     "unplacedHint": "In diesen Adressen ist kein Ort bekannt. Setzen Sie sie selbst auf die Karte.",
     "zoomIn": "Vergrößern",
     "zoomOut": "Verkleinern",
-    "askOnline": "Genaue Adresse online suchen"
+    "askOnline": "Genaue Adresse online suchen",
+    "street": "In dieser Straße; die Hausnummer ist nicht bekannt"
   },
   "photos": {
     "title": "Fotos",

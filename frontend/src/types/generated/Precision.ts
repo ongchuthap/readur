@@ -3,4 +3,4 @@
 /**
  * How exactly an address could be placed.
  */
-export type Precision = "exact" | "town" | "region";
+export type Precision = "exact" | "street" | "town" | "region";

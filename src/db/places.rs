@@ -9,7 +9,7 @@ use uuid::Uuid;
 use super::Database;
 use crate::models::parties::PartyRef;
 use crate::parties::catalogue::PartyKind;
-use crate::places::plain;
+use crate::places::{plain, Precision};
 
 /// Facts that say where something is.
 const PLACE_FIELDS: &str = "(f.field LIKE 'address.%' AND f.field <> 'address.geo'
@@ -36,6 +36,8 @@ pub struct KnownPosition {
     pub lon: Option<f64>,
     /// By hand, rather than by the geocoder.
     pub by_user: bool,
+    /// Only the street is known, not the house.
+    pub on_street: bool,
 }
 
 impl Database {
@@ -101,7 +103,9 @@ impl Database {
             position: KnownPosition,
         }
         let rows: Vec<Row> = sqlx::query_as(
-            "SELECT norm, lat, lon, origin = 'user' AS by_user FROM address_positions
+            "SELECT norm, lat, lon, origin = 'user' AS by_user,
+                    precision = 'street' AS on_street
+             FROM address_positions
              WHERE user_id = $1 AND (lat IS NOT NULL OR updated_at > NOW() - make_interval(days => $2))",
         )
         .bind(user_id)
@@ -126,8 +130,9 @@ impl Database {
                 .await?;
             return Ok(());
         };
-        self.keep_position(user_id, address, Some(position), "user")
-            .await
+        let (lat, lon) = position;
+        let exact = Some((lat, lon, Precision::Exact));
+        self.keep_position(user_id, address, exact, "user").await
     }
 
     /// Remembers what the geocoder said about an address.
@@ -135,7 +140,7 @@ impl Database {
         &self,
         user_id: Uuid,
         address: &str,
-        position: Option<(f64, f64)>,
+        position: Option<(f64, f64, Precision)>,
     ) -> Result<()> {
         self.keep_position(user_id, address, position, "online")
             .await
@@ -146,14 +151,15 @@ impl Database {
         &self,
         user_id: Uuid,
         address: &str,
-        position: Option<(f64, f64)>,
+        position: Option<(f64, f64, Precision)>,
         origin: &str,
     ) -> Result<()> {
         sqlx::query(
-            "INSERT INTO address_positions AS a (user_id, norm, address, lat, lon, origin)
-             VALUES ($1, $2, $3, $4, $5, $6)
+            "INSERT INTO address_positions AS a (user_id, norm, address, lat, lon, origin, precision)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
              ON CONFLICT (user_id, norm) DO UPDATE
-             SET lat = EXCLUDED.lat, lon = EXCLUDED.lon, origin = EXCLUDED.origin, updated_at = NOW()
+             SET lat = EXCLUDED.lat, lon = EXCLUDED.lon, origin = EXCLUDED.origin,
+                 precision = EXCLUDED.precision, updated_at = NOW()
              WHERE a.origin <> 'user' OR EXCLUDED.origin = 'user'",
         )
         .bind(user_id)
@@ -162,6 +168,10 @@ impl Database {
         .bind(position.map(|p| p.0))
         .bind(position.map(|p| p.1))
         .bind(origin)
+        .bind(match position {
+            Some((_, _, Precision::Street)) => "street",
+            _ => "exact",
+        })
         .execute(&self.pool)
         .await?;
         Ok(())

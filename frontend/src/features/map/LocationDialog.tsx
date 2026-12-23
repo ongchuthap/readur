@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FoundPlace, Position } from '../../types/generated';
-import { Button, Dialog, MapPin, Notice, SearchField, Skeleton, TruncatedText } from '../../ui';
+import { Button, Dialog, MapPin, Notice, SearchField, Skeleton } from '../../ui';
 import { LocationOn } from '../../ui/icons';
 import { MapCanvas, Pin, type MapHandle } from './MapCanvas';
 import { useMapConfig } from './useMapConfig';
@@ -125,7 +125,7 @@ export function FoundPlaces({ found, onPick, onAskOnline, isAsking = false }: Fo
           {found.map((place) => (
             <li key={`${place.label} ${place.lat} ${place.lon}`}>
               <Button variant="ghost" className={styles.foundPlace} icon={<LocationOn fontSize="inherit" />} onPress={() => onPick(place)}>
-                <TruncatedText>{place.label}</TruncatedText>
+                {place.label}
               </Button>
             </li>
           ))}

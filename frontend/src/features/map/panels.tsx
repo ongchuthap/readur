@@ -108,6 +108,7 @@ export function PlacesHere({
   const precision = (place: MapPlace) => {
     if (place.pinned) return t('map.byHand', 'Placed by you');
     if (place.precision === 'exact') return t('map.exact', 'Exact place');
+    if (place.precision === 'street') return t('map.street', 'In this street; the house is not known');
     if (place.precision === 'town') return t('map.town', 'About here: the middle of the commune or town');
     return t('map.region', 'Somewhere in this province');
   };

@@ -3653,7 +3653,8 @@
     "unplacedHint": "Không nhận ra nơi nào trong các địa chỉ này. Bạn hãy tự đặt chúng lên bản đồ.",
     "zoomIn": "Phóng to",
     "zoomOut": "Thu nhỏ",
-    "askOnline": "Tìm địa chỉ chính xác trên mạng"
+    "askOnline": "Tìm địa chỉ chính xác trên mạng",
+    "street": "Đúng con phố, chưa rõ số nhà"
   },
   "photos": {
     "title": "Ảnh",

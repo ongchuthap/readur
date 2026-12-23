@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { partyService } from '../../services/api';
 import type { PartyRecord } from '../../types/generated';
 import {
-  Avatar,
   Button,
   Card,
   Dialog,
@@ -25,6 +25,8 @@ import { useLastDefined } from '../../lib/useLastDefined';
 import { useDocumentDrawer } from '../document/drawer/DocumentDrawerContext';
 import { DocumentThumbnail } from '../document/DocumentThumbnail';
 import { ConfirmDialog } from '../intake/shared/parts';
+import { FaceAvatar, RecordPhotos } from '../photos/RecordPhotos';
+import { useNamedPeople } from '../photos/usePhotoData';
 import type { Catalogue } from './catalogue';
 import { Overview } from './Overview';
 import { formatDay, usePartyDrawer } from './party';
@@ -99,6 +101,8 @@ function Profile({ record, catalogue, reveal, onReveal, onGone }: ProfileProps) 
   const [open, setOpen] = useState<'rename' | 'merge' | 'delete' | null>(null);
   const [name, setName] = useState('');
   const close = () => setOpen(null);
+  const face = useNamedPeople()?.find((g) => g.person?.id === record.id)?.cover_face_id;
+  const hasPlace = record.facts.some((f) => f.status === 'accepted' && (f.field.startsWith('address.') || f.place));
   const { life } = record;
   const hasSecrets = record.facts.some((f) => catalogue.find(record.kind, f.field)?.secret);
   const photo = record.facts.find((f) => ['photo', 'logo'].includes(f.field) && f.status === 'accepted')?.document;
@@ -129,13 +133,18 @@ function Profile({ record, catalogue, reveal, onReveal, onGone }: ProfileProps) 
         {photo ? (
           <DocumentThumbnail documentId={photo.id} mimeType="image/jpeg" fallbackIcon={false} />
         ) : (
-          <Avatar name={record.name} />
+          <FaceAvatar name={record.name} faceId={face} />
         )}
         <span className={styles.rowMain}>
           <span className={styles.label}>
             {record.kind === 'person' ? t('parties.person', 'Person') : t('parties.organization', 'Organisation')}
           </span>
           {about.length > 0 ? <span className={styles.value}>{about.join(' · ')}</span> : null}
+          {hasPlace ? (
+            <Link to={`/map?party=${record.id}`} className={styles.link}>
+              {t('photos.onMap', 'Show on the map')}
+            </Link>
+          ) : null}
         </span>
         {hasSecrets ? (
           <IconButton
@@ -188,6 +197,7 @@ function Profile({ record, catalogue, reveal, onReveal, onGone }: ProfileProps) 
           </Tab>
         </TabList>
         <TabPanel id="overview" className={styles.panel}>
+          <RecordPhotos partyId={record.id} />
           <Overview record={record} catalogue={catalogue} />
         </TabPanel>
         <TabPanel id="timeline" className={styles.panel}>

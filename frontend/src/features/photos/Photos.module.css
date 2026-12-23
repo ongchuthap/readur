@@ -1,0 +1,157 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+  /* Room so the floating bulk bar never covers the last row. */
+  padding-bottom: var(--s-7);
+}
+
+.page[data-dropping] { outline: 3px dashed var(--accent); outline-offset: var(--s-2); border-radius: var(--radius-lg); }
+
+.panel { padding-top: var(--s-4); outline: none; }
+
+.stack { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); }
+
+.bar > .hint { flex: 1 1 0; min-width: 0; }
+
+.search { flex: 1 1 240px; max-width: 420px; min-width: 0; }
+
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+
+.actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+
+.hint { margin: 0; font-size: var(--fs-sm); color: var(--fg-2); }
+
+/* Walls of photos */
+
+.months { --tile: 154px; display: flex; flex-wrap: wrap; gap: var(--s-5) var(--s-4); }
+
+/* Months with a few photos stand beside each other; one with many takes the width. */
+.month {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  box-sizing: border-box;
+  width: min(100%, max(2, var(--photos)) * var(--tile));
+  min-width: 0;
+}
+
+.month[data-many] { width: 100%; }
+
+.monthHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-3);
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+.monthPlaces { font-size: var(--fs-sm); font-weight: 400; color: var(--fg-meta); }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--s-1);
+  margin: 0;
+  padding: 0;
+}
+
+.more { width: 100%; }
+
+.skeleton { aspect-ratio: 1; }
+
+.covers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--s-4);
+  margin: 0;
+  padding: 0;
+}
+
+.people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: var(--s-4);
+  margin: 0;
+  padding: 0;
+}
+
+.picture { display: block; width: 100%; height: 100%; }
+
+@media (max-width: 719px) {
+  .month { width: 100%; }
+  .grid { grid-template-columns: repeat(3, 1fr); gap: 2px; }
+  .covers { grid-template-columns: repeat(2, 1fr); gap: var(--s-3); }
+  .people { grid-template-columns: repeat(3, 1fr); gap: var(--s-3); }
+}
+
+.strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s-1); margin: 0 0 var(--s-1); padding: 0; }
+
+/* People */
+
+.person { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+
+.personName { margin: 0; overflow: hidden; font-size: var(--fs-xl); text-overflow: ellipsis; white-space: nowrap; }
+
+.who { display: flex; align-items: center; gap: var(--s-3); }
+
+.question { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); }
+
+.pair { display: flex; gap: var(--s-2); }
+
+.questionWords { display: flex; flex: 1 1 200px; flex-direction: column; gap: 2px; min-width: 0; }
+
+/* One photo */
+
+.stage { display: grid; place-items: center; min-width: 0; min-height: 0; margin: var(--s-3); overflow: hidden; container-type: size; outline: none; }
+
+/* As large as fits, in the photo's own proportions, so what lies over it is placed by shares of it. */
+.frame {
+  position: relative;
+  display: block;
+  width: min(100cqw, 100cqh * var(--ratio));
+  aspect-ratio: var(--ratio);
+}
+
+.frame img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: var(--radius-sm); }
+
+.stage[data-zoomed] { place-items: start; overflow: auto; }
+
+.stage[data-zoomed] .frame { width: calc(2.5 * min(100cqw, 100cqh * var(--ratio))); }
+
+.waiting { display: grid; place-items: center; }
+
+.face { position: absolute; border: 2px solid var(--accent-fg); border-radius: var(--radius-sm); outline: 2px solid var(--accent); pointer-events: none; }
+
+.faceName {
+  position: absolute;
+  top: calc(100% + var(--s-1));
+  left: 50%;
+  padding: 1px var(--s-2);
+  color: var(--accent-fg);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  white-space: nowrap;
+  background: var(--accent);
+  border-radius: var(--radius-pill);
+  transform: translateX(-50%);
+}
+
+.info { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+
+.infoRow { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-2); }
+
+.infoWords { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+
+.infoHeading { margin: 0 0 var(--s-2); font-size: var(--fs-sm); color: var(--fg-meta); }
+
+.faces { display: flex; flex-direction: column; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+
+.faceRow { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+
+.summary { margin: 0; color: var(--fg-2); overflow-wrap: anywhere; }

@@ -13,6 +13,7 @@ import {
   ComboBox,
   ComboBoxItem,
   CommandPalette,
+  CoverTile,
   Dialog,
   DocumentCard,
   EmptyState,
@@ -21,6 +22,8 @@ import {
   IconButton,
   Kbd,
   LabelChip,
+  Lightbox,
+  MapPin,
   Menu,
   MenuItem,
   MenuSection,
@@ -30,6 +33,7 @@ import {
   Pagination,
   Pass,
   PassCell,
+  PhotoTile,
   Popover,
   PopoverTrigger,
   ProgressBar,
@@ -53,7 +57,7 @@ import {
   type BoardColumn,
   type CommandSource,
 } from '../../ui';
-import { Delete, Download, GridView, MoreVert, Refresh, Share, Upload, ViewList, Visibility } from '../../ui/icons';
+import { Delete, Download, GridView, LocationOn, MoreVert, Refresh, Share, Upload, ViewList, Visibility } from '../../ui/icons';
 import styles from './Gallery.module.css';
 
 /**
@@ -107,6 +111,11 @@ const PALETTE_SOURCES: CommandSource[] = [
   },
 ];
 
+/** Stands for a photo. */
+function Swatch({ hue }: { hue: number }) {
+  return <span className={styles.swatch} style={{ filter: `hue-rotate(${hue}deg)` }} />;
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className={styles.section} aria-labelledby={`g-${title}`}>
@@ -147,6 +156,7 @@ export default function Gallery() {
   const [selected, setSelected] = useState<Set<string>>(new Set(['1']));
   const [dialogOpen, setDialogOpen] = useState(false);
   const [slideOpen, setSlideOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [bulk, setBulk] = useState(false);
 
@@ -353,6 +363,25 @@ export default function Gallery() {
         </Card>
         <Skeleton lines={3} />
         <Pagination page={page} pageSize={50} total={1284} onChange={(p) => setPage(p)} pageSizeOptions={[25, 50, 100]} />
+      </Section>
+
+      <Section title="Photos">
+        <ul className={styles.photos}>
+          <PhotoTile label="Lake, 12 May 2026" image={<Swatch hue={210} />} onOpen={() => setPhotoOpen(true)} />
+          <PhotoTile label="Garden" image={<Swatch hue={120} />} onOpen={() => {}} favoriteLabel="Favourite" />
+          <PhotoTile label="Street" image={<Swatch hue={30} />} onOpen={() => {}} isSelected isSelecting onSelectionChange={() => {}} selectLabel="Select Street" />
+          <CoverTile image={<Swatch hue={280} />} title="Tết 2026" meta="48 photos" onOpen={() => {}} />
+          <CoverTile shape="round" image={<Swatch hue={0} />} title="Nguyễn Văn An" meta="12 photos" onOpen={() => {}} />
+        </ul>
+        <div className={styles.row}>
+          <Avatar name="Alex Lindqvist" size="lg" />
+          <MapPin label="48 photos taken here" image={<Swatch hue={210} />} count={48} onPress={() => {}} />
+          <MapPin label="Nguyễn Văn An" icon={<LocationOn fontSize="inherit" />} onPress={() => {}} />
+          <MapPin label="3 addresses here" icon={<LocationOn fontSize="inherit" />} count={3} isSelected onPress={() => {}} />
+        </div>
+        <Lightbox title="Lake" meta="12 May 2026" isOpen={photoOpen} onClose={() => setPhotoOpen(false)} aside="Hoàn Kiếm, Hà Nội" onNext={() => {}}>
+          <Swatch hue={210} />
+        </Lightbox>
       </Section>
 
       <Section title="Overlays">

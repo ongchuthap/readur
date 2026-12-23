@@ -1,9 +1,10 @@
 import { Fragment } from 'react';
 import { Toolbar, type Key } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import type { Document, OcrResponse } from '../../../services/api';
 import { Button, IconButton, Menu, MenuItem, MenuTrigger, ProgressBar, StatusMark } from '../../../ui';
-import { Delete, Download, MoreVert, PhotoFilter, Refresh, Share } from '../../../ui/icons';
+import { Delete, Download, MoreVert, PhotoFilter, PhotoLibrary, Refresh, Share } from '../../../ui/icons';
 import { fileKind, ocrState } from '../format';
 import { metaParts } from '../meta';
 import styles from './DocumentDrawer.module.css';
@@ -70,11 +71,13 @@ export function DrawerActions({
   onViewProcessed,
 }: DrawerActionsProps) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const failed = ocrState(doc.ocr_status) === 'failed';
 
   const onMore = (key: Key) => {
     if (key === 'delete') onDelete();
     if (key === 'processed') onViewProcessed();
+    if (key === 'photos') navigate(`/photos?photo=${doc.id}`);
   };
 
   return (
@@ -93,6 +96,12 @@ export function DrawerActions({
       <MenuTrigger>
         <IconButton size="sm" label={t('document.actions.more', 'More actions')} icon={<MoreVert fontSize="inherit" />} />
         <Menu aria-label={t('document.actions.more', 'More actions')} onAction={onMore}>
+          {fileKind(doc.mime_type) === 'image' ? (
+            <MenuItem id="photos" textValue={t('map.openInPhotos', 'Open in Photos')}>
+              <PhotoLibrary fontSize="inherit" aria-hidden="true" />
+              {t('map.openInPhotos', 'Open in Photos')}
+            </MenuItem>
+          ) : null}
           {fileKind(doc.mime_type) === 'image' ? (
             <MenuItem id="processed" textValue={t('document.actions.processedImage', 'View processed image')}>
               <PhotoFilter fontSize="inherit" aria-hidden="true" />

@@ -17,7 +17,7 @@ Don't: use `danger-solid` outside a confirm dialog; put two primary buttons side
 
 **IconButton** — `label` (required: accessible name *and* tooltip), `icon`, `size`, `variant` (`danger` tints the glyph), `disabledReason` (muted, focusable, presses ignored, tooltip says why — use instead of `isDisabled` when the person should learn the reason). Always a visible soft square.
 
-**Avatar** — `name`, `size: 'sm' | 'md'`. **Spinner** — `size`, `label` (with a label it is a status region). Use `Spinner` only inline; loading regions use `Skeleton`.
+**Avatar** — `name`, `size: 'sm' | 'md' | 'lg'`, `src` (a face; initials without it). **Spinner** — `size`, `label` (with a label it is a status region). Use `Spinner` only inline; loading regions use `Skeleton`.
 
 ## Inputs
 
@@ -43,6 +43,8 @@ Don't: use `danger-solid` outside a confirm dialog; put two primary buttons side
 
 **Card** — `as`, `padding: 'none' | 'sm' | 'md'`, `interactive`. The only way to get a surface panel. Don't nest Cards.
 **DocumentCard** — `title`, `thumbnail` (pass `DocumentThumbnail size="fill"`), `meta` (mono "PDF · 412 KB · 2d ago"), `status` (`StatusMark`), `labels` (first two + "+N"), `source` (`SourceBadge`), `flags` (top-right), `href` and/or `onOpen` (both fire on a link), `routerOptions` (history state sent with `href`, e.g. a drawer's `linkState`), `isSelected` + `onSelectionChange` + `selectLabel`, `isChanged`, `quickActions`, `as` (default `li` — wrap in a `ul`).
+**PhotoTile** — one photo in a wall of photos, a square without frame or caption: `label` (what it is, in words), `image`, `onOpen`, `isSelected` + `isSelecting` + `onSelectionChange` + `selectLabel`, `favoriteLabel`. **CoverTile** — many photos shown by one (album, year, person): `image`, `title`, `meta`, `onOpen`, `shape: 'square' | 'round'`, `footer`. Both are `li`s: wrap in a `ul`.
+**MapPin** — a mark on a map: `label`, `image` (a photo) or `icon`, `count`, `isSelected`, `onPress`. Placed by `Pin` in `features/map/MapCanvas`.
 **BoardTable** — `columns: BoardColumn[]` (`id`, `label`, `render`, `sortable`, `mono`, `isRowHeader`, `hideOnNarrow`, `fold`), `rows`, `getRowId`, `aria-label`, `sort`/`onSortChange`, `selectionMode`/`selectedKeys`/`onSelectionChange`, `onRowAction`, `isLoading`, `emptyState`, `density`.
 **Facts** — `items: {label, value, mono?}[]`, `title`. **YesNo** — `value`, `yes`, `no`. **Pass** + **PassCell** (`label`, `mono`, `span`, `wide`) for header strips.
 **EmptyState** — `title`, `description`, `action`, `icon` | `illustration`, `headingAs`.
@@ -52,5 +54,6 @@ Don't: use `danger-solid` outside a confirm dialog; put two primary buttons side
 ## Overlays
 
 **Dialog** — `title`, children, `actions`, `isOpen`/`onOpenChange`, `size`, `icon` (accent tile), `helpLink` (footer left), `role="alertdialog"` for destructive confirms, `isDismissable`. Footer order: help link left; ghost Cancel then primary on the right.
+**Lightbox** — one photo over the whole window: `title`, `meta`, `isOpen`, `onClose`, children, `actions` (IconButtons), `aside` (details; below the photo on phones), `onPrevious`/`onNext` (also ←/→ and a swipe). Put `data-own-arrows` on what scrolls inside it.
 **SlideOver** — `title`, `isOpen`, `onOpenChange`, `footer`, `width`, `onNavigate`, `resizable` + `storageKey` (left-edge grab handle; width remembered per key) + `defaultShare` (opening share of the window, default 0.5), `layout="fill"` (no body padding; the content divides the height itself, e.g. a fixed preview above a scrolling tab). ↑/↓ go to `onNavigate` unless focus is in a field, a list or an element marked `data-own-arrows` (a scrolling text pane). Keep the record mounted while it closes (`useLastDefined` from `lib/`) so it can slide out. **SplitHandle** — 8px divider with a three-dot grip between two stacked parts: `label`, `value` (px of the part above), `min`, `max`, `onChange`, `onCommit` (remember it here), `step`. Drag, ↑/↓ or Home/End; owns its arrow keys inside a SlideOver. Its grab area is larger than the bar (24px, 44px on touch, mostly upward) and sits over its neighbours. **Menu** + **MenuItem** (`danger`) + **MenuSection** (`title`) inside **MenuTrigger**. **Popover** + **PopoverTrigger**. **Tooltip** + **TooltipTrigger** (IconButton already has one).
 **BulkActionBar** — `count`, `actions: {id, label, icon?, tone?: 'danger', onPress}[]`, `onClear`. **CommandPalette** — `sources: CommandSource[]`; items may carry `preview`.

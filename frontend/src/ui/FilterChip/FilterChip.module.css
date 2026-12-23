@@ -54,6 +54,7 @@
 
 .label {
   flex: none;
+  font-family: var(--font-ui);
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--fg-2);

@@ -19,6 +19,7 @@ const DESTINATIONS = [
   ['Home', '/home'],
   ['Search', '/search'],
   ['Library', '/documents'],
+  ['Photos', '/photos'],
   ['Intake', '/intake'],
 ] as const;
 
@@ -70,11 +71,11 @@ describe('bottom tab bar visibility', () => {
 describe('bottom tab bar items', () => {
   beforeEach(() => setMedia(NARROW));
 
-  it('renders the four destinations with visible text labels', () => {
+  it('renders the five destinations with visible text labels', () => {
     renderShell();
     const bar = screen.getByRole('navigation', { name: 'Main' });
     const links = within(bar).getAllByRole('link');
-    expect(links).toHaveLength(4);
+    expect(links).toHaveLength(5);
     DESTINATIONS.forEach(([name, href], i) => {
       expect(links[i]).toHaveAccessibleName(name);
       expect(within(links[i]).getByText(name)).toBeVisible();
@@ -122,11 +123,11 @@ describe('bottom tab bar items', () => {
     expect(location()).toHaveTextContent('/documents');
   });
 
-  it('keeps the same four items across re-renders', () => {
+  it('keeps the same five items across re-renders', () => {
     const { rerenderShell } = renderShell();
-    expect(within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link')).toHaveLength(4);
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link')).toHaveLength(5);
     rerenderShell();
-    expect(within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link')).toHaveLength(4);
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link')).toHaveLength(5);
   });
 
   it('turns the search field into an icon button that still opens the palette', async () => {

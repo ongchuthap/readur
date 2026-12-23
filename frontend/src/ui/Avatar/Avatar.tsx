@@ -3,7 +3,9 @@ import styles from './Avatar.module.css';
 
 export interface AvatarProps {
   name: string;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
+  /** Their face; the initials show without one. */
+  src?: string | null;
   className?: string;
 }
 
@@ -13,11 +15,11 @@ const initials = (name: string) => {
   return raw.toUpperCase();
 };
 
-/** A person's initials in an accent disc; the full name is the accessible name. */
-export function Avatar({ name, size = 'md', className }: AvatarProps) {
+/** A person's face or initials in a disc; the full name is the accessible name. */
+export function Avatar({ name, size = 'md', src, className }: AvatarProps) {
   return (
     <span role="img" aria-label={name} className={cx(styles.avatar, styles[size], className)}>
-      <span aria-hidden="true">{initials(name)}</span>
+      {src ? <img className={styles.face} src={src} alt="" /> : <span aria-hidden="true">{initials(name)}</span>}
     </span>
   );
 }

@@ -1,0 +1,84 @@
+.page { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+
+.chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+
+.search { position: relative; flex: 1 1 240px; max-width: 420px; min-width: 0; }
+
+.results { position: absolute; top: calc(100% + var(--s-1)); left: 0; right: 0; z-index: var(--z-dock); box-shadow: var(--shadow-overlay); }
+
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--s-3); height: calc(100dvh - 190px); min-height: 420px; }
+
+.map { height: 100%; min-height: 0; }
+
+.panel { position: relative; min-height: 0; overflow-y: auto; }
+
+.closePanel { position: absolute; top: var(--s-2); right: var(--s-2); }
+
+@media (max-width: 899px) {
+  .split { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .map { height: 60dvh; }
+  .panel { overflow: visible; }
+}
+
+/* The map itself */
+
+.canvas { position: relative; overflow: hidden; background: var(--surface-sunken); border-radius: var(--radius-lg); }
+
+/* Leaflet numbers its layers up to 1000 inside this box; none may reach over the page. */
+.leaflet { position: absolute; inset: 0; isolation: isolate; font-family: var(--font-ui); background: var(--surface-sunken); }
+
+/* The background is drawn for daylight. */
+:global([data-theme='dark']) .tiles { filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9); }
+
+.pin { background: none; border: 0; }
+
+/* Leaflet lets presses through its marks. */
+.pinHost { position: absolute; pointer-events: auto; transform: translate(-50%, -50%); }
+
+.pinHost[data-side='above'] { transform: translate(-50%, calc(-100% - 2px)); }
+
+.pinHost[data-side='below'] { transform: translate(-50%, 2px); }
+
+.zoom { position: absolute; top: var(--s-3); right: var(--s-3); z-index: var(--z-local); display: flex; flex-direction: column; gap: var(--s-1); }
+
+.zoom :global([data-icon-button]) { background: var(--surface-2); box-shadow: var(--shadow-1); }
+
+.attribution { position: absolute; right: 0; bottom: 0; z-index: var(--z-local); margin: 0; padding: 2px var(--s-2); font-size: var(--fs-xs); color: var(--fg-2); background: var(--surface); }
+
+.attribution a { color: inherit; }
+
+/* Beside it */
+
+.panelBody { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
+
+.panelTitle { margin: 0; padding-right: var(--s-6); font-size: var(--fs-lg); }
+
+.hint { margin: 0; font-size: var(--fs-sm); color: var(--fg-2); }
+
+.meta { font-size: var(--fs-sm); color: var(--fg-meta); }
+
+.actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+
+.photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-1); margin: 0; padding: 0; }
+
+.places { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+
+.place { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--s-3) 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+
+.placeName { display: inline-flex; align-items: center; gap: var(--s-2); font-weight: 650; }
+
+.placeButton { justify-content: flex-start; width: 100%; height: auto; padding: var(--s-2); text-align: left; white-space: normal; }
+
+.placeWords { display: flex; line-height: 1.45; flex-direction: column; gap: 2px; min-width: 0; font-weight: 400; overflow-wrap: anywhere; }
+
+/* Picking a place */
+
+.picker { display: flex; flex-direction: column; gap: var(--s-3); }
+
+.pickerMap { height: min(46dvh, 420px); }
+
+.found { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+
+.foundPlace { justify-content: flex-start; width: 100%; }

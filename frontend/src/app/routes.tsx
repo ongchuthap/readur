@@ -27,6 +27,8 @@ const Search = lazy(async (): Promise<{ default: ComponentType }> => {
 const Shared = lazy(() => import('../features/document/SharedRoute'));
 const Intake = lazy(() => import('../features/intake'));
 const Sources = lazy(() => import('../features/sources'));
+const Photos = lazy(() => import('../features/photos'));
+const Map = lazy(() => import('../features/map'));
 const People = lazy(() => import('../features/parties/PeopleRoute'));
 const Organizations = lazy(() => import('../features/parties/OrganizationsRoute'));
 const Settings = lazy(() => import('../features/settings'));
@@ -96,6 +98,8 @@ export function AppRoutes() {
         <Route path="/search" element={<SearchEntry />} />
         <Route path="/intake" element={<Intake />} />
         <Route path="/sources" element={<Sources />} />
+        <Route path="/photos" element={<Photos />} />
+        <Route path="/map" element={<Map />} />
         <Route path="/people" element={<People />} />
         <Route path="/organizations" element={<Organizations />} />
         <Route path="/settings/:section?" element={<Settings />} />

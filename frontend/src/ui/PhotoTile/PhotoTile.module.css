@@ -1,0 +1,138 @@
+.tile {
+  position: relative;
+  aspect-ratio: 1;
+  min-width: 0;
+  list-style: none;
+  overflow: hidden;
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+}
+
+.open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: inherit;
+  cursor: pointer;
+  outline: none;
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.open img,
+.coverImage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Two rings, so it shows on a photo of any colour. */
+.open[data-focus-visible],
+.coverOpen[data-focus-visible] .coverImage {
+  box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 5px var(--accent-fg);
+}
+
+.open[data-focus-visible] img,
+.coverOpen[data-focus-visible] .coverImage img {
+  position: relative;
+  z-index: -1;
+}
+
+.open[data-focus-visible] { position: relative; z-index: var(--z-local); }
+
+.tile[data-selected] .open { transform: scale(0.86); }
+
+.tile[data-selected] { box-shadow: inset 0 0 0 3px var(--accent); }
+
+.check {
+  position: absolute;
+  top: var(--s-1);
+  left: var(--s-1);
+  z-index: var(--z-local);
+  padding: 2px;
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.tile:hover .check,
+.tile:focus-within .check,
+.tile[data-selecting] .check,
+.tile[data-selected] .check { opacity: 1; }
+
+.favorite {
+  position: absolute;
+  bottom: var(--s-1);
+  left: var(--s-1);
+  z-index: var(--z-local);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  background: var(--surface);
+  border-radius: var(--radius-pill);
+  pointer-events: none;
+}
+
+.cover {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s-1);
+  min-width: 0;
+  list-style: none;
+}
+
+.coverOpen {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  outline: none;
+}
+
+.coverImage {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1;
+  margin-bottom: var(--s-1);
+  overflow: hidden;
+  background: var(--surface-sunken);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+
+.coverOpen[data-hovered] .coverImage { box-shadow: var(--shadow-overlay); }
+
+.cover[data-shape='round'] { align-items: center; text-align: center; }
+.cover[data-shape='round'] .coverOpen { width: 100%; text-align: center; }
+.cover[data-shape='round'] .coverImage { border-radius: var(--radius-pill); }
+
+.coverTitle {
+  overflow: hidden;
+  font-size: var(--fs-md);
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.coverMeta {
+  overflow: hidden;
+  font-family: var(--font-data);
+  font-size: var(--fs-xs);
+  color: var(--fg-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

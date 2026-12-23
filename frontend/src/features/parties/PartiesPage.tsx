@@ -4,7 +4,6 @@ import { useSearchParams } from 'react-router-dom';
 import { partyService } from '../../services/api';
 import type { PartyKind, PartySummary } from '../../types/generated';
 import {
-  Avatar,
   BoardTable,
   Button,
   EmptyState,
@@ -27,6 +26,8 @@ import {
 import { Add, Business, MoreVert, Person } from '../../ui/icons';
 import { formatRelativeTime } from '../../lib/relativeTime';
 import { PageHeader } from '../shell';
+import { FaceAvatar } from '../photos/RecordPhotos';
+import { useNamedPeople } from '../photos/usePhotoData';
 import { useCatalogue } from './catalogue';
 import { usePartyDrawer } from './party';
 import { CreateDialog, ImportDialog } from './PartyDialogs';
@@ -166,6 +167,8 @@ function PartyList({
     partyService.list({ kind, query: query || undefined, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }),
   );
   const isPerson = kind === 'person';
+  const inPhotos = useNamedPeople();
+  const faces = new Map(inPhotos?.map((g) => [g.person?.id, g.cover_face_id]));
 
   const columns: BoardColumn<PartySummary>[] = [
     {
@@ -174,7 +177,7 @@ function PartyList({
       isRowHeader: true,
       render: (p) => (
         <span className={styles.name}>
-          <Avatar name={p.name} size="sm" />
+          <FaceAvatar name={p.name} faceId={faces.get(p.id)} size="sm" />
           <TruncatedText>{p.name}</TruncatedText>
         </span>
       ),

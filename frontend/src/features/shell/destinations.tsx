@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
-import { Business, Cloud, Download, Group, Home, LibraryIcon, Search, Settings } from '../../ui/icons';
+import { Business, Cloud, Download, Group, Home, LibraryIcon, MapIcon, PhotoLibrary, Search, Settings } from '../../ui/icons';
 
 export type DestinationId =
   | 'home'
   | 'search'
   | 'library'
+  | 'photos'
   | 'people'
   | 'organizations'
+  | 'map'
   | 'intake'
   | 'sources'
   | 'settings';
@@ -60,6 +62,15 @@ export const DESTINATIONS: readonly Destination[] = [
     inTabBar: true,
   },
   {
+    id: 'photos',
+    labelKey: 'shell.nav.photos',
+    fallback: 'Photos',
+    path: '/photos',
+    icon: <PhotoLibrary fontSize="inherit" />,
+    matches: ['/photos'],
+    inTabBar: true,
+  },
+  {
     id: 'people',
     labelKey: 'shell.nav.people',
     fallback: 'People',
@@ -75,6 +86,15 @@ export const DESTINATIONS: readonly Destination[] = [
     path: '/organizations',
     icon: <Business fontSize="inherit" />,
     matches: ['/organizations'],
+    inTabBar: false,
+  },
+  {
+    id: 'map',
+    labelKey: 'shell.nav.map',
+    fallback: 'Map',
+    path: '/map',
+    icon: <MapIcon fontSize="inherit" />,
+    matches: ['/map'],
     inTabBar: false,
   },
   {

@@ -104,6 +104,9 @@ enum Command {
     /// Groups of shortcuts to documents
     #[command(subcommand)]
     Group(GroupCommand),
+    /// People and organisations
+    #[command(subcommand)]
+    Party(PartyCommand),
     /// List labels
     Labels,
     /// Export analysed documents with their corrections as JSON lines, for fine-tuning a model
@@ -177,6 +180,196 @@ enum GroupCommand {
         id: String,
         document: String,
     },
+}
+
+/// IDs are those of records unless said otherwise.
+#[derive(Subcommand)]
+enum PartyCommand {
+    /// Find by part of a name, or a whole phone number, email, ID or tax code
+    List {
+        #[arg(default_value = "")]
+        query: String,
+        /// person or organization
+        #[arg(long)]
+        kind: Option<String>,
+        #[arg(long, default_value_t = 50)]
+        limit: u32,
+        #[arg(long, default_value_t = 0)]
+        offset: u32,
+    },
+    /// Everything known about one
+    Show {
+        id: String,
+        /// Show secret values in full
+        #[arg(long)]
+        reveal: bool,
+    },
+    /// Documents that concern one
+    Documents {
+        id: String,
+    },
+    /// Every field that can be recorded, with its key
+    Fields,
+    Create {
+        /// person or organization
+        kind: String,
+        name: String,
+        /// A fact as field=value, e.g. phone=0912345678; repeatable
+        #[arg(long = "fact", value_parser = key_value)]
+        facts: Vec<(String, String)>,
+    },
+    /// Rename; the old name is kept as another name
+    Rename {
+        id: String,
+        name: String,
+    },
+    /// Delete a record with its facts; documents are kept
+    Delete {
+        id: String,
+    },
+    /// Record a fact
+    AddFact {
+        id: String,
+        /// Field key, e.g. birth.date
+        field: String,
+        #[command(flatten)]
+        fact: FactArgs,
+    },
+    /// Change a fact, by fact ID; an empty value clears a member
+    SetFact {
+        fact_id: String,
+        #[command(flatten)]
+        fact: FactArgs,
+    },
+    /// Delete a fact, by fact ID
+    RemoveFact {
+        fact_id: String,
+    },
+    /// Who a document concerns, by document ID
+    Of {
+        document_id: String,
+    },
+    /// Link a document to a record
+    Link {
+        document_id: String,
+        id: String,
+        /// issuer, signer, party_a...; repeatable
+        #[arg(long = "role")]
+        roles: Vec<String>,
+    },
+    Unlink {
+        document_id: String,
+        id: String,
+    },
+    /// Names without a record, proposed facts and look-alikes
+    Review {
+        #[arg(long)]
+        reveal: bool,
+    },
+    /// Decide what a name found in documents stands for
+    Settle {
+        /// person or organization
+        kind: String,
+        name: String,
+        /// It is this record; without it, a record is made
+        #[arg(long)]
+        party: Option<String>,
+        /// Never ask about the name again
+        #[arg(long, conflicts_with = "party")]
+        ignore: bool,
+    },
+    /// Record proposed facts, by fact ID
+    Accept {
+        #[arg(required = true)]
+        fact_ids: Vec<String>,
+    },
+    /// Reject proposed facts for good, by fact ID
+    Reject {
+        #[arg(required = true)]
+        fact_ids: Vec<String>,
+    },
+    /// Make OTHER part of ID; "separate OTHER" undoes it
+    Merge {
+        id: String,
+        other: String,
+    },
+    Separate {
+        id: String,
+    },
+    /// Remember that two look-alikes are different
+    Distinct {
+        id: String,
+        other: String,
+    },
+    /// Birthdays, death anniversaries and expiring papers
+    Dates {
+        #[arg(long, default_value_t = 60)]
+        days: u32,
+    },
+    /// Read a vCard or CSV address book
+    Import {
+        file: PathBuf,
+    },
+    /// Write the records as an address book to stdout
+    Export {
+        /// vcard or csv
+        #[arg(long, default_value = "vcard")]
+        format: String,
+        /// Include secret fields
+        #[arg(long)]
+        reveal: bool,
+    },
+}
+
+#[derive(Args)]
+struct FactArgs {
+    #[arg(long)]
+    value: Option<String>,
+    /// ID of the other record of a relation
+    #[arg(long)]
+    related: Option<String>,
+    /// As precisely as known, day first: 12/3/1948, 3/1948, "29/1/2021 âm lịch"
+    #[arg(long)]
+    start: Option<String>,
+    /// When it ended or expires
+    #[arg(long)]
+    end: Option<String>,
+    #[arg(long)]
+    place: Option<String>,
+    #[arg(long)]
+    number: Option<String>,
+    #[arg(long)]
+    issuer: Option<String>,
+    #[arg(long)]
+    note: Option<String>,
+    /// ID of the document that says so
+    #[arg(long)]
+    document: Option<String>,
+    /// Name of a custom field (record.custom)
+    #[arg(long)]
+    label: Option<String>,
+}
+
+impl FactArgs {
+    /// The members that were given.
+    fn body(self) -> Map<String, Value> {
+        let members = [
+            ("value", self.value),
+            ("related_party_id", self.related),
+            ("start", self.start),
+            ("end", self.end),
+            ("place", self.place),
+            ("number", self.number),
+            ("issuer", self.issuer),
+            ("note", self.note),
+            ("document_id", self.document),
+            ("label", self.label),
+        ];
+        members
+            .into_iter()
+            .filter_map(|(key, value)| Some((key.to_string(), or_null(value?))))
+            .collect()
+    }
 }
 
 fn key_value(raw: &str) -> Result<(String, String), String> {
@@ -350,6 +543,138 @@ impl Api {
     }
 }
 
+impl Api {
+    async fn party(&self, command: PartyCommand) -> Result<Value> {
+        let record = |id: &str| format!("/api/parties/{id}");
+        match command {
+            PartyCommand::List {
+                query,
+                kind,
+                limit,
+                offset,
+            } => {
+                let mut params = page_query(limit, offset, None);
+                params.push(("query", query));
+                params.extend(kind.map(|k| ("kind", k)));
+                let request = self.request(Method::GET, "/api/parties").query(&params);
+                self.json(request).await
+            }
+            PartyCommand::Show { id, reveal } => {
+                self.get(&format!("{}?reveal={reveal}", record(&id))).await
+            }
+            PartyCommand::Documents { id } => {
+                self.get(&format!("{}/documents?limit=200", record(&id)))
+                    .await
+            }
+            PartyCommand::Fields => self.get("/api/parties/catalogue").await,
+            PartyCommand::Create { kind, name, facts } => {
+                let facts: Vec<Value> = facts
+                    .into_iter()
+                    .map(|(field, value)| json!({ "field": field, "value": value }))
+                    .collect();
+                let body = json!({ "kind": kind, "name": name, "facts": facts });
+                self.post("/api/parties", body).await
+            }
+            PartyCommand::Rename { id, name } => {
+                self.patch(&record(&id), json!({ "name": name })).await
+            }
+            PartyCommand::Delete { id } => self.delete(&record(&id)).await,
+            PartyCommand::AddFact { id, field, fact } => {
+                let mut body = fact.body();
+                body.insert("field".into(), field.into());
+                self.post(&format!("{}/facts", record(&id)), Value::Object(body))
+                    .await
+            }
+            PartyCommand::SetFact { fact_id, fact } => {
+                let path = format!("/api/parties/facts/{fact_id}");
+                self.patch(&path, Value::Object(fact.body())).await
+            }
+            PartyCommand::RemoveFact { fact_id } => {
+                self.delete(&format!("/api/parties/facts/{fact_id}")).await
+            }
+            PartyCommand::Of { document_id } => {
+                self.get(&format!("/api/parties/documents/{document_id}"))
+                    .await
+            }
+            PartyCommand::Link {
+                document_id,
+                id,
+                roles,
+            } => {
+                let path = format!("/api/parties/documents/{document_id}/{id}");
+                let roles = Some(roles).filter(|r| !r.is_empty());
+                let request = self.request(Method::PUT, &path);
+                self.json(request.json(&json!({ "roles": roles }))).await
+            }
+            PartyCommand::Unlink { document_id, id } => {
+                self.delete(&format!("/api/parties/documents/{document_id}/{id}"))
+                    .await
+            }
+            PartyCommand::Review { reveal } => {
+                self.get(&format!("/api/parties/review?reveal={reveal}"))
+                    .await
+            }
+            PartyCommand::Settle {
+                kind,
+                name,
+                party,
+                ignore,
+            } => {
+                let action = match (&party, ignore) {
+                    (Some(_), _) => "link",
+                    (None, true) => "ignore",
+                    (None, false) => "create",
+                };
+                let body =
+                    json!({ "kind": kind, "name": name, "action": action, "party_id": party });
+                self.post("/api/parties/mentions", body).await
+            }
+            PartyCommand::Accept { fact_ids } => self.decide(fact_ids, true).await,
+            PartyCommand::Reject { fact_ids } => self.decide(fact_ids, false).await,
+            PartyCommand::Merge { id, other } => {
+                let path = format!("{}/merge", record(&id));
+                self.post(&path, json!({ "party_id": other })).await
+            }
+            PartyCommand::Separate { id } => {
+                self.post(&format!("{}/separate", record(&id)), json!({}))
+                    .await
+            }
+            PartyCommand::Distinct { id, other } => {
+                let path = format!("{}/distinct", record(&id));
+                self.post(&path, json!({ "party_id": other })).await
+            }
+            PartyCommand::Dates { days } => {
+                self.get(&format!("/api/parties/dates?days={days}")).await
+            }
+            PartyCommand::Import { file } => {
+                let text = tokio::fs::read_to_string(&file)
+                    .await
+                    .context("the file cannot be read as UTF-8 text")?;
+                let request = self.request(Method::POST, "/api/parties/import");
+                self.json(request.body(text)).await
+            }
+            PartyCommand::Export { format, reveal } => {
+                let path = "/api/parties/export";
+                let request = self.request(Method::GET, path);
+                let query = [("format", format), ("reveal", reveal.to_string())];
+                let text = self.send(request.query(&query)).await?.text().await?;
+                std::io::stdout().write_all(text.as_bytes())?;
+                Ok(Value::Null)
+            }
+        }
+    }
+
+    async fn decide(&self, fact_ids: Vec<String>, accept: bool) -> Result<Value> {
+        let body = json!({ "fact_ids": fact_ids, "accept": accept });
+        self.post("/api/parties/facts/decide", body).await
+    }
+
+    async fn patch(&self, path: &str, body: Value) -> Result<Value> {
+        self.json(self.request(Method::PATCH, path).json(&body))
+            .await
+    }
+}
+
 /// Uploads every file, going on past failures; fails at the end if any did.
 async fn upload_all(
     api: &Api,
@@ -470,6 +795,7 @@ async fn run(api: &Api, command: Command) -> Result<Value> {
         }
         Command::Unlink { link_id } => api.delete(&format!("/api/knowledge/links/{link_id}")).await,
         Command::Group(command) => api.group(command).await,
+        Command::Party(command) => api.party(command).await,
         Command::Labels => api.get("/api/labels?include_counts=true").await,
         Command::TrainingData => training_data(api).await.map(|()| Value::Null),
         Command::Api { method, path, data } => {
@@ -541,6 +867,27 @@ mod tests {
             args.body(),
             json!({ "name": "Hóa đơn", "summary": null,
                     "custom_metadata": { "project": "nhà mới", "old": null } })
+        );
+    }
+
+    #[test]
+    fn a_fact_sends_only_what_was_given() {
+        let cli = Cli::parse_from([
+            "readur-cli",
+            "party",
+            "set-fact",
+            "1",
+            "--end",
+            "1/2/2027",
+            "--note",
+            "",
+        ]);
+        let Command::Party(PartyCommand::SetFact { fact, .. }) = cli.command else {
+            panic!("not set-fact")
+        };
+        assert_eq!(
+            Value::Object(fact.body()),
+            json!({ "end": "1/2/2027", "note": null })
         );
     }
 

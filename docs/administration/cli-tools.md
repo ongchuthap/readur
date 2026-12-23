@@ -55,6 +55,7 @@ export READUR_URL=https://readur.example.com
 export READUR_API_KEY=readur_pat_XXXXXXXX
 readur-cli upload hoa-don.pdf --language vie --language eng
 readur-cli search "hoa don tien dien"
+readur-cli party create person "Nguyễn Văn An" --fact birth.date=12/3/1948
 ```
 
 | Command | Purpose |
@@ -69,6 +70,7 @@ readur-cli search "hoa don tien dien"
 | `link`, `unlink` | Link two documents, or remove a link |
 | `group` | `list`, `create`, `update`, `delete`, `add`, `remove` ([groups](../ai-analysis.md#groups)) |
 | `labels` | List labels |
+| `party` | [People and organisations](../people-and-organisations.md): `list`, `show`, `create`, `add-fact`, `of` and `link` for documents, `review`, `settle`, `accept`, `reject`, `merge`, `dates`, `import`, `export` and more |
 | `training-data` | Export analysed documents for [fine-tuning a model](../ai-analysis.md#train-a-model-on-your-documents) |
 | `api` | Call any other endpoint, for example `readur-cli api GET /api/settings` |
 

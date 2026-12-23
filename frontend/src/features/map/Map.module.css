@@ -29,6 +29,10 @@
 /* Leaflet numbers its layers up to 1000 inside this box; none may reach over the page. */
 .leaflet { position: absolute; inset: 0; isolation: isolate; font-family: var(--font-ui); background: var(--surface-sunken); }
 
+/* Half a pixel over the next one: without it lines show between the squares when the page puts the
+   map between two pixels. */
+.leaflet .tiles :global(img.leaflet-tile) { width: 256.5px !important; height: 256.5px !important; mix-blend-mode: normal; }
+
 /* The background is drawn for daylight. */
 :global([data-theme='dark']) .tiles { filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9); }
 

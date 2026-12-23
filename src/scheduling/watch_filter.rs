@@ -117,21 +117,20 @@ pub(crate) fn is_unchanged(
 
 pub(crate) fn is_text_extractable_file(mime_type: &str) -> bool {
     // Check mime types that support text extraction (OCR + Office documents + plain text)
-    matches!(
-        mime_type,
-        // OCR-able files
-        "application/pdf" |
+    crate::ocr::text_formats::is_text(mime_type)
+        || crate::ocr::text_formats::is_slides_or_open_document(mime_type)
+        || matches!(
+            mime_type,
+            // OCR-able files
+            "application/pdf" |
         "image/png" | "image/jpeg" | "image/jpg" |
         "image/tiff" | "image/bmp" | "image/gif" |
-        // Plain text
-        "text/plain" |
         // Office document formats
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document" | // DOCX
         "application/msword" |                                                      // DOC
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" |      // XLSX
-        "application/vnd.ms-excel" |                                                // XLS
-        "application/vnd.openxmlformats-officedocument.presentationml.presentation" // PPTX (for future)
-    )
+        "application/vnd.ms-excel" // XLS
+        )
 }
 
 /// Calculate priority based on file size and type (smaller files and images get higher priority)
@@ -312,6 +311,9 @@ mod tests {
             "image/jpeg",
             "image/tiff",
             "text/plain",
+            "text/markdown",
+            "text/csv",
+            "application/vnd.oasis.opendocument.text",
             "application/msword",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/vnd.ms-excel",

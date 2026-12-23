@@ -17,6 +17,14 @@ These formats are fully supported without any additional dependencies:
   - Cell content with proper formatting
   - Sheet names and structure preservation
 
+- **PPTX** - PowerPoint presentations (Office 2007+)
+  - Text of the slides, in order, each followed by its speaker notes
+
+- **ODT, ODS, ODP** - OpenDocument files (LibreOffice)
+  - Text of the document, sheets or slides
+
+Text files (Markdown, CSV, JSON, XML, source code) and web pages are read as they are: UTF-8 or UTF-16, and only the words of a web page. Web pages and XML are stored as `application/octet-stream`, so that no browser runs them.
+
 ### Legacy Office Formats (External Tools Required)
 These older formats require external tools for text extraction:
 
@@ -166,7 +174,7 @@ Typical extraction times:
 3. Split large documents
 
 #### "Document format not supported"
-**Affected formats**: PPT, PPTX, and other Office formats
+**Affected formats**: XLS, PPT, RTF, and other Office formats
 
 **Solution**: Convert to supported format (PDF, DOCX, TXT)
 
@@ -227,7 +235,7 @@ The response's `ocr_status` is `pending`, `processing`, `completed` or `failed`,
 Planned improvements for Office document support:
 
 - [ ] Native DOC parsing (without external tools)
-- [ ] PowerPoint (PPTX/PPT) support
+- [ ] Legacy PowerPoint (PPT) support
 - [ ] Table structure preservation
 - [ ] Embedded image extraction
 - [ ] Style and formatting metadata

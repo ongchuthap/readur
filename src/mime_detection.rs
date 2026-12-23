@@ -204,7 +204,7 @@ pub fn detect_mime_from_content(
 
     // First, try magic byte detection
     if let Some(detected_type) = infer::get(content) {
-        let mime_type = detected_type.mime_type().to_string();
+        let mime_type = refine_zip(detected_type.mime_type(), filename);
         debug!("Magic bytes detected MIME type: {}", mime_type);
 
         // If server provided a type, check for consistency
@@ -238,6 +238,22 @@ pub fn detect_mime_from_content(
     // Fall back to extension-based detection
     debug!("Content detection failed, falling back to extension detection");
     detect_from_extension(filename, server_mime_type)
+}
+
+/// The type of a ZIP-based document. Word, Excel, PowerPoint, OpenDocument and EPUB files are ZIP
+/// archives, told apart by the order of their entries, which only some programs keep to; for
+/// the rest the bytes say "ZIP" and the extension says which kind.
+fn refine_zip(detected: &str, filename: &str) -> String {
+    if detected == "application/zip" {
+        let by_name = mime_guess::from_path(filename).first_raw().unwrap_or(detected);
+        let zip_based = by_name.starts_with("application/vnd.openxmlformats-officedocument.")
+            || by_name.starts_with("application/vnd.oasis.opendocument.")
+            || by_name == "application/epub+zip";
+        if zip_based {
+            return by_name.to_string();
+        }
+    }
+    detected.to_string()
 }
 
 /// Update an existing MIME type with content-based detection if available
@@ -344,6 +360,20 @@ pub fn get_mime_type_from_extension(extension: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_zip_is_the_document_its_name_says() {
+        // The start of an archive whose first entry tells nothing.
+        let zip = b"PK\x03\x04\x14\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x01\0\0\0a";
+        let detected = |name| detect_mime_from_content(zip, name, None).mime_type;
+        assert_eq!(
+            detected("Thư.docx"),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        );
+        assert!(detected("slides.pptx").ends_with("presentationml.presentation"));
+        assert_eq!(detected("backup.zip"), "application/zip");
+        assert_eq!(detected("photo.png"), "application/zip");
+    }
 
     #[test]
     fn test_mime_detection_from_extension() {

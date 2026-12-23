@@ -8,6 +8,7 @@ pub mod priority;
 pub mod queue;
 pub mod tesseract_params;
 pub mod tests;
+pub mod text_formats;
 pub mod user_settings;
 pub mod xml_extractor;
 

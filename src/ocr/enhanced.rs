@@ -11,6 +11,7 @@ use imageproc::{
     filter::{median_filter, gaussian_blur_f32},
     distance_transform::Norm,
 };
+use super::text_formats;
 #[cfg(feature = "ocr")]
 use super::tesseract_params::{configure_tesseract, mean_confidence};
 #[cfg(feature = "ocr")]
@@ -1420,6 +1421,13 @@ impl EnhancedOcrService {
 
     /// Run the type-specific extractors against a path on the local filesystem.
     async fn extract_text_from_local_path(&self, resolved_path: &str, mime_type: &str, settings: &Settings, progress_callback: Option<ProgressCallback>) -> Result<OcrResult> {
+        // Web pages and XML are stored under the generic type so that no browser runs them;
+        // the extension still says what they are.
+        let by_extension = (mime_type == "application/octet-stream")
+            .then(|| mime_guess::from_path(resolved_path).first_raw())
+            .flatten()
+            .filter(|mime| text_formats::is_text(mime));
+        let mime_type = by_extension.unwrap_or(mime_type);
         match mime_type {
             "application/pdf" => {
                 #[cfg(feature = "ocr")]
@@ -1441,35 +1449,9 @@ impl EnhancedOcrService {
                     Err(anyhow::anyhow!("OCR feature not enabled"))
                 }
             }
-            "text/plain" => {
+            mime if text_formats::is_text(mime) => {
                 let start_time = std::time::Instant::now();
-                
-                // Check file size before loading into memory
-                let metadata = tokio::fs::metadata(&resolved_path).await?;
-                let file_size = metadata.len();
-                
-                // Limit text file size to 50MB to prevent memory exhaustion
-                const MAX_TEXT_FILE_SIZE: u64 = 50 * 1024 * 1024; // 50MB
-                if file_size > MAX_TEXT_FILE_SIZE {
-                    return Err(anyhow!(
-                        "Text file too large: {:.1} MB (max: {:.1} MB). Consider splitting the file.",
-                        file_size as f64 / (1024.0 * 1024.0),
-                        MAX_TEXT_FILE_SIZE as f64 / (1024.0 * 1024.0)
-                    ));
-                }
-                
-                // U+0000 is stripped where the text is bound for PostgreSQL (db::sanitize)
-                let cleaned_text = tokio::fs::read_to_string(&resolved_path).await?;
-                
-                // Limit text content size in memory
-                const MAX_TEXT_CONTENT_SIZE: usize = 10 * 1024 * 1024; // 10MB of text content
-                let trimmed_text = if cleaned_text.len() > MAX_TEXT_CONTENT_SIZE {
-                    warn!("Text file content too large ({} chars), truncating to {} chars", cleaned_text.len(), MAX_TEXT_CONTENT_SIZE);
-                    format!("{}... [TEXT TRUNCATED DUE TO SIZE]", &cleaned_text[..MAX_TEXT_CONTENT_SIZE])
-                } else {
-                    cleaned_text.trim().to_string()
-                };
-                
+                let trimmed_text = text_formats::read(resolved_path, mime).await?;
                 let processing_time = start_time.elapsed().as_millis() as u64;
                 let word_count = self.count_words_safely(&trimmed_text);
                 
@@ -1483,11 +1465,10 @@ impl EnhancedOcrService {
                 })
             }
             // Handle Office document formats
-            mime if matches!(mime, 
+            mime if text_formats::is_slides_or_open_document(mime) || matches!(mime, 
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document" |
                 "application/msword" |
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" |
-                "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             ) => {
                 // extract_text_from_office now returns OcrResult directly
                 self.extract_text_from_office(&resolved_path, mime, settings).await

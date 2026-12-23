@@ -257,6 +257,46 @@ async fn test_extract_text_from_xlsx() -> Result<()> {
     Ok(())
 }
 
+/// Text written into the cell itself (as many programs other than Excel do), and a shared string
+/// made of several formatted runs, which must count as one string.
+#[tokio::test]
+async fn xlsx_reads_inline_text_and_formatted_strings() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("book.xlsx");
+    let mut zip = zip::ZipWriter::new(fs::File::create(&path)?);
+    for (name, xml) in [
+        (
+            "xl/workbook.xml",
+            r#"<workbook xmlns:r="r"><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets></workbook>"#,
+        ),
+        (
+            "xl/_rels/workbook.xml.rels",
+            r#"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#,
+        ),
+        (
+            "xl/sharedStrings.xml",
+            "<sst><si><r><t>Tiền </t></r><r><t>điện</t></r></si><si><t>Tháng 12</t></si></sst>",
+        ),
+        (
+            "xl/worksheets/sheet1.xml",
+            r#"<worksheet><sheetData><row><c t="s"><v>1</v></c><c t="s"><v>0</v></c><c t="inlineStr"><is><t>Đã trả</t></is></c><c><v>1245000</v></c></row></sheetData></worksheet>"#,
+        ),
+    ] {
+        zip.start_file(name, zip::write::SimpleFileOptions::default())?;
+        zip.write_all(xml.as_bytes())?;
+    }
+    zip.finish()?;
+
+    let result = create_test_ocr_service(&dir.path().to_string_lossy())
+        .extract_text_from_office_document(
+            &path.to_string_lossy(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        .await?;
+    assert_eq!(result.text, "Tháng 12 Tiền điện Đã trả 1245000");
+    Ok(())
+}
+
 #[tokio::test]
 async fn test_extraction_modes() -> Result<()> {
     let test_docs = OfficeTestDocuments::new()?;

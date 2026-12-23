@@ -253,8 +253,8 @@ pub struct XmlOfficeExtractor {
 impl XmlOfficeExtractor {
     // Security limits to prevent ZIP bombs and memory exhaustion attacks
     const MAX_DECOMPRESSED_SIZE: u64 = 100 * 1024 * 1024; // 100MB total decompressed size across all entries
-    const MAX_XML_SIZE: u64 = 10 * 1024 * 1024; // 10MB per XML file
-    const MAX_ZIP_ENTRIES: usize = 1000; // Maximum number of entries to process
+    pub(super) const MAX_XML_SIZE: u64 = 10 * 1024 * 1024; // 10MB per XML file
+    pub(super) const MAX_ZIP_ENTRIES: usize = 1000; // Maximum number of entries to process
     const MAX_ENTRY_NAME_LENGTH: usize = 255; // Maximum length of entry names
     const MAX_OFFICE_SIZE: u64 = 50 * 1024 * 1024; // 50MB max Office document size
     
@@ -496,7 +496,7 @@ impl XmlOfficeExtractor {
     }
 
     /// Validates ZIP entry names to prevent directory traversal attacks
-    fn validate_zip_entry_name(entry_name: &str) -> Result<()> {
+    pub(super) fn validate_zip_entry_name(entry_name: &str) -> Result<()> {
         // Check entry name length
         if entry_name.len() > Self::MAX_ENTRY_NAME_LENGTH {
             return Err(anyhow!(
@@ -543,7 +543,7 @@ impl XmlOfficeExtractor {
     }
 
     /// Safely reads content from a ZIP entry with size limits and cancellation support
-    fn read_zip_entry_safely<R: std::io::Read>(
+    pub(super) fn read_zip_entry_safely<R: std::io::Read>(
         reader: &mut R, 
         max_size: u64, 
         context: &ExtractionContext
@@ -647,13 +647,8 @@ impl XmlOfficeExtractor {
             "application/vnd.ms-excel" => {
                 self.extract_text_from_legacy_excel(file_path, start_time).await
             }
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation" => {
-                // For PPTX, provide guidance for now as it's complex
-                Err(OfficeExtractionError::unsupported_format_error(
-                    file_path, 
-                    "PowerPoint (PPTX)", 
-                    &["PDF", "DOCX", "XLSX", "TXT"]
-                ))
+            mime if super::text_formats::is_slides_or_open_document(mime) => {
+                super::text_formats::extract_archive(file_path, mime, context).await
             }
             _ => {
                 Err(OfficeExtractionError::unsupported_format_error(
@@ -896,7 +891,6 @@ impl XmlOfficeExtractor {
                         Ok(Event::Start(ref e)) => {
                             if e.name().as_ref() == "t" {
                                 in_string = true;
-                                current_string.clear();
                             }
                         }
                         Ok(Event::Text(e)) => {
@@ -908,8 +902,9 @@ impl XmlOfficeExtractor {
                         Ok(Event::End(ref e)) => {
                             if e.name().as_ref() == "t" {
                                 in_string = false;
-                                shared_strings.push(current_string.clone());
-                                current_string.clear();
+                            } else if e.name().as_ref() == "si" {
+                                // One string per item, which may hold several formatted runs.
+                                shared_strings.push(std::mem::take(&mut current_string));
                             }
                         }
                         Ok(Event::Eof) => break,
@@ -962,8 +957,8 @@ impl XmlOfficeExtractor {
                                             }
                                         }
                                     }
-                                } else if e.name().as_ref() == "v" {
-                                    // Cell value
+                                } else if matches!(e.name().as_ref(), "v" | "t") {
+                                    // Cell value, or text written into the cell (inlineStr)
                                     in_cell_value = true;
                                 }
                             }
@@ -985,7 +980,7 @@ impl XmlOfficeExtractor {
                                 }
                             }
                             Ok(Event::End(ref e)) => {
-                                if e.name().as_ref() == "v" {
+                                if matches!(e.name().as_ref(), "v" | "t") {
                                     in_cell_value = false;
                                 }
                             }

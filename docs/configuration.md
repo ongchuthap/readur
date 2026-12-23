@@ -57,7 +57,7 @@ See the [Configuration Reference](configuration-reference.md#security-and-access
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `UPLOAD_PATH` | `./uploads` | Document storage directory (local storage) |
-| `ALLOWED_FILE_TYPES` | `pdf,txt,doc,docx,png,jpg,jpeg` | Comma-separated file extensions imported from watch folders |
+| `ALLOWED_FILE_TYPES` | `pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif` | Comma-separated file extensions imported from watch folders |
 | `MAX_FILE_SIZE_MB` | `50` | Maximum upload size |
 
 To store documents in S3 or an S3-compatible service instead, see [S3 Storage](configuration-reference.md#s3-storage).
@@ -144,7 +144,7 @@ SERVER_ADDRESS=0.0.0.0:8000
 
 # File handling
 UPLOAD_PATH=/app/uploads
-ALLOWED_FILE_TYPES=pdf,png,jpg,jpeg,tiff,bmp,gif,txt,rtf,doc,docx
+ALLOWED_FILE_TYPES=pdf,png,jpg,jpeg,tiff,bmp,gif,webp,heic,heif,txt,rtf,doc,docx
 
 # Watch folder for NFS mount
 WATCH_FOLDER=/mnt/nfs/documents

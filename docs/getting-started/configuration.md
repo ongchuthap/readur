@@ -114,7 +114,7 @@ Readur has no memory or CPU-priority setting of its own. To cap memory or CPU, u
 WATCH_FOLDER=/app/watch
 WATCH_INTERVAL_SECONDS=30
 FILE_STABILITY_CHECK_MS=1000
-ALLOWED_FILE_TYPES=pdf,txt,doc,docx,png,jpg,jpeg
+ALLOWED_FILE_TYPES=pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif
 ```
 
 New files in `WATCH_FOLDER` are imported once their size has stopped changing for `FILE_STABILITY_CHECK_MS`. Only extensions in `ALLOWED_FILE_TYPES` are imported. `MAX_FILE_AGE_HOURS` skips files last modified longer ago than that (the repository's `docker-compose.yml` sets it to `24`). Network filesystems are polled; `FORCE_POLLING_WATCH` forces polling everywhere. For a watch directory per user, set `ENABLE_PER_USER_WATCH=true` and `USER_WATCH_BASE_DIR`. See [Watch Folder](../WATCH_FOLDER.md) and [Per-User Watch Directories](../per-user-watch-directories.md).

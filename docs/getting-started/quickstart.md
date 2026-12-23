@@ -103,7 +103,7 @@ The compose file mounts `./readur_watch` on the host as the watch folder `/app/w
 cp ~/scans/invoice.pdf ./readur_watch/
 ```
 
-Only the extensions in `ALLOWED_FILE_TYPES` (default `pdf,txt,doc,docx,png,jpg,jpeg`) are imported, and the repository's compose file sets `MAX_FILE_AGE_HOURS: 24`, so files last modified more than a day ago are skipped. See [Watch Folder](../WATCH_FOLDER.md).
+Only the extensions in `ALLOWED_FILE_TYPES` (default `pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif`) are imported, and the repository's compose file sets `MAX_FILE_AGE_HOURS: 24`, so files last modified more than a day ago are skipped. See [Watch Folder](../WATCH_FOLDER.md).
 
 ## Keyboard Shortcuts
 

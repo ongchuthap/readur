@@ -32,7 +32,7 @@ services:
       WATCH_FOLDER: /app/watch
 
       # Watch folder
-      ALLOWED_FILE_TYPES: pdf,png,jpg,jpeg,tiff,bmp,gif,txt,doc,docx
+      ALLOWED_FILE_TYPES: pdf,png,jpg,jpeg,tiff,bmp,gif,webp,heic,heif,txt,doc,docx
       WATCH_INTERVAL_SECONDS: "30"
       FILE_STABILITY_CHECK_MS: "1000"
 

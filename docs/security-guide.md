@@ -133,6 +133,8 @@ Personal API keys (see [API Key Authentication](api-reference.md#api-key-authent
 
 Records of [people and organisations](people-and-organisations.md) and the text of documents hold ID numbers, health records and bank accounts. Readur masks such numbers in the interface, the API and MCP until they are asked for, and does not send papers it recognises as identity, health or bank papers to an AI provider outside your network. It does not encrypt them: encrypt the disk of the server and its backups, and give an API key that can read them only to clients you trust.
 
+[Faces in photos](photos-and-map.md#face-data-stays-on-your-server) are recognised on the server itself. The numbers it keeps for each face are biometric data: they are in the database and its backups until the user deletes them, and are never given out over the API. The map gets its background through the server, so the map provider sees the server's address and the areas looked at, not the users.
+
 ## Network Security
 
 ### TLS Configuration

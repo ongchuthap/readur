@@ -51,7 +51,7 @@ curl -X POST -H "Authorization: Bearer $token" http://localhost:8000/api/queue/r
 | `WATCH_INTERVAL_SECONDS` | `30` | Polling interval for network filesystems, and the minimum interval between re-processing the same file |
 | `FILE_STABILITY_CHECK_MS` | `1000` | How long a file's size must stay unchanged before it is imported |
 | `FORCE_POLLING_WATCH` | unset | Poll instead of using filesystem events (any value turns it on) |
-| `ALLOWED_FILE_TYPES` | `pdf,txt,doc,docx,png,jpg,jpeg` | Extensions imported from watch folders; others are skipped |
+| `ALLOWED_FILE_TYPES` | `pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif` | Extensions imported from watch folders; others are skipped |
 
 Local folders are watched with filesystem events; paths that look like NFS, SMB or CIFS mounts are always polled. Polling a large network share is more expensive than events, so a longer `WATCH_INTERVAL_SECONDS` reduces load on both the server and the share. See [Watch Folder](../WATCH_FOLDER.md).
 

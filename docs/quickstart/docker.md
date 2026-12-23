@@ -190,7 +190,7 @@ To store documents in S3 instead, see the [S3 Storage Guide](../s3-storage-guide
 
 ### Watch Folder
 
-Files copied to `./readur_watch` are imported automatically once they have stopped changing. Only extensions in `ALLOWED_FILE_TYPES` (default `pdf,txt,doc,docx,png,jpg,jpeg`) are imported. See [Watch Folder](../WATCH_FOLDER.md).
+Files copied to `./readur_watch` are imported automatically once they have stopped changing. Only extensions in `ALLOWED_FILE_TYPES` (default `pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif`) are imported. See [Watch Folder](../WATCH_FOLDER.md).
 
 ## Network Configuration
 

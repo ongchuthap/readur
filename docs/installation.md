@@ -126,7 +126,7 @@ JWT_SECRET=<output of: openssl rand -hex 32>
 SERVER_ADDRESS=0.0.0.0:8000
 UPLOAD_PATH=./uploads
 WATCH_FOLDER=./watch
-ALLOWED_FILE_TYPES=pdf,png,jpg,jpeg,gif,bmp,tiff,txt,rtf,doc,docx
+ALLOWED_FILE_TYPES=pdf,png,jpg,jpeg,gif,bmp,tiff,webp,heic,heif,txt,rtf,doc,docx
 ```
 
 **Option 2: Using individual PostgreSQL variables**:
@@ -142,7 +142,7 @@ JWT_SECRET=<output of: openssl rand -hex 32>
 SERVER_ADDRESS=0.0.0.0:8000
 UPLOAD_PATH=./uploads
 WATCH_FOLDER=./watch
-ALLOWED_FILE_TYPES=pdf,png,jpg,jpeg,gif,bmp,tiff,txt,rtf,doc,docx
+ALLOWED_FILE_TYPES=pdf,png,jpg,jpeg,gif,bmp,tiff,webp,heic,heif,txt,rtf,doc,docx
 ```
 
 > **Note**: `JWT_SECRET` is optional. When it is unset, Readur generates a signing key on first start and stores it in the database; `readur rotate-jwt-secret` replaces it. If you set `JWT_SECRET`, it must be at least 32 bytes and not a published example value (generate one with `openssl rand -hex 32`), and it takes precedence over the stored key.

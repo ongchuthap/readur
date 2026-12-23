@@ -30,6 +30,10 @@ People are never linked by name alone the first time, because names repeat. Once
 
 **To decide** also lists records that look alike, for example two that share a phone number. **Merge** shows them as one; **separate** undoes it with nothing lost.
 
+### Photos
+
+A person you name in the [photo library](photos-and-map.md#people-in-photos) gets their photos on their record, and their face in the list. **Show on the map** opens the map with their addresses and photos.
+
 ## Facts found by AI
 
 The model can also read what a document states about the people and organisations in it. Such a fact always quotes the document, the quote is looked up in the text, and it stays a proposal until you accept it. A fact you reject is not proposed again.

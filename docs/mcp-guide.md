@@ -173,6 +173,26 @@ See [People and Organisations](people-and-organisations.md). Secret values such 
 | `merge_parties`, `separate_party`, `mark_parties_distinct` | Join two records of the same party, undo it, or remember that they differ |
 | `list_upcoming_dates` | Birthdays, death anniversaries and expiring papers |
 
+### Photos and map
+
+See [Photos and Map](photos-and-map.md). A photo is a document as well, so the tools above work on it.
+
+| Tool | What it does |
+|------|--------------|
+| `find_photos` | Photos by date, person, place, album or words, newest first |
+| `get_photo` | When and where it was taken, the camera, and who is in it |
+| `view_photo` | The picture itself, for an assistant that can see |
+| `update_photos` | Set the date, place or favourite of photos, or say that they are papers |
+| `list_photo_people` | The groups of faces, named or not, and pairs that may be one person |
+| `name_photo_person` | Say who a group is, or hide it |
+| `compare_photo_people` | Say that two groups are the same person, or are not |
+| `move_photo_faces` | Take wrong faces out of a group, or into another |
+| `list_map_places` | The addresses of people and organisations with their positions |
+| `search_places` | Find a place by name, address or coordinates |
+| `pin_address` | Put an address exactly where it is |
+
+`view_photo` gives the picture to the assistant, and so to the company that runs it. Everything else about photos is text.
+
 ### Labels
 
 | Tool | What it does |

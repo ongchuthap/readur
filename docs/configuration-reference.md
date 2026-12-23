@@ -20,7 +20,7 @@ Every variable Readur reads is listed below; anything not listed here is ignored
 | `SERVER_HOST` | String | `0.0.0.0` | Bind host, used when `SERVER_ADDRESS` is not set |
 | `SERVER_PORT` | String | `8000` | Bind port, used when `SERVER_ADDRESS` is not set |
 | `UPLOAD_PATH` | String | `./uploads` | Directory documents are stored in with local storage |
-| `ALLOWED_FILE_TYPES` | String | `pdf,txt,doc,docx,png,jpg,jpeg` | Comma-separated file extensions imported from watch folders and by batch ingestion; other files there are skipped |
+| `ALLOWED_FILE_TYPES` | String | `pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif` | Comma-separated file extensions imported from watch folders and by batch ingestion; other files there are skipped |
 | `RUST_LOG` | String | `info` (with noisy dependencies quietened) | Log filter in [tracing `EnvFilter`](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html) syntax, e.g. `debug` or `readur=debug,sqlx=warn` |
 | `DEBUG` | Boolean | `false` | Extra diagnostic log lines. Any value other than empty, `0` or `false` turns it on |
 
@@ -113,6 +113,17 @@ See [Watch Folder](WATCH_FOLDER.md) and [Per-User Watch Directories](per-user-wa
 | `MAX_PDF_SIZE_MB` | Integer | `100` | Largest PDF that is processed for text | No |
 | `MAX_OFFICE_DOCUMENT_SIZE_MB` | Integer | `100` | Largest Office document that is processed for text | No |
 | `TEMP_DIR` | String | the platform temporary directory (`TMPDIR`, else `/tmp`) | Directory for temporary files: OCR scratch images, PDF page renders, ocrmypdf output and thumbnails. Created if missing | No |
+
+### Photos and Map
+
+See [Photos and Map](photos-and-map.md).
+
+| Variable | Type | Default | Description | Required |
+|----------|------|---------|-------------|----------|
+| `MODELS_PATH` | String | `./models` | Directory with the models that recognise faces, downloaded by `scripts/fetch-models.sh`. Without them faces are not recognised | No |
+| `MAP_TILE_URL` | String | OpenStreetMap | Address of the map's background with `{z}`, `{x}` and `{y}`, such as `https://tiles.example.com/{z}/{x}/{y}.png`. Set but empty turns the background off | No |
+| `MAP_ATTRIBUTION` | String | `© OpenStreetMap contributors` | Whom the map names as its maker | No |
+| `GEOCODER_URL` | String | - | A Nominatim server that finds exact addresses. The addresses in the records of people and organisations are sent to it | No |
 
 ### AI Assistants (MCP)
 

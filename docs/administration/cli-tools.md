@@ -71,6 +71,8 @@ readur-cli party create person "Nguyễn Văn An" --fact birth.date=12/3/1948
 | `group` | `list`, `create`, `update`, `delete`, `add`, `remove` ([groups](../ai-analysis.md#groups)) |
 | `labels` | List labels |
 | `party` | [People and organisations](../people-and-organisations.md): `list`, `show`, `create`, `add-fact`, `of` and `link` for documents, `review`, `settle`, `accept`, `reject`, `merge`, `dates`, `import`, `export` and more |
+| `photo` | [Photos and the people in them](../photos-and-map.md): `list`, `months`, `albums`, `status`, `show`, `image`, `set`, `people`, `faces`, `name`, `questions`, `same`, `different`, `move`, `recognize`, `forget-faces` and more |
+| `map` | [The map](../photos-and-map.md#the-map): `places`, `photos`, `search`, `pin` |
 | `training-data` | Export analysed documents for [fine-tuning a model](../ai-analysis.md#train-a-model-on-your-documents) |
 | `api` | Call any other endpoint, for example `readur-cli api GET /api/settings` |
 

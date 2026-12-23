@@ -19,6 +19,9 @@ Readur's REST API is what the web interface itself uses: everything the interfac
   - [Groups](#group-endpoints)
   - [Knowledge and AI Analysis](#knowledge-and-ai-analysis-endpoints)
   - [People and Organisations](#people-and-organisation-endpoints)
+  - [Photos](#photo-endpoints)
+  - [Faces](#face-endpoints)
+  - [Map](#map-endpoints)
   - [Comments](#comment-endpoints)
   - [Shared Links](#shared-link-endpoints)
   - [Notifications](#notification-endpoints)
@@ -984,6 +987,50 @@ Records of [people and organisations](people-and-organisations.md), called parti
 | `POST /api/parties/{id}/merge` | user | Make the record `party_id` part of this one |
 | `POST /api/parties/{id}/separate` | user | Undo the merge of this record into another |
 | `POST /api/parties/{id}/distinct` | user | Remember that `party_id` is someone else |
+
+### Photo Endpoints
+
+The [photo library](photos-and-map.md). A photo is a document too, with the same ID: names, labels, groups and deleting are under the document endpoints.
+
+| Endpoint | Access | What it does |
+|----------|--------|--------------|
+| `GET /api/photos` | user | The user's photos, newest first. Filter with `query`, `from`, `to`, `party_id`, `face_group_id`, `album_id`, `favorite`, `located`, `bounds` (`west,south,east,north`) and `papers`; page with `limit` and the `next` of the page before as `cursor` |
+| `PATCH /api/photos` | user | Change up to 1,000 photos, by `ids`: `favorite`, `is_photo`, `taken_at`, `shift_minutes`, `position`, `remove_position`, or `reset` to what the file says |
+| `GET /api/photos/months` | user | How many photos each month has, with one to show it by; same filters |
+| `GET /api/photos/albums` | user | The groups with photos in them |
+| `GET /api/photos/status` | user | How many photos there are, wait to be read, or could not be read, and whether faces are recognised |
+| `GET /api/photos/{id}` | user | A photo with what the camera wrote and the faces in it |
+| `GET /api/photos/{id}/image` | user | The picture upright, as JPEG; `size` is `thumb` (512 pixels) or `large` (2,048) |
+
+### Face Endpoints
+
+The [people in photos](photos-and-map.md#people-in-photos), as groups of faces that look alike.
+
+| Endpoint | Access | What it does |
+|----------|--------|--------------|
+| `GET /api/faces/groups` | user | The groups: those with a name in the order of the names, then the others by number of photos; filter with `hidden`, `named` and `min_photos`, page with `limit` and `offset` |
+| `PATCH /api/faces/groups/{id}` | user | Say who it is (`party_id`, or `name` to find or make the record), `remove_name`, or `hidden` |
+| `GET /api/faces/groups/{id}/faces` | user | The faces in a group, with their photos |
+| `POST /api/faces/groups/{id}/merge` | user | The group `other_id` is the same person and becomes part of this one |
+| `POST /api/faces/groups/{id}/distinct` | user | The group `other_id` is somebody else; do not ask again |
+| `GET /api/faces/questions` | user | Pairs of groups that may be one person |
+| `POST /api/faces/move` | user | Move `face_ids` to a `group_id`, a `party_id` or whoever has a `name`; without any of these, out of their group |
+| `GET /api/faces/{id}/image` | user | The face, cut out of its photo |
+| `PUT /api/faces/settings` | user | Turn recognition on or off: `enabled` |
+| `DELETE /api/faces` | user | Delete all of the user's face data and turn recognition off |
+
+### Map Endpoints
+
+The [map](photos-and-map.md#the-map).
+
+| Endpoint | Access | What it does |
+|----------|--------|--------------|
+| `GET /api/map/config` | user | Whether the map has a background, whom to name for it, how far it zooms, and whether addresses are looked up online |
+| `GET /api/map/photos` | user | Photos with a position, those close together at this `zoom` as one; same filters as `GET /api/photos` |
+| `GET /api/map/places` | user | The addresses in people's and organisations' records with their positions, and those without; filter with `kind` and `party_id` |
+| `GET /api/map/search` | user | Places by name, address or coordinates: `query`; with `online=true` the geocoder is asked too, when there is one |
+| `PUT /api/map/pins` | user | Put an `address` exactly at a `position`, or with `null` take that back |
+| `GET /api/map/tiles/{z}/{x}/{y}` | user | A tile of the background |
 
 ### Comment Endpoints
 

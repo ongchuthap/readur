@@ -75,7 +75,7 @@ pub(super) fn allowed_file_types() -> Vec<String> {
     let file_types_str = super::logged::logged_string(
         "ALLOWED_FILE_TYPES",
         env::var("ALLOWED_FILE_TYPES"),
-        "pdf,txt,doc,docx,png,jpg,jpeg",
+        "pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif",
     );
     let types_vec: Vec<String> = file_types_str
         .split(',')

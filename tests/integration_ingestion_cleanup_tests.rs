@@ -179,9 +179,9 @@ async fn duplicate_content_is_never_stored_twice_under_any_policy() -> Result<()
 }
 
 /// `file_size` and `file_hash` both describe the bytes as received from the
-/// source, even when auto-rotation re-encodes the stored image: the
-/// unchanged-file check of source sync compares the listing's size with
-/// `file_size`, so a rotated image must not look changed on every run.
+/// source, which are the bytes stored: the unchanged-file check of source sync
+/// compares the listing's size with `file_size`, so a photo that is shown
+/// turned must not look changed on every run.
 #[tokio::test]
 async fn file_size_and_hash_are_of_the_source_bytes() -> Result<()> {
     let (ctx, dir) = context_with_temp_storage().await;
@@ -216,19 +216,12 @@ async fn file_size_and_hash_are_of_the_source_bytes() -> Result<()> {
 
     let stored_path = dir.path().join("documents").join(format!("{}.jpg", doc.id));
     let stored = std::fs::read(&stored_path)?;
-    #[cfg(feature = "ocr")]
-    assert_ne!(stored, source, "auto-rotation re-encodes the image");
+    assert!(stored == source, "the file itself is not turned");
 
     assert_eq!(
         doc.file_size,
         source.len() as i64,
         "file_size is the size of the source bytes"
-    );
-    #[cfg(feature = "ocr")]
-    assert_ne!(
-        doc.file_size,
-        stored.len() as i64,
-        "the stored (rotated) size is not what a listing reports"
     );
     assert_eq!(
         doc.file_hash.as_deref(),

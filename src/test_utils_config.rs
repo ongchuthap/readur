@@ -16,6 +16,7 @@ pub struct TestConfigBuilder {
     pub(super) max_file_size_mb: u64,
     pub(super) oidc_enabled: bool,
     pub(super) mcp: crate::config::McpConfig,
+    pub(super) media: crate::config::MediaConfig,
     /// Whether self-registered accounts start inactive, as they always do in
     /// production. Off by default because tests register users and log in.
     pub(super) registration_requires_approval: bool,
@@ -36,6 +37,7 @@ impl Default for TestConfigBuilder {
             max_file_size_mb: 10,
             oidc_enabled: false,
             mcp: crate::config::McpConfig::default(),
+            media: crate::config::MediaConfig::offline(),
             registration_requires_approval: false,
             trusted_proxies: Vec::new(),
             cors_allowed_origins: Vec::new(),
@@ -46,6 +48,11 @@ impl Default for TestConfigBuilder {
 impl TestConfigBuilder {
     pub fn with_upload_path(mut self, path: &str) -> Self {
         self.upload_path = Some(path.to_string());
+        self
+    }
+
+    pub fn with_media(mut self, media: crate::config::MediaConfig) -> Self {
+        self.media = media;
         self
     }
 
@@ -155,6 +162,7 @@ impl TestConfigBuilder {
                 ..Default::default()
             },
             mcp: self.mcp,
+            media: self.media,
         }
     }
 }

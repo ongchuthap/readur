@@ -248,6 +248,9 @@ impl LocalStorageBackend {
     ) -> Vec<PathBuf> {
         let thumbnails = self.get_thumbnails_path();
         let mut paths = vec![thumbnails.join(format!("{}_thumb.jpg", document_id))];
+        paths.extend(
+            crate::photos::render::file_names(document_id).map(|name| thumbnails.join(name)),
+        );
         if let Some(stem) = Path::new(file_path).file_stem().and_then(|s| s.to_str()) {
             if !stem.is_empty() && stem != document_id.to_string() {
                 paths.push(thumbnails.join(format!("{}_thumb.jpg", stem)));

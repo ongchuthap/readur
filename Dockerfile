@@ -48,6 +48,8 @@ RUN apt-get update && apt-get install -y \
     python3 \
     python3-pip \
     curl \
+    # Opens HEIC photos from phones (heif-convert)
+    libheif-examples \
     # Legacy DOC file support (lightweight tools)
     antiword \
     catdoc \
@@ -63,6 +65,10 @@ COPY --from=backend-builder /app/target/release/readur-cli /usr/local/bin/readur
 
 # Copy migrations directory
 COPY --from=backend-builder /app/migrations /app/migrations
+
+# Models that recognise faces in photos, on this server; checked against their checksums
+COPY scripts/fetch-models.sh /tmp/fetch-models.sh
+RUN sh /tmp/fetch-models.sh /app/models && rm /tmp/fetch-models.sh
 
 # Create necessary directories
 RUN mkdir -p /app/uploads /app/watch /app/frontend

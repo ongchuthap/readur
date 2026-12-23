@@ -227,6 +227,7 @@ pub fn create_test_config_with_db(database_url: &str) -> Config {
             ..Default::default()
         },
         mcp: Default::default(),
+        media: crate::config::MediaConfig::offline(),
     }
 }
 

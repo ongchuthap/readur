@@ -3,14 +3,17 @@ pub mod auth;
 pub mod comments;
 pub mod documents;
 pub mod documents_ocr_retry;
+pub mod faces;
 pub mod groups;
 pub mod ignored_files;
 pub mod knowledge;
 pub mod labels;
+pub mod map;
 pub mod metrics;
 pub mod notifications;
 pub mod ocr;
 pub mod parties;
+pub mod photos;
 pub mod prometheus_metrics;
 pub mod queue;
 pub mod search;
@@ -55,6 +58,9 @@ pub fn mounted_routers() -> Vec<(&'static str, Router<Arc<AppState>>)> {
         ("/api/groups", groups::router()),
         ("/api/knowledge", knowledge::router()),
         ("/api/parties", parties::router()),
+        ("/api/photos", photos::router()),
+        ("/api/faces", faces::router()),
+        ("/api/map", map::router()),
         ("/api/mcp", crate::mcp::router()),
     ]
 }

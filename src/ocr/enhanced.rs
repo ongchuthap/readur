@@ -20,6 +20,8 @@ use super::user_settings::{ocr_timeout, with_ocr_timeout};
 
 use std::sync::Arc;
 use crate::models::Settings;
+#[cfg(feature = "ocr")]
+use crate::photos::decode::readable_copy;
 use crate::services::file_service::FileService;
 use super::xml_extractor::XmlOfficeExtractor;
 use crate::utils::temp_files::TempPath;
@@ -125,11 +127,14 @@ impl EnhancedOcrService {
     pub async fn extract_text_from_image(&self, file_path: &str, settings: &Settings) -> Result<OcrResult> {
         let start_time = std::time::Instant::now();
         info!("Starting enhanced OCR for image: {}", file_path);
-        
-        let mut preprocessing_applied = Vec::new();
-        
+
+        // Tesseract and the steps below know neither HEIC nor how a camera was held
+        let source = self.resolve_file_path(file_path).await?;
+        let upright = readable_copy(source, &self.temp_dir, settings.auto_rotate_images).await?;
+        let file_path = upright.as_ref().map_or(file_path, TempPath::as_str);
+
         // Load and preprocess the image; the preprocessed copy is a temp file
-        let (processed_image, preprocess_steps) = if settings.enable_image_preprocessing {
+        let (processed_image, preprocessing_applied) = if settings.enable_image_preprocessing {
             let (processed_path, steps) = self.preprocess_image(file_path, settings).await?;
             (Some(TempPath::new(processed_path)), steps)
         } else {
@@ -137,13 +142,11 @@ impl EnhancedOcrService {
         };
         let processed_image_path = processed_image.as_ref().map_or(file_path, TempPath::as_str).to_string();
         
-        preprocessing_applied.extend(preprocess_steps);
-
         // Move CPU-intensive OCR operations to blocking thread pool
         let processed_image_path_clone = processed_image_path.clone();
         let settings_clone = settings.clone();
         
-        let ocr_result = tokio::task::spawn_blocking(move || -> Result<(String, f32)> {
+        let (text, confidence) = tokio::task::spawn_blocking(move || -> Result<(String, f32)> {
             // Every Tesseract option the owner's settings select (language,
             // engine and segmentation modes, DPI, character lists)
             let params = TesseractParams::from_settings(&settings_clone);
@@ -151,8 +154,6 @@ impl EnhancedOcrService {
             let text = tesseract.get_text()?.trim().to_string();
             Ok((text, mean_confidence(&mut tesseract)))
         }).await??;
-
-        let (text, confidence) = ocr_result;
 
         let processing_time = start_time.elapsed().as_millis() as u64;
         let word_count = text.split_whitespace().count();
@@ -169,16 +170,14 @@ impl EnhancedOcrService {
             .filter(|_| settings.save_processed_images)
             .map(TempPath::keep);
         
-        let result = OcrResult {
+        Ok(OcrResult {
             text,
             confidence,
             processing_time_ms: processing_time,
             word_count,
             preprocessing_applied,
             processed_image_path: result_processed_image_path,
-        };
-
-        Ok(result)
+        })
     }
 
     /// Preprocess image for optimal OCR quality, especially for challenging conditions

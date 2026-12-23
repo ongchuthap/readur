@@ -5,6 +5,7 @@ use crate::models::S3SourceConfig;
 
 mod logged;
 mod mcp;
+mod media;
 mod parsing;
 mod security;
 mod server;
@@ -16,6 +17,7 @@ use logged::{
     logged_tristate,
 };
 pub use mcp::McpConfig;
+pub use media::{MediaConfig, DEFAULT_TILE_URL};
 use parsing::read_jwt_setting;
 pub use parsing::{
     validate_jwt_secret, DEFAULT_FILE_STABILITY_CHECK_MS, DEFAULT_WATCH_INTERVAL_SECONDS,
@@ -73,6 +75,9 @@ pub struct Config {
 
     // Model Context Protocol endpoint (/api/mcp)
     pub mcp: McpConfig,
+
+    // Photos and the map
+    pub media: MediaConfig,
 }
 
 impl Config {
@@ -190,6 +195,7 @@ impl Config {
             }),
             security: SecurityConfig::from_env()?,
             mcp: McpConfig::from_env()?,
+            media: MediaConfig::from_env()?,
         };
 
         config.validate_and_report()?;

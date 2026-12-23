@@ -34,3 +34,6 @@ frontend/coverage/
 .superpowers/
 docs/superpowers/
 .playwright-mcp/
+
+# Models for recognising faces (scripts/fetch-models.sh)
+/models/

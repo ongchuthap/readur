@@ -515,8 +515,8 @@ impl FileService {
             .to_lowercase();
 
         match extension.as_str() {
-            "jpg" | "jpeg" | "png" | "bmp" | "tiff" | "gif" => {
-                self.generate_image_thumbnail(&file_data).await
+            "jpg" | "jpeg" | "png" | "bmp" | "tif" | "tiff" | "gif" | "webp" | "heic" | "heif" => {
+                self.generate_image_thumbnail(file_data).await
             }
             "pdf" => self.generate_pdf_thumbnail(&file_data).await,
             "txt" => self.generate_text_thumbnail(&file_data).await,
@@ -530,25 +530,12 @@ impl FileService {
     }
 
     #[cfg(feature = "ocr")]
-    async fn generate_image_thumbnail(&self, file_data: &[u8]) -> Result<Vec<u8>> {
-        let img = image::load_from_memory(file_data)?;
-        let thumbnail = img.resize(200, 200, FilterType::Lanczos3);
-
-        // Convert to RGB if the image has an alpha channel (RGBA)
-        // JPEG doesn't support transparency, so we need to remove the alpha channel
-        let rgb_thumbnail = match thumbnail {
-            image::DynamicImage::ImageRgba8(_) => {
-                // Convert RGBA to RGB by compositing against a white background
-                image::DynamicImage::ImageRgb8(thumbnail.to_rgb8())
-            }
-            _ => thumbnail, // Already RGB or other compatible format
-        };
-
-        let mut buffer = Vec::new();
-        let mut cursor = std::io::Cursor::new(&mut buffer);
-        rgb_thumbnail.write_to(&mut cursor, ImageFormat::Jpeg)?;
-
-        Ok(buffer)
+    async fn generate_image_thumbnail(&self, file_data: Vec<u8>) -> Result<Vec<u8>> {
+        tokio::task::spawn_blocking(move || {
+            let picture = crate::photos::decode::upright(&file_data)?;
+            crate::photos::render::jpeg(&picture.resize(200, 200, FilterType::Lanczos3), 85)
+        })
+        .await?
     }
 
     #[cfg(feature = "ocr")]

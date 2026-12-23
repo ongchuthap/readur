@@ -16,10 +16,6 @@ use crate::db::unique_violation::{violated_unique_constraint_in, DOCUMENTS_USER_
 use crate::db::Database;
 use crate::models::{Document, FileIngestionInfo};
 use crate::services::file_service::FileService;
-#[cfg(feature = "ocr")]
-use exif::{In, Reader as ExifReader, Tag};
-#[cfg(feature = "ocr")]
-use image::ImageFormat;
 
 /// What ingestion reports when the user already has a document with the same
 /// content (same SHA-256 of the source bytes).
@@ -249,14 +245,14 @@ impl DocumentIngestionService {
     /// bytes as received from the source. The hash lets a re-sync of the
     /// same remote file be recognised as a duplicate, and the size is what a
     /// source listing reports, so the unchanged-file check of source sync can
-    /// compare against it. Both hold even when the stored bytes differ
-    /// (images may be re-encoded by EXIF auto-rotation).
+    /// compare against it. The bytes are stored as received: a photo keeps
+    /// what its camera wrote, and is only turned upright when it is read.
     ///
     /// Steps: report content on the user's ignored-files list (automatic
-    /// ingestion only) or content the user already has; otherwise prepare the
-    /// bytes (auto-rotation), store the file, and insert the row, resolving a
-    /// lost race with a concurrent ingestion of the same content. Storage and
-    /// insert failures are recorded as failed documents before returning.
+    /// ingestion only) or content the user already has; otherwise store the
+    /// file and insert the row, resolving a lost race with a concurrent
+    /// ingestion of the same content. Storage and insert failures are recorded
+    /// as failed documents before returning.
     pub async fn ingest_document(
         &self,
         mut request: DocumentIngestionRequest,
@@ -281,15 +277,7 @@ impl DocumentIngestionService {
 
         // Generate document ID upfront so we can use it for storage path
         let document_id = Uuid::new_v4();
-        let source_bytes = std::mem::take(&mut request.file_data);
-        let file_data = self
-            .prepare_file_data(
-                request.user_id,
-                &request.mime_type,
-                &request.filename,
-                source_bytes,
-            )
-            .await?;
+        let file_data = std::mem::take(&mut request.file_data);
 
         // Save file to storage - use S3 if configured, otherwise local storage
         let file_path = match self
@@ -351,7 +339,10 @@ impl DocumentIngestionService {
         crate::db::ignored_files::find_ignored_file(&self.db.pool, request.user_id, file_hash)
             .await
             .unwrap_or_else(|e| {
-                warn!("Could not check the ignored-files list for {}: {}", request.filename, e);
+                warn!(
+                    "Could not check the ignored-files list for {}: {}",
+                    request.filename, e
+                );
                 None
             })
     }
@@ -388,38 +379,6 @@ impl DocumentIngestionService {
                     e
                 );
                 None
-            }
-        }
-    }
-
-    /// The bytes to store: images are rotated upright from their EXIF
-    /// orientation when the user's `auto_rotate_images` setting is on; a
-    /// rotation failure keeps the original bytes. Anything else is unchanged.
-    async fn prepare_file_data(
-        &self,
-        user_id: Uuid,
-        mime_type: &str,
-        filename: &str,
-        data: Vec<u8>,
-    ) -> anyhow::Result<Vec<u8>> {
-        if !mime_type.starts_with("image/") {
-            return Ok(data);
-        }
-        let auto_rotate = matches!(
-            self.db.get_user_settings(user_id).await?,
-            Some(settings) if settings.auto_rotate_images
-        );
-        if !auto_rotate {
-            return Ok(data);
-        }
-        match self.auto_rotate_image(&data) {
-            Ok(rotated_data) => Ok(rotated_data),
-            Err(e) => {
-                warn!(
-                    "Failed to auto-rotate image {}: {}, proceeding with original data",
-                    filename, e
-                );
-                Ok(data)
             }
         }
     }
@@ -583,78 +542,6 @@ impl DocumentIngestionService {
         hasher.update(data);
         let result = hasher.finalize();
         crate::utils::hash::to_hex(&result)
-    }
-
-    /// Auto-rotate image bytes according to EXIF orientation tag (if present).
-    ///
-    /// Returns the possibly-rotated image bytes encoded back into the original format.
-    pub fn auto_rotate_image(
-        &self,
-        data: &[u8],
-    ) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> {
-        Self::auto_rotate_image_bytes(data)
-    }
-
-    /// Static helper to make testing easier.
-    pub fn auto_rotate_image_bytes(
-        data: &[u8],
-    ) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> {
-        // If compiled without image support, return an error so callers can fall back
-        // to using the original bytes (ingest_document handles errors by falling back).
-        #[cfg(not(feature = "ocr"))]
-        {
-            return Err("image support not compiled in".into());
-        }
-
-        #[cfg(feature = "ocr")]
-        {
-            // First, attempt to read EXIF orientation if available
-            let mut orientation: Option<u16> = None;
-
-            let mut cursor = std::io::Cursor::new(data);
-            if let Ok(exif) = ExifReader::new().read_from_container(&mut cursor) {
-                if let Some(field) = exif.get_field(Tag::Orientation, In::PRIMARY) {
-                    if let exif::Value::Short(ref vals) = field.value {
-                        if let Some(v) = vals.first() {
-                            orientation = Some(*v);
-                        }
-                    }
-                }
-            }
-
-            // If no orientation tag found, return original bytes unchanged
-            if orientation.is_none() {
-                return Ok(data.to_vec());
-            }
-
-            // Load the image, apply the transformation, and encode back into original format.
-            let mut img = image::load_from_memory(data)?;
-
-            match orientation.unwrap() {
-                1 => { /* normal */ }
-                2 => img = img.fliph(),     // Mirror horizontal
-                3 => img = img.rotate180(), // Rotate 180
-                4 => img = img.flipv(),     // Mirror vertical
-                5 => {
-                    img = img.rotate90();
-                    img = img.fliph();
-                } // Mirror horizontal and rotate 270
-                6 => img = img.rotate90(),  // Rotate 90
-                7 => {
-                    img = img.rotate270();
-                    img = img.fliph();
-                } // Mirror horizontal and rotate 90
-                8 => img = img.rotate270(), // Rotate 270
-                _ => { /* Unknown orientation; do nothing */ }
-            }
-
-            // Re-encode using the original format guessed from bytes
-            let fmt = image::guess_format(data).unwrap_or(ImageFormat::Png);
-            let mut out = Vec::new();
-            img.write_to(&mut std::io::Cursor::new(&mut out), fmt)?;
-
-            Ok(out)
-        }
     }
 
     /// Ingest document from source with FileIngestionInfo metadata

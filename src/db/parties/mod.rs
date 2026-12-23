@@ -319,6 +319,7 @@ impl Database {
             return Ok(false);
         };
         insert_distinct(&mut tx, user_id, id, from).await?;
+        super::faces::relink(&mut tx, user_id, &[id, from]).await?;
         tx.commit().await?;
         Ok(true)
     }

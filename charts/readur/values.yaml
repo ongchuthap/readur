@@ -57,7 +57,7 @@ controllers:
           # File Management
           UPLOAD_PATH: "/app/uploads"
           WATCH_FOLDER: "/app/watch"
-          ALLOWED_FILE_TYPES: "pdf,txt,doc,docx,png,jpg,jpeg"
+          ALLOWED_FILE_TYPES: "pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif"
           # Hard cap on upload size; users can only set a lower per-user limit.
           MAX_FILE_SIZE_MB: "50"
           # Skip watch-folder files older than this many hours (as

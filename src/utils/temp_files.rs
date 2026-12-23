@@ -67,6 +67,31 @@ impl Drop for TempPath {
     }
 }
 
+/// A temporary directory, removed with everything in it when the guard is dropped.
+#[derive(Debug)]
+pub struct TempDir(PathBuf);
+
+impl TempDir {
+    /// Creates a fresh `<parent>/<stem>_<uuid>`, and `parent` when it is missing.
+    pub fn create(parent: &str, stem: &str) -> std::io::Result<Self> {
+        let dir = Self(Path::new(parent).join(format!("{}_{}", stem, uuid::Uuid::new_v4())));
+        std::fs::create_dir_all(&dir.0)?;
+        Ok(dir)
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        if let Err(e) = std::fs::remove_dir_all(&self.0) {
+            warn!("Temporary directory {} not removed: {e}", self.0.display());
+        }
+    }
+}
+
 /// The page images of one `pdftoppm` render, written into a directory of
 /// their own: dropping the guard removes that directory with whatever pages
 /// are in it, including pages written before they were listed, and never

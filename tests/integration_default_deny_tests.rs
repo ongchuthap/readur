@@ -53,6 +53,9 @@ const REVIEWED_MOUNTS: &[&str] = &[
     "/api/groups",
     "/api/knowledge",
     "/api/parties",
+    "/api/photos",
+    "/api/faces",
+    "/api/map",
     "/api/mcp",
 ];
 

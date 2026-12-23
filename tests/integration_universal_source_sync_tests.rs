@@ -165,6 +165,7 @@ async fn create_test_app_state() -> Arc<AppState> {
         public_url: None,
         security: Default::default(),
         mcp: Default::default(),
+        media: readur::config::MediaConfig::offline(),
     };
 
     let db = Database::new(&config.database_url).await.unwrap();

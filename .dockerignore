@@ -63,10 +63,11 @@ uploads/
 
 # Other
 charts/
-scripts/
+scripts/*
 Makefile
 requirements.txt
 *.sh
+!scripts/fetch-models.sh
 grafana-dashboard.json
 nginx.conf
 ssl/

@@ -183,7 +183,8 @@ impl Database {
     /// documents automatically.
     pub async fn enqueue_analysis_after_ocr(&self, document_id: Uuid) -> Result<()> {
         let sql = format!(
-            "{ENQUEUE} d.id = $1 AND EXISTS (SELECT 1 FROM ai_providers WHERE is_active AND auto_analyze) {REQUEUE}"
+            "{ENQUEUE} d.id = $1 AND {HAS_TEXT}
+             AND EXISTS (SELECT 1 FROM ai_providers WHERE is_active AND auto_analyze) {REQUEUE}"
         );
         sqlx::query(sqlx::AssertSqlSafe(sql))
             .bind(document_id)

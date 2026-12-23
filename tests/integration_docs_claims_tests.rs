@@ -839,6 +839,11 @@ const PUBLIC_SITES: &[&str] = &[
     "ollama.com",
     "api.openai.com",
     "api.anthropic.com",
+    // Maps and places.
+    "geonames.org",
+    "nominatim.org",
+    "openstreetmap.org",
+    "osmfoundation.org",
     // Reference documentation.
     "doc.rust-lang.org",
     "react.dev",

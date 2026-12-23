@@ -557,6 +557,16 @@ async fn main() -> anyhow::Result<()> {
     // Analyse documents whose text was extracted, when an AI provider is active
     background_runtime.spawn(readur::knowledge::worker::run(background_state.db.clone()));
     background_runtime.spawn(readur::parties::reminders::run(background_state.db.clone()));
+    let photo_worker = readur::photos::worker::Worker::new(
+        background_state.db.clone(),
+        (*background_state.file_service).clone(),
+        config.media.models_path.clone(),
+    );
+    background_runtime.spawn(photo_worker.run());
+    let tiles = background_state
+        .file_service
+        .get_subdirectory_path("map_tiles");
+    background_runtime.spawn(readur::places::tiles::tidy(tiles));
 
     // Start OCR maintenance tasks on dedicated OCR runtime
     let queue_maintenance = shared_queue_service.clone();

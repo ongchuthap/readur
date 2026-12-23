@@ -57,7 +57,7 @@ services:
       # Performance (reduced for testing)
 
       # File watching
-      ALLOWED_FILE_TYPES: pdf,txt,doc,docx,png,jpg,jpeg
+      ALLOWED_FILE_TYPES: pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif
       WATCH_INTERVAL_SECONDS: 5 # Faster for tests
       FILE_STABILITY_CHECK_MS: 500
       MAX_FILE_AGE_HOURS: 1

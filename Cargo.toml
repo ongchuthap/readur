@@ -50,7 +50,7 @@ mime_guess = "2"
 infer = "0.22"
 html-escape = "0.2"
 tesseract = { version = "0.15", optional = true }
-image = { version = "0.25", features = ["png", "jpeg", "tiff", "bmp"], optional = true }
+image = { version = "0.25", features = ["png", "jpeg", "tiff", "bmp", "gif", "webp"], optional = true }
 imageproc = { version = "0.27", optional = true }
 kamadak-exif = { version = "0.6.1", optional = true }
 thiserror = "2.0"
@@ -110,12 +110,17 @@ testcontainers = { version = "0.29", optional = true }
 testcontainers-modules = { version = "0.16", features = ["postgres"], optional = true }
 libc = "0.2"
 # Office document support - now using XML extraction only
+# Place names in src/places
+flate2 = "1"
+unicode-normalization = "0.1"
+# Finds and compares faces in photos (src/photos/faces) without a native library.
+tract-onnx = { version = "0.23", optional = true }
 zip = "9" # Still needed for other archive handling
 rand = "0.10"
 
 [features]
 default = ["ocr", "s3"]
-ocr = ["tesseract", "image", "imageproc", "raw-cpuid", "kamadak-exif"]
+ocr = ["tesseract", "image", "imageproc", "raw-cpuid", "kamadak-exif", "tract-onnx"]
 s3 = [
   "aws-config",
   "aws-sdk-s3",
@@ -149,6 +154,15 @@ serde_yaml_ng = "0.10"
 
 # Enable test-utils feature for all tests
 readur = { path = ".", features = ["test-utils"] }
+
+# Unoptimised, these take seconds instead of milliseconds for a photo.
+[profile.dev.package]
+image.opt-level = 3
+ndarray.opt-level = 3
+tract-core.opt-level = 3
+tract-data.opt-level = 3
+tract-linalg.opt-level = 3
+zune-jpeg.opt-level = 3
 
 [profile.test]
 incremental = false

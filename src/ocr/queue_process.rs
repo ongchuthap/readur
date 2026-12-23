@@ -23,6 +23,7 @@ use crate::{
         enhanced::{EnhancedOcrService, OcrResult, ProgressCallback},
         failure_reason::classify_ocr_error,
     },
+    photos::{decode, look},
     utils::temp_files::TempPath,
 };
 
@@ -190,7 +191,18 @@ impl OcrQueueService {
             Ok(result) => result,
             Err(e) => return self.extraction_failed(job, &e).await,
         };
-        if let Err(validation_error) = ocr_service.validate_ocr_quality(&result, &job.settings) {
+        let validated = ocr_service.validate_ocr_quality(&result, &job.settings);
+        if (validated.is_err() || result.text.is_empty()) && self.is_photo(job).await {
+            // People and landscapes have no text; what was read there is noise.
+            let wordless = OcrResult {
+                text: String::new(),
+                confidence: 0.0,
+                word_count: 0,
+                ..result
+            };
+            return self.store(job, &wordless).await;
+        }
+        if let Err(validation_error) = validated {
             let error_msg = format!("OCR quality validation failed: {}", validation_error);
             warn!(
                 "OCR quality issues for '{}' | Job: {} | Document: {} | {:.1}% confidence | {} words",
@@ -223,6 +235,32 @@ impl OcrQueueService {
             return self.fail(job, attempt).await;
         }
         self.store(job, &result).await
+    }
+
+    /// Whether the document is a picture of something other than a page.
+    async fn is_photo(&self, job: &LoadedJob) -> bool {
+        if !job.mime_type.starts_with("image/") {
+            return false;
+        }
+        match self.db.is_photo(job.claim.document_id).await {
+            Ok(Some(is_photo)) => is_photo,
+            Ok(None) => self.looks_like_photo(job).await,
+            Err(e) => {
+                warn!("Kind of picture {} unknown: {e}", job.claim.document_id);
+                false
+            }
+        }
+    }
+
+    /// The same before the picture was read for the photo library.
+    async fn looks_like_photo(&self, job: &LoadedJob) -> bool {
+        let Ok(data) = self.file_service.read_file(&job.file_path).await else {
+            return false;
+        };
+        let looked = tokio::task::spawn_blocking(move || {
+            decode::upright(&data).is_ok_and(|picture| !look::is_paper(&picture))
+        });
+        looked.await.unwrap_or_default()
     }
 
     /// Writes a successful result under the claim.
@@ -280,14 +318,20 @@ impl OcrQueueService {
         );
     }
 
-    /// Links the parties named by number in the new text, and queues it for AI analysis.
+    /// Settles whether a picture is a page, links the parties named by number in the new text, and
+    /// queues it for AI analysis.
     async fn understand(&self, document_id: Uuid) {
+        let kind = self.db.settle_photo_kind(document_id).await;
         // Numbers link documents to people and organisations even when no AI provider is active.
-        if let Err(e) = self.db.settle_document_parties(document_id).await {
-            warn!("Parties of document {document_id} not settled: {e}");
-        }
-        if let Err(e) = self.db.enqueue_analysis_after_ocr(document_id).await {
-            warn!("Document {} not queued for analysis: {}", document_id, e);
+        let parties = self.db.settle_document_parties(document_id).await;
+        let analysis = self.db.enqueue_analysis_after_ocr(document_id).await;
+        let failed = [
+            ("its kind", kind.err()),
+            ("its people and organisations", parties.err()),
+            ("queueing its analysis", analysis.err()),
+        ];
+        for (what, e) in failed.into_iter().filter_map(|(what, e)| Some((what, e?))) {
+            warn!("Document {document_id} read, but {what} failed: {e}");
         }
     }
 

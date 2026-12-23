@@ -12,7 +12,8 @@
   {"key": "representative", "vi": "Người đại diện", "en": "Representative"},
   {"key": "witness", "vi": "Người làm chứng", "en": "Witness"},
   {"key": "notary", "vi": "Công chứng viên", "en": "Notary"},
-  {"key": "mentioned", "vi": "Được nhắc tới", "en": "Mentioned"}
+  {"key": "mentioned", "vi": "Được nhắc tới", "en": "Mentioned"},
+  {"key": "pictured", "vi": "Có trong ảnh", "en": "Pictured"}
 ],
 "groups": [
   {"key": "person.1", "kind": "person", "vi": "Danh tính và họ tên", "en": "Identity and names"},

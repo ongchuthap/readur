@@ -113,6 +113,7 @@ libc = "0.2"
 # Place names in src/places
 flate2 = "1"
 unicode-normalization = "0.1"
+aho-corasick = "1"
 encoding_rs = "0.8"
 # Finds and compares faces in photos (src/photos/faces) without a native library.
 tract-onnx = { version = "0.23", optional = true }

@@ -8,6 +8,7 @@ pub mod http_security;
 pub mod ingestion;
 pub mod jwt_signing_key;
 pub mod knowledge;
+pub mod linking;
 pub mod mcp;
 pub mod metadata_extraction;
 pub mod mime_detection;

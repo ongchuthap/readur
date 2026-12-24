@@ -1,0 +1,314 @@
+//! Reads one text: who and what it names, what it says about them, and the paper's own number
+//! and day.
+
+use std::ops::Range;
+use std::sync::LazyLock;
+
+use chrono::NaiveDate;
+use regex::Regex;
+use uuid::Uuid;
+
+use super::directory::{Directory, KnownName};
+use super::numbers::{self, Details, Number, NumberKind};
+use super::relations::{self, Stated};
+use super::text::{norm, title_case, Text};
+use super::{orgs, persons};
+use crate::parties::catalogue::PartyKind;
+
+/// Longest text read: what comes after is an appendix.
+pub const MAX_CHARS: usize = 400_000;
+/// Most names taken from one text; a list of more is a directory, not a paper about them.
+const MAX_NAMES: usize = 200;
+
+/// One place where a name stands.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Place {
+    pub kind: PartyKind,
+    pub span: Range<usize>,
+    pub norm: String,
+    pub score: f32,
+    /// Whether the rules found it, a known name, or both.
+    pub ruled: bool,
+    pub known: bool,
+}
+
+/// One name with everything the text says about who it is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Name {
+    pub kind: PartyKind,
+    /// As it is best written.
+    pub name: String,
+    pub norm: String,
+    /// The place that says most.
+    pub span: Range<usize>,
+    pub score: f32,
+    pub ruled: bool,
+    pub known: bool,
+    pub role: Option<&'static str>,
+    pub female: Option<bool>,
+    pub details: Details,
+    /// The paper names more than one person so: with two birthdays or two ID numbers.
+    pub several: bool,
+}
+
+pub struct Reading {
+    pub names: Vec<Name>,
+    pub places: Vec<Place>,
+    pub numbers: Vec<Number>,
+    pub stated: Vec<Stated>,
+    pub day: Option<NaiveDate>,
+}
+
+impl Reading {
+    /// The number that tells this paper from others: the first with a label near the top.
+    pub fn paper_number(&self) -> Option<&str> {
+        self.numbers
+            .iter()
+            .find(|n| n.kind == NumberKind::Paper)
+            .map(|n| n.value.as_str())
+    }
+}
+
+/// Every place of a name, places inside longer ones left out.
+pub fn places(text: &Text, known: &Directory) -> Vec<Place> {
+    let place = |kind, span: Range<usize>, score, ruled| Place {
+        kind,
+        norm: norm(text.slice(span.start, span.end)),
+        span,
+        score,
+        ruled,
+        known: !ruled,
+    };
+    let listed = known.find(text);
+    let org_spans = orgs::find(text);
+    let mut found: Vec<Place> = org_spans
+        .iter()
+        .map(|s| place(PartyKind::Organization, s.clone(), 5.0, true))
+        .collect();
+    let people = persons::find(text, &org_spans);
+    found.extend(
+        people
+            .into_iter()
+            .map(|p| place(PartyKind::Person, p.span, p.score, true)),
+    );
+    // A name found by its label is known in the rest of the paper too.
+    let here = Directory::new(
+        found
+            .iter()
+            .map(|p| KnownName {
+                party: Uuid::nil(),
+                kind: p.kind,
+                name: text.words(p.span.start, p.span.end),
+            })
+            .collect(),
+    );
+    let again: Vec<_> = here
+        .find(text)
+        .into_iter()
+        .filter(|(_, span)| !found.iter().any(|p| p.span == *span))
+        .collect();
+    for (kind, span) in again {
+        if kind == PartyKind::Organization || !persons::is_place(text, &span) {
+            found.push(place(kind, span, 4.5, true));
+        }
+    }
+    for (kind, span) in listed {
+        if kind == PartyKind::Person && persons::is_place(text, &span) {
+            continue;
+        }
+        if let Some(same) = found.iter_mut().find(|p| p.span == span && p.kind == kind) {
+            same.known = true;
+        } else {
+            found.push(place(kind, span, 5.0, false));
+        }
+    }
+    // Longer first; what overlaps a longer one is part of it.
+    found.sort_by_key(|p| (std::cmp::Reverse(p.span.len()), p.span.start));
+    let mut kept: Vec<Place> = Vec::with_capacity(found.len());
+    for place in found {
+        let overlaps = |k: &Place| k.span.start < place.span.end && place.span.start < k.span.end;
+        if !kept.iter().any(overlaps) {
+            kept.push(place);
+        }
+    }
+    kept.sort_by_key(|p| p.span.start);
+    kept
+}
+
+/// How a name is written best: with its accents, not in capitals.
+fn display(kind: PartyKind, printed: &str) -> String {
+    match kind {
+        PartyKind::Organization => orgs::display(printed),
+        PartyKind::Person if !printed.chars().any(char::is_lowercase) => title_case(printed),
+        PartyKind::Person => printed.to_string(),
+    }
+}
+
+pub fn read(raw: &str, known: &Directory) -> Reading {
+    let cut = raw.char_indices().nth(MAX_CHARS).map_or(raw.len(), |c| c.0);
+    let text = Text::new(&raw[..cut]);
+    let places = places(&text, known);
+    let numbers = numbers::find(&text);
+    let mut names: Vec<Name> = Vec::new();
+    for kind in [PartyKind::Person, PartyKind::Organization] {
+        let of_kind: Vec<&Place> = places.iter().filter(|p| p.kind == kind).collect();
+        let spans: Vec<Range<usize>> = of_kind.iter().map(|p| p.span.clone()).collect();
+        // What is said of a company ends where its spokesman's particulars begin, and the reverse.
+        let all: Vec<Range<usize>> = places.iter().map(|p| p.span.clone()).collect();
+        let bounds = if kind == PartyKind::Organization {
+            &all
+        } else {
+            &spans
+        };
+        for place in of_kind {
+            let details = numbers::details(&text, &place.span, bounds, &numbers);
+            let role = role(&text, &places, place);
+            let printed = text.words(place.span.start, place.span.end);
+            let female = (kind == PartyKind::Person)
+                .then(|| persons::is_female(&text, &place.span))
+                .flatten();
+            let earlier = names
+                .iter()
+                .position(|n| n.kind == kind && n.norm == place.norm);
+            match earlier {
+                Some(i) => names[i].add(place, printed, role, female, details),
+                None if names.len() < MAX_NAMES => names.push(Name {
+                    kind,
+                    name: display(kind, &printed),
+                    norm: place.norm.clone(),
+                    span: place.span.clone(),
+                    score: place.score,
+                    ruled: place.ruled,
+                    known: place.known,
+                    role,
+                    female,
+                    details,
+                    several: false,
+                }),
+                None => {}
+            }
+        }
+    }
+    let stated = relations::find(&text, &places);
+    let day = numbers::paper_day(&text);
+    Reading {
+        names,
+        places,
+        numbers,
+        stated,
+        day,
+    }
+}
+
+impl Name {
+    /// Adds what another place of the same name says.
+    fn add(
+        &mut self,
+        place: &Place,
+        printed: String,
+        role: Option<&'static str>,
+        female: Option<bool>,
+        details: Details,
+    ) {
+        if place.score > self.score {
+            self.score = place.score;
+            self.span = place.span.clone();
+        }
+        let written = |name: &str| name.chars().filter(|c| !c.is_ascii()).count();
+        let printed = display(self.kind, &printed);
+        if written(&printed) > written(&self.name) {
+            self.name = printed;
+        }
+        self.ruled |= place.ruled;
+        self.known |= place.known;
+        self.role = stronger(self.role, role);
+        self.female = self.female.or(female);
+        let mine = &mut self.details;
+        let differ = |a: &Option<String>, b: &Option<String>| matches!((a, b), (Some(a), Some(b)) if a != b && a.len() == b.len());
+        self.several |= differ(&mine.personal, &details.personal)
+            || matches!((mine.birth_year, details.birth_year), (Some(a), Some(b)) if a != b);
+        mine.birth = mine.birth.or(details.birth);
+        mine.birth_year = mine.birth_year.or(details.birth_year);
+        mine.personal = mine.personal.take().or(details.personal);
+        mine.tax = mine.tax.take().or(details.tax);
+        mine.ward = mine.ward.take().or(details.ward);
+        for (all, new) in [
+            (&mut mine.phones, details.phones),
+            (&mut mine.emails, details.emails),
+        ] {
+            let new: Vec<String> = new.into_iter().filter(|n| !all.contains(n)).collect();
+            all.extend(new);
+        }
+    }
+}
+
+/// Roles that say the most come first.
+const ROLES: [&str; 13] = [
+    "party_a",
+    "party_b",
+    "seller",
+    "buyer",
+    "beneficiary",
+    "subject",
+    "issuer",
+    "representative",
+    "notary",
+    "witness",
+    "signer",
+    "recipient",
+    "mentioned",
+];
+
+fn stronger(a: Option<&'static str>, b: Option<&'static str>) -> Option<&'static str> {
+    let rank = |r: &&str| ROLES.iter().position(|x| x == r).unwrap_or(ROLES.len());
+    match (a, b) {
+        (Some(a), Some(b)) => Some(if rank(&b) < rank(&a) { b } else { a }),
+        (a, b) => a.or(b),
+    }
+}
+
+/// What a name is to the paper, by the words before it and the part it stands in.
+fn role(text: &Text, places: &[Place], place: &Place) -> Option<&'static str> {
+    static LABELS: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
+        [
+            (r"(?:nguoi|don vi|ben|ten don vi) (?:mua|nhan chuyen)[a-z ]*(?:\([^)]*\))?\s*:?\s*(?:ong|ba)?\s*:?\s*$|khach hang\s*:?\s*(?:ong|ba)?\s*$", "buyer"),
+            (r"(?:nguoi|don vi|ben) ban[a-z ]*(?:\([^)]*\))?\s*:?\s*(?:ong|ba)?\s*:?\s*$", "seller"),
+            (r"cong chung vien\s*:?\s*$", "notary"),
+            (r"lam chung[a-z ]*\s*:?\s*(?:ong|ba)?\s*$", "witness"),
+            (r"(?:thu huong|thua ke)[a-z ]*\s*:?\s*(?:ong|ba)?\s*$", "beneficiary"),
+            (r"dai dien[a-z ]*\s*:?\s*(?:ong|ba)?\s*:?\s*$", "representative"),
+            (r"kinh (?:gui|moi)[a-z ]*\s*:?\s*(?:ong|ba|bac)?\s*$", "recipient"),
+            (r"(?:ho,? (?:va )?(?:chu dem,? )?(?:va )?ten|ho ten)[a-z ]*\s*:?\s*$", "subject"),
+        ]
+        .into_iter()
+        .map(|(p, role)| (Regex::new(p).expect("valid regex"), role))
+        .collect()
+    });
+    let (start, end) = text.line(place.span.start);
+    let before = &text.plain[start..place.span.start];
+    if let Some((_, role)) = LABELS.iter().find(|(label, _)| label.is_match(before)) {
+        return Some(role);
+    }
+    let sides = relations::sides(text);
+    if let Some(side) = relations::side_of(&sides, place.span.start) {
+        // Of a side, its first name is the party; who acts for it has a label.
+        let first = places
+            .iter()
+            .find(|p| p.span.start >= sides[side].start)
+            .is_some_and(|p| p.span == place.span);
+        if first {
+            return Some(if side == 0 { "party_a" } else { "party_b" });
+        }
+    }
+    let heading = text.plain[..start]
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .count()
+        < 3;
+    let alone = before.trim().is_empty() && text.plain[place.span.end..end].trim().is_empty();
+    match place.kind {
+        PartyKind::Organization if heading && alone => Some("issuer"),
+        PartyKind::Person if alone && place.score >= 5.0 && !heading => Some("signer"),
+        _ => None,
+    }
+}

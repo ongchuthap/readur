@@ -788,6 +788,16 @@ Search in any mode, ranked by relevance (`search_rank`; in fuzzy mode the pg_trg
       "ocr_word_count": 3,
       "ocr_processing_time_ms": 1200,
       "ocr_status": "completed",
+      "glance": {
+        "document_type": null,
+        "correspondent": null,
+        "document_date": null,
+        "is_photo": false,
+        "width": null,
+        "height": null,
+        "taken_at": null,
+        "place": null
+      },
       "search_rank": 0.5714286,
       "snippets": [
         {

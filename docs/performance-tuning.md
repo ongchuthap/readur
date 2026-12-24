@@ -12,7 +12,7 @@ All server settings are environment variables, read at startup; restart Readur a
 - A page or image that is read with low confidence is checked for being sideways or upside down, and read again upright if it is. All pages of a TIFF are read. Readur starts `ocrmypdf` without a `--jobs` option, so `ocrmypdf` uses its own default and may use several cores for one document.
 - Office documents and plain text are extracted without OCR.
 - The server's internal thread counts are fixed in the code (separate async runtimes with 3 threads for the OCR worker, 2 for source syncs and maintenance, 2 for database work). There are no settings for them; `CONCURRENT_OCR_JOBS` is what controls OCR parallelism.
-- The Docker image sets `OMP_THREAD_LIMIT=1`, which keeps Tesseract from starting threads of its own: several documents at once are then read faster than with threads that compete for the same cores. Set it yourself when you run Readur without Docker.
+- Tesseract gets one thread per document: several documents at once are then read faster than with threads that compete for the same cores. Readur sets `OMP_THREAD_LIMIT=1` for itself when it starts, unless you set the variable.
 - Readur opens two database connection pools: up to 20 connections for web requests and up to 30 for background work.
 
 ## Server Settings

@@ -27,6 +27,10 @@ use crate::{
     utils::temp_files::TempPath,
 };
 
+/// Text in a picture that is no page counts from this confidence on. Papers photographed badly
+/// are read with over 80, the specks of a landscape with under 50.
+const SURE_OF_A_PHOTO: f32 = 60.0;
+
 /// The temporary preprocessed image of an OCR result; removed when dropped.
 fn temp_image(result: &OcrResult) -> Option<TempPath> {
     result.processed_image_path.clone().map(TempPath::new)
@@ -194,7 +198,9 @@ impl OcrQueueService {
             Err(e) => return self.extraction_failed(job, &e).await,
         };
         let validated = ocr_service.validate_ocr_quality(&result, &job.settings);
-        if (validated.is_err() || result.text.is_empty()) && self.is_photo(job).await {
+        let doubtful =
+            validated.is_err() || result.text.is_empty() || result.confidence < SURE_OF_A_PHOTO;
+        if doubtful && self.is_photo(job).await {
             // People and landscapes have no text; what was read there is noise.
             let wordless = OcrResult {
                 text: String::new(),

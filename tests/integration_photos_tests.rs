@@ -1,9 +1,11 @@
 //! The photo library: reading pictures, telling photos from papers, dates and places.
 
 use axum::http::StatusCode;
+use image::{Rgb, RgbImage};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use readur::ocr::enhanced::EnhancedOcrService;
 use readur::photos::exif::samples;
 
 #[path = "support/photo_library.rs"]
@@ -464,4 +466,71 @@ async fn an_agent_is_told_what_it_got_wrong() {
     let photo = library.get(&format!("/api/photos/{id}")).await;
     assert_eq!(photo["taken_at"], "1998-02-03T00:00:00");
     assert_eq!(photo["lat"], Value::Null, "{photo}");
+}
+
+/// A town at night: rows of lit windows as large as letters.
+fn lit_windows(mut seed: u32) -> RgbImage {
+    let mut town = RgbImage::from_pixel(800, 1067, Rgb([18, 20, 38]));
+    let mut random = |below: u32| {
+        seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345) & 0x7fff_ffff;
+        (seed >> 8) % below
+    };
+    for row in 0..14 {
+        let mut left = 20 + random(30);
+        while left < 760 {
+            for _ in 0..5 {
+                let (x, y) = (left + random(10), 60 + row * 34 + random(10));
+                let (width, height) = (2 + random(10), 2 + random(6));
+                for (dx, dy) in (0..width).flat_map(|dx| (0..height).map(move |dy| (dx, dy))) {
+                    if x + dx < 800 {
+                        town.put_pixel(x + dx, y + dy, Rgb([230, 190, 90]));
+                    }
+                }
+            }
+            left += 14 + random(12);
+        }
+    }
+    town
+}
+
+/// Reads the text of a document the way the server does.
+async fn read_text(library: &Library, id: Uuid) -> (String, i32) {
+    let state = library.ctx.state();
+    let folder = library.files.path().to_str().unwrap().to_string();
+    let ocr = EnhancedOcrService::new(folder, (*state.file_service).clone(), 100, 100, 60);
+    let queue = &state.queue_service;
+    let queued = queue.enqueue_document(id, 5, 1).await.unwrap();
+    assert!(queued.queue_id().is_some());
+    let job = queue.dequeue().await.unwrap().expect("a job");
+    queue.process_item(job, &ocr).await.unwrap();
+    sqlx::query_as("SELECT ocr_text, ocr_word_count FROM documents WHERE id = $1")
+        .bind(id)
+        .fetch_one(&state.db.pool)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn lights_are_no_letters_and_a_paper_on_a_dark_table_is_read() {
+    let library = Library::new().await;
+    let town = library.add("town.jpg", &jpeg(&lit_windows(1))).await;
+    let other = library.add("other.jpg", &jpeg(&lit_windows(2))).await;
+    let mut table = RgbImage::from_pixel(1200, 900, Rgb([40, 34, 30]));
+    let slip = image::open("tests/test_images/test1.png")
+        .unwrap()
+        .to_rgb8();
+    image::imageops::overlay(&mut table, &slip, 345, 390);
+    let table = library.add("table.jpg", &jpeg(&table)).await;
+
+    // Before and after the pictures were looked at
+    assert_eq!(read_text(&library, town).await, (String::new(), 0));
+    library.read_all().await;
+    assert_eq!(read_text(&library, other).await, (String::new(), 0));
+    let (words, _) = read_text(&library, table).await;
+    assert!(words.contains("This is some text"), "{words}");
+    let kind = |photo: Value| photo["is_photo"].clone();
+    assert_eq!(
+        kind(library.get(&format!("/api/photos/{town}")).await),
+        true
+    );
 }

@@ -74,6 +74,9 @@ fn determine_static_files_path() -> std::path::PathBuf {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    #[cfg(unix)]
+    readur::ocr::threads::hold_to_one();
+
     // readur_uptime_seconds counts from here
     readur::monitoring::process::mark_process_start();
 

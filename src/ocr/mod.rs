@@ -15,6 +15,8 @@ pub mod queue;
 pub mod tesseract_params;
 pub mod tests;
 pub mod text_formats;
+#[cfg(unix)]
+pub mod threads;
 #[cfg(feature = "ocr")]
 mod tiff_pages;
 pub mod user_settings;

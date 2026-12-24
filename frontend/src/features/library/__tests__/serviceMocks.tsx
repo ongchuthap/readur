@@ -35,6 +35,8 @@ export const sourcesService = { list: vi.fn() };
 export const searchService = { enhancedSearch: vi.fn(), getTimeline: vi.fn() };
 export const sharedLinksService = { listByDocument: vi.fn(), create: vi.fn(), revoke: vi.fn() };
 export const apiClient = { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() };
+export const labelLearningService = { suggestions: vi.fn(), refuse: vi.fn() };
+export const likenessService = { similar: vi.fn(), pairs: vi.fn(), decide: vi.fn() };
 export const labelService = {
   list: vi.fn(),
   create: vi.fn(),
@@ -52,6 +54,8 @@ export function apiModule() {
     searchService,
     sharedLinksService,
     labelService,
+    labelLearningService,
+    likenessService,
     commentsService,
     sourcesService,
     savedFilterService,
@@ -280,4 +284,6 @@ export function setupLibraryMocks() {
     value: vi.fn(),
   });
   labelService.bulkAssign.mockResolvedValue({ data: {} });
+  labelLearningService.suggestions.mockResolvedValue({ data: { document_id: '', mode: 'suggest', suggestions: [] } });
+  likenessService.similar.mockResolvedValue({ data: { ready: true, similar: [], same_paper: [] } });
 }

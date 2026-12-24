@@ -93,7 +93,7 @@ async fn fill(library: &Library, id: Uuid, other: Uuid) {
                 LATERAL (SELECT id AS gen FROM documents WHERE original_filename = 'third.txt') x WHERE id = $1", id).await;
     for statement in [
         "WITH l AS (INSERT INTO labels (user_id, name) SELECT user_id, 'nhà' FROM documents WHERE id = $1 RETURNING id)
-         INSERT INTO document_labels (document_id, label_id) SELECT $1, id FROM l",
+         INSERT INTO document_labels (document_id, label_id, origin, because) SELECT $1, id, 'model', '{\"hoá đơn\",điện}' FROM l",
         "WITH l AS (INSERT INTO labels (user_id, name) SELECT user_id, 'gỡ' FROM documents WHERE id = $1 RETURNING id)
          INSERT INTO document_label_removals (document_id, label_id) SELECT $1, id FROM l",
         "WITH g AS (INSERT INTO document_groups (user_id, name) SELECT user_id, 'Hồ sơ' FROM documents WHERE id = $1 RETURNING id)
@@ -127,6 +127,17 @@ async fn fill(library: &Library, id: Uuid, other: Uuid) {
         "INSERT INTO webdav_files (user_id, webdav_path, etag, document_id) SELECT user_id, '/a', 'b', $1 FROM documents WHERE id = $1",
         "INSERT INTO failed_documents (user_id, filename, failure_reason, failure_stage, ingestion_source, existing_document_id)
          SELECT user_id, 'a', 'other', 'ingestion', 'upload', $1 FROM documents WHERE id = $1",
+        "WITH r AS (INSERT INTO rules (user_id, name, query, actions) SELECT user_id, 'Luật', '{}', '{}' FROM documents WHERE id = $1 RETURNING id)
+         INSERT INTO rule_runs (rule_id, document_id, applied_at, renamed_to) SELECT id, $1, '2026-01-02 03:04:05.678901+00', 'a.pdf' FROM r",
+        "INSERT INTO label_checks (document_id, user_id, since) SELECT $1, user_id, '2026-01-02 03:04:05+00' FROM documents WHERE id = $1",
+        "INSERT INTO document_likeness (document_id, user_id, version, words, counts, bands, marks)
+         SELECT $1, user_id, 1, '{-5,7}', '{1,2}', '{-2147483648}', '{9}' FROM documents WHERE id = $1",
+        "INSERT INTO documents (id, user_id, filename, original_filename, file_path, file_size, mime_type)
+         SELECT x.id::uuid, user_id, 'a', 'a', 'a', 1, 'text/plain' FROM documents d,
+                (VALUES ('00000000-0000-4000-8000-000000000001'), ('ffffffff-ffff-4fff-bfff-ffffffffffff')) x(id) WHERE d.id = $1",
+        "INSERT INTO near_duplicates (first_id, second_id, user_id, likeness, decision)
+         SELECT '00000000-0000-4000-8000-000000000001', $1, user_id, 0.987654, 'different' FROM documents WHERE id = $1
+         UNION ALL SELECT $1, 'ffffffff-ffff-4fff-bfff-ffffffffffff', user_id, 0.9, NULL FROM documents WHERE id = $1",
         "UPDATE documents SET ocr_confidence = 87.654321, tags = '{a,\"b c\"}', source_metadata = '{\"a\": 1.10}',
                 original_created_at = '1999-12-31 23:59:59.123456+07' WHERE id = $1",
     ] {

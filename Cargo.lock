@@ -4704,6 +4704,7 @@ dependencies = [
  "csv",
  "dav-server",
  "dotenvy",
+ "encoding_rs",
  "flate2",
  "futures",
  "futures-util",

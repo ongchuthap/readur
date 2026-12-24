@@ -4,8 +4,10 @@
 use std::io::Read;
 
 use anyhow::{anyhow, Result};
+use encoding_rs::{WINDOWS_1252, WINDOWS_1258};
 use quick_xml::events::Event;
 use tracing::warn;
+use unicode_normalization::UnicodeNormalization;
 
 use super::xml_extractor::{
     ExtractionContext, OfficeExtractionError, OfficeExtractionResult, XmlOfficeExtractor,
@@ -67,8 +69,8 @@ pub async fn read(path: &str, mime_type: &str) -> Result<String> {
     Ok(text.trim().to_string())
 }
 
-/// The text in the bytes of a text file. UTF-16 is recognised by its byte order mark; anything
-/// else is read as UTF-8, with a replacement character where it is not.
+/// The text in the bytes of a text file. UTF-16 is recognised by its byte order mark; what is
+/// neither that nor UTF-8 is in one of the encodings of older Windows programs.
 fn decode(bytes: &[u8], mime_type: &str) -> String {
     let utf16 = |bytes: &[u8], unit: fn([u8; 2]) -> u16| {
         let units: Vec<u16> = bytes.chunks_exact(2).map(|b| unit([b[0], b[1]])).collect();
@@ -78,13 +80,53 @@ fn decode(bytes: &[u8], mime_type: &str) -> String {
         [0xEF, 0xBB, 0xBF, rest @ ..] => String::from_utf8_lossy(rest).into_owned(),
         [0xFF, 0xFE, rest @ ..] => utf16(rest, u16::from_le_bytes),
         [0xFE, 0xFF, rest @ ..] => utf16(rest, u16::from_be_bytes),
-        _ => String::from_utf8_lossy(bytes).into_owned(),
+        _ => match std::str::from_utf8(bytes) {
+            Ok(text) => text.to_string(),
+            // Mostly UTF-8, and damaged: another encoding would garble the rest
+            Err(_) if is_damaged_utf8(bytes) => String::from_utf8_lossy(bytes).into_owned(),
+            Err(_) if is_windows_vietnamese(bytes) => {
+                // It writes the tone after the letter; everything else here has them as one
+                WINDOWS_1258.decode(bytes).0.nfc().collect()
+            }
+            Err(_) => WINDOWS_1252.decode(bytes).0.into_owned(),
+        },
     };
     if mime_type.starts_with("text/html") {
         text_of_html(&text)
     } else {
         text
     }
+}
+
+/// Whether most of the non-ASCII bytes make characters of UTF-8, which no other text does by
+/// chance.
+fn is_damaged_utf8(bytes: &[u8]) -> bool {
+    let (mut good, mut bad) = (0, 0);
+    for chunk in bytes.utf8_chunks() {
+        good += chunk.valid().chars().filter(|c| !c.is_ascii()).count();
+        bad += chunk.invalid().len();
+    }
+    good > bad
+}
+
+/// Whether the text is Vietnamese as older Windows programs wrote it (code page 1258), and not
+/// Western European (1252): the bytes of the five tones, letters there, all follow a vowel, in at
+/// least every tenth word.
+fn is_windows_vietnamese(bytes: &[u8]) -> bool {
+    const TONES: [u8; 5] = [0xCC, 0xD2, 0xDE, 0xEC, 0xF2];
+    // a ă â e ê i o ô ơ u ư y, small and capital
+    const VOWELS: &[u8] = b"aeiouyAEIOUY\xE3\xE2\xEA\xF4\xF5\xFD\xC3\xC2\xCA\xD4\xD5\xDD";
+    let tones = bytes.windows(2).filter(|pair| TONES.contains(&pair[1]));
+    let (mut after_vowel, mut elsewhere) = (0, 0);
+    for pair in tones {
+        if VOWELS.contains(&pair[0]) {
+            after_vowel += 1;
+        } else {
+            elsewhere += 1;
+        }
+    }
+    let words = bytes.split(u8::is_ascii_whitespace).count();
+    after_vowel > elsewhere * 9 && after_vowel * 10 >= words
 }
 
 /// At most `max` bytes of `text`, cut between characters.
@@ -280,7 +322,22 @@ mod tests {
             .flat_map(u16::to_le_bytes)
             .collect();
         assert_eq!(decode(&utf16, "text/plain"), "Tiền");
-        assert_eq!(decode(b"caf\xE9", "text/plain"), "caf\u{fffd}");
+    }
+
+    #[test]
+    fn texts_of_older_windows_programs_are_read() {
+        let vietnamese = b"C\xF4\xF2ng ho\xE0 xa\xDE h\xF4\xF2i chu\xD2 nghi\xDEa, \xF0i\xEA\xF2n n\xFD\xF5\xECc";
+        assert_eq!(
+            decode(vietnamese, "text/plain"),
+            "Cộng hoà xã hội chủ nghĩa, điện nước"
+        );
+        assert_eq!(
+            decode(b"caf\xE9 \x80 5, Citt\xE0, per\xF2", "text/plain"),
+            "café € 5, Città, però"
+        );
+        // UTF-8 with a broken character stays UTF-8
+        let broken = ["Tiền điện tháng ".as_bytes(), b"\xE1"].concat();
+        assert_eq!(decode(&broken, "text/plain"), "Tiền điện tháng \u{fffd}");
     }
 
     #[test]

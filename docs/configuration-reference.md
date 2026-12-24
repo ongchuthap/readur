@@ -96,7 +96,7 @@ See [Watch Folder](WATCH_FOLDER.md) and [Per-User Watch Directories](per-user-wa
 |----------|------|---------|-------------|----------|
 | `WATCH_FOLDER` | String | `./watch` | Directory whose new files are imported automatically | No |
 | `WATCH_INTERVAL_SECONDS` | Integer | `30` | Minimum interval between re-processing the same file; also the polling interval for network filesystems | No |
-| `FILE_STABILITY_CHECK_MS` | Integer | `1000` | How long a file's size must stay unchanged before it is imported (milliseconds) | No |
+| `FILE_STABILITY_CHECK_MS` | Integer | `1000` | How long a file's size and modification time must stay unchanged before it is imported (milliseconds) | No |
 | `MAX_FILE_AGE_HOURS` | Integer | - (no limit) | Skip files last modified longer ago than this many hours | No |
 | `FORCE_POLLING_WATCH` | Flag | unset | Poll instead of using filesystem events, even on local filesystems. Any value turns it on (even `false`); unset it to turn it off. Paths that look like NFS/SMB/CIFS mounts are always polled | No |
 | `ENABLE_PER_USER_WATCH` | Boolean | `false` | Give each user a watch directory under `USER_WATCH_BASE_DIR` (`true`, `1`, `yes` or `on`) | No |
@@ -108,7 +108,7 @@ See [Watch Folder](WATCH_FOLDER.md) and [Per-User Watch Directories](per-user-wa
 |----------|------|---------|-------------|----------|
 | `OCR_LANGUAGE` | String | `eng` | Default Tesseract language code(s), e.g. `eng` or `eng+deu`; users can choose their own in Settings | No |
 | `CONCURRENT_OCR_JOBS` | Integer | `4` | Documents OCRed in parallel, clamped to 1-15 | No |
-| `OCR_TIMEOUT_SECONDS` | Integer | `300` | Time limit for processing one document whose owner has not saved their own OCR timeout in Settings; at most 600 takes effect | No |
+| `OCR_TIMEOUT_SECONDS` | Integer | `300` | Time limit for processing one document whose owner has not saved their own OCR timeout in Settings; at most 600 takes effect. Every further 25 pages of a PDF or TIFF get the same time again | No |
 | `MAX_FILE_SIZE_MB` | Integer | `50` | Largest accepted request body, and so the largest upload; a user's own Max File Size can only be lower | No |
 | `MAX_PDF_SIZE_MB` | Integer | `100` | Largest PDF that is processed for text | No |
 | `MAX_OFFICE_DOCUMENT_SIZE_MB` | Integer | `100` | Largest Office document that is processed for text | No |

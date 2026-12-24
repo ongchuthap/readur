@@ -8,7 +8,8 @@ All server settings are environment variables, read at startup; restart Readur a
 
 - Every new document (upload, watch folder, source sync) gets a job in the OCR queue. One worker loop takes jobs in priority order and runs up to `CONCURRENT_OCR_JOBS` of them at the same time.
 - Images are read with Tesseract (linked as a library). The Tesseract call runs on a blocking thread, so each running job can keep one CPU core busy.
-- PDFs without embedded images are read with `pdftotext` first, which is fast. If that yields too little usable text, or the PDF contains images, the pages are rendered and OCRed, and `ocrmypdf` is the last fallback. Readur starts `ocrmypdf` without a `--jobs` option, so `ocrmypdf` uses its own default and may use several cores for one document.
+- PDFs are read page by page. A page with usable text of its own keeps exactly that text, which takes no time; only pages without it (scans, text drawn as shapes, damaged text) are rendered and OCRed. Pictures that fill much of a page with text are OCRed too, and lines found only there are added. `ocrmypdf` is the last fallback.
+- A page or image that is read with low confidence is checked for being sideways or upside down, and read again upright if it is. All pages of a TIFF are read. Readur starts `ocrmypdf` without a `--jobs` option, so `ocrmypdf` uses its own default and may use several cores for one document.
 - Office documents and plain text are extracted without OCR.
 - The server's internal thread counts are fixed in the code (separate async runtimes with 3 threads for the OCR worker, 2 for source syncs and maintenance, 2 for database work). There are no settings for them; `CONCURRENT_OCR_JOBS` is what controls OCR parallelism.
 - The Docker image sets `OMP_THREAD_LIMIT=1`, which keeps Tesseract from starting threads of its own: several documents at once are then read faster than with threads that compete for the same cores. Set it yourself when you run Readur without Docker.
@@ -19,7 +20,7 @@ All server settings are environment variables, read at startup; restart Readur a
 | Variable | Default | Effect |
 |----------|---------|--------|
 | `CONCURRENT_OCR_JOBS` | `4` | Documents OCRed in parallel. Values are clamped to 1-15. Each running job needs roughly one CPU core and the memory of one decoded page or image |
-| `OCR_TIMEOUT_SECONDS` | `300` | Time limit for the OCR of one document whose owner has not saved their own **OCR Timeout**. A job that exceeds it fails; the queue tries it again until its attempts (3 by default) are used up |
+| `OCR_TIMEOUT_SECONDS` | `300` | Time limit for the OCR of one document whose owner has not saved their own **OCR Timeout**. Every further 25 pages of a PDF or TIFF get the same time again, so long scans finish. A job that exceeds it fails; the queue tries it again until its attempts (3 by default) are used up |
 | `MAX_FILE_SIZE_MB` | `50` | Largest request body, so the largest upload; a user's own **Max File Size** can only lower it. Source syncs skip files larger than this |
 | `MAX_PDF_SIZE_MB` | `100` | Larger PDFs are not processed for text |
 | `MAX_OFFICE_DOCUMENT_SIZE_MB` | `100` | Larger Office documents are not processed for text |
@@ -35,8 +36,8 @@ Readur has no memory or CPU-priority setting of its own. Use container limits in
 
 ### Choosing `OCR_TIMEOUT_SECONDS`
 
-- Large scanned PDFs take the longest. If they fail with a timeout, raise the limit.
-- Every 5 minutes, Readur resets jobs that have been in `processing` for more than 10 minutes back to `pending` (or to `failed` once their attempts are used up), to recover jobs from a crashed or restarted server. A job that legitimately runs longer than 10 minutes is caught by this too, so OCR timeouts (the server's and each user's) stop at 600 seconds: a larger value acts as 600.
+- The limit is for a document of up to 25 pages; a 100-page scan gets four times as long. If documents still fail with a timeout (a slow machine, a high DPI, several languages), raise the limit.
+- Every 5 minutes, Readur resets jobs whose worker has given no sign of life for more than 10 minutes back to `pending` (or to `failed` once their attempts are used up), to recover jobs from a crashed or restarted server. A job that is still running is left alone, however long it takes. OCR timeouts (the server's and each user's) stop at 600 seconds for each 25 pages: a larger value acts as 600.
 
 ## Per-User OCR Settings
 
@@ -49,7 +50,7 @@ Each user's OCR options are stored in the database and edited on the **Settings*
 - **Page segmentation mode** and **OCR engine mode** (`ocr_page_segmentation_mode`, 0-13; `ocr_engine_mode`, 0-3): passed to Tesseract for images and PDF pages, and to ocrmypdf as `--tesseract-pagesegmode` and `--tesseract-oem`. Engine modes 0 and 2 need Tesseract's legacy language data; without it OCR of that user's documents fails with an error naming the engine mode.
 - **DPI** (`ocr_dpi`, 70-1200, default 300): the resolution PDF pages are rendered at for OCR, and the resolution Tesseract assumes for images. Higher values cost time and memory roughly with their square.
 - **Character whitelist / blacklist** (`ocr_whitelist_chars`, `ocr_blacklist_chars`): restrict the characters Tesseract may recognise, in every OCR path.
-- **OCR Timeout** (`ocr_timeout_seconds`, 10-600): the time limit for each of the user's documents, in place of `OCR_TIMEOUT_SECONDS`.
+- **OCR Timeout** (`ocr_timeout_seconds`, 10-600): the time limit for each of the user's documents (for each 25 pages of long ones), in place of `OCR_TIMEOUT_SECONDS`.
 - **Max File Size** (`max_file_size_mb`, 1-500, empty for the server's limit): the largest file the user may upload. `MAX_FILE_SIZE_MB` still caps it.
 - **Enable Background OCR** (`enable_background_ocr`): when off, the user's uploads and synced files are stored but not queued for OCR; retry OCR on a document to process it.
 - **Save processed images** (`save_processed_images`): keeps the preprocessed image for each document, which costs disk space.

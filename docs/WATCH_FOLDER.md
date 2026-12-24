@@ -32,6 +32,7 @@ Documents imported from the watch folder belong to the admin account named by `A
 ✅ **Smart processing** - Only processes supported file types  
 ✅ **Duplicate prevention** - Won't process the same file twice  
 ✅ **Safe operation** - Never modifies or deletes your original files  
+✅ **Tries again** - A file that could not be imported (storage or database trouble) is taken up again at the next scan  
 ✅ **Background processing** - Doesn't interrupt your workflow
 
 ## Quick Setup
@@ -149,9 +150,20 @@ export FORCE_POLLING_WATCH=1
 The watch folder processes these file types for OCR:
 
 - **PDF**: `*.pdf`
-- **Images**: `*.png`, `*.jpg`, `*.jpeg`, `*.tiff`, `*.bmp`, `*.gif`
+- **Images**: `*.png`, `*.jpg`, `*.jpeg`, `*.tif`, `*.tiff`, `*.gif`, `*.webp`, `*.heic`, `*.heif`; `*.bmp` once it is added to `ALLOWED_FILE_TYPES`
 - **Text**: `*.txt`
 - **Word Documents**: `*.doc`, `*.docx`
+
+A file that is refused (its type, an empty or very large file, a damaged PDF) gets one warning in the log with the reason.
+
+## Deleted documents
+
+When you delete a document that came from a watch folder, its file stays in the folder but goes on your ignored-files list, so it is not imported again, also not after a restart or from another place in the folder. To have the document again, either:
+
+- upload the file in the web interface; uploads are never checked against the list, or
+- take the entry off the list with `DELETE /api/ignored/files/{id}` (see [Ignored File Endpoints](api-reference.md#ignored-file-endpoints)). The next scan, at most `WATCH_INTERVAL_SECONDS` later, imports the file.
+
+Documents deleted before this was introduced are not on the list; move their files out of the watch folder.
 
 ## File Processing Priority
 

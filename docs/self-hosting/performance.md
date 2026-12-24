@@ -11,7 +11,7 @@ Every setting Readur reads is in the [Configuration Reference](../configuration-
 | Variable | Default | Effect |
 |----------|---------|--------|
 | `CONCURRENT_OCR_JOBS` | `4` | Documents OCRed in parallel. Values are clamped to 1-15 |
-| `OCR_TIMEOUT_SECONDS` | `300` | Time limit for processing one document; a document that takes longer fails |
+| `OCR_TIMEOUT_SECONDS` | `300` | Time limit for processing one document, for each 25 pages; a document that takes longer fails |
 | `MAX_PDF_SIZE_MB` | `100` | Larger PDFs are not processed for text |
 | `MAX_OFFICE_DOCUMENT_SIZE_MB` | `100` | Larger Office documents are not processed for text |
 | `MAX_FILE_SIZE_MB` | `50` | Largest accepted request body, and so the largest upload |
@@ -24,7 +24,7 @@ CONCURRENT_OCR_JOBS=8
 OCR_TIMEOUT_SECONDS=600
 ```
 
-`CONCURRENT_OCR_JOBS` is server-wide. `OCR_TIMEOUT_SECONDS` is the time limit for documents whose owner has not set their own **OCR Timeout** in **Settings → OCR**; either stops at 600 seconds.
+`CONCURRENT_OCR_JOBS` is server-wide. `OCR_TIMEOUT_SECONDS` is the time limit for documents whose owner has not set their own **OCR Timeout** in **Settings → OCR**; either stops at 600 seconds, and every further 25 pages of a PDF or TIFF get the same time again.
 
 Per-user OCR settings do change the work done for that user's documents: the selected languages, the OCR timeout, DPI and engine options, and the image enhancement options in **Settings → OCR** (preprocessing scanned images takes extra time; a higher DPI renders larger page images).
 

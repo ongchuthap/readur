@@ -50,7 +50,7 @@ Workers claim the highest `priority` first, then the oldest `created_at`. Priori
 3. If there was nothing to claim, sleep 5 seconds.
 4. Otherwise wait for a slot (a semaphore sized to the concurrency limit) and process the job in a new task.
 
-The concurrency limit is `CONCURRENT_OCR_JOBS` (default 4), clamped to 1-15. Each job is processed within `OCR_TIMEOUT_SECONDS` (default 300); PDFs larger than `MAX_PDF_SIZE_MB` and Office documents larger than `MAX_OFFICE_DOCUMENT_SIZE_MB` are not processed for text. The worker ID is `worker-<hostname>-<uuid>`.
+The concurrency limit is `CONCURRENT_OCR_JOBS` (default 4), clamped to 1-15. Each job is processed within `OCR_TIMEOUT_SECONDS` (default 300) for each 25 pages (`ocr_time_limit`); PDFs larger than `MAX_PDF_SIZE_MB` and Office documents larger than `MAX_OFFICE_DOCUMENT_SIZE_MB` are not processed for text. The worker ID is `worker-<hostname>-<uuid>`.
 
 ### Success and failure
 
@@ -66,7 +66,7 @@ Admins can pause and resume processing with `POST /api/queue/pause` and `POST /a
 
 A background task in `main.rs` runs every 5 minutes:
 
-- **Stale jobs**: jobs that have been `processing` for more than 10 minutes (for example after a crash) are reset to `pending`, or set to `failed` if they have no attempts left (`recover_stale_items(10)`).
+- **Stale jobs**: `processing` jobs without a heartbeat for more than 10 minutes (for example after a crash) are reset to `pending`, or set to `failed` if they have no attempts left (`recover_stale_items(10)`).
 - **Cleanup**: `completed` jobs whose `completed_at` is more than 7 days old are deleted (`cleanup_completed(7)`).
 
 ## API

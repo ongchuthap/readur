@@ -82,7 +82,7 @@ Users can choose their own OCR language in Settings; `OCR_LANGUAGE` is the defau
 |----------|---------|-------------|
 | `OCR_LANGUAGE` | `eng` | OCR language code(s) (eng, fra, deu, spa, etc.; `eng+deu` for several) |
 | `CONCURRENT_OCR_JOBS` | `4` | Documents OCRed in parallel (1-15) |
-| `OCR_TIMEOUT_SECONDS` | `300` | OCR processing timeout per file |
+| `OCR_TIMEOUT_SECONDS` | `300` | Time limit for the OCR of one document, for each 25 pages |
 | `MAX_PDF_SIZE_MB` | `100` | Maximum PDF file size for OCR processing |
 | `MAX_OFFICE_DOCUMENT_SIZE_MB` | `100` | Maximum Office document size for text extraction |
 

@@ -5,13 +5,13 @@ Readur provides an intuitive drag-and-drop file upload system that supports mult
 ## Supported File Types
 
 - **PDF Files** (.pdf)  
-  Direct text extraction and OCR for scanned PDFs
+  The text of the PDF itself where a page has usable text, OCR for the other pages
   
-- **Images** (.png, .jpg, .jpeg, .tiff, .bmp, .webp)  
-  Full OCR text extraction
+- **Images** (.png, .jpg, .jpeg, .tiff, .bmp, .webp, .heic)  
+  Full OCR text extraction, all pages of a TIFF, also when a page lies on its side or upside down
   
 - **Text Files** (.txt, .rtf)  
-  Direct text import
+  Direct text import; UTF-8, UTF-16, Windows-1258 (Vietnamese) and Windows-1252 are recognised
   
 - **Office Documents** (.docx, .doc, .xlsx, .xls, .pptx, .ppt)  
   Text extraction and OCR
@@ -79,7 +79,7 @@ This enhancement ensures files are correctly identified even when extensions are
 ## Troubleshooting
 
 ### Upload Fails
-- Check file size limits
+- Check file size limits: a larger file is refused with the limit in the message (`413`, code `UPLOAD_TOO_LARGE`)
 - Verify file format is supported
 - Ensure stable internet connection
 - Try uploading fewer files at once

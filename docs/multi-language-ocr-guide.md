@@ -202,7 +202,7 @@ Different languages have varying accuracy rates:
 **Solutions:**
 - Ensure document scan quality is sufficient (300+ DPI recommended)
 - Try adding English as a fallback language
-- Consider document preprocessing (contrast, rotation correction)
+- Consider document preprocessing (contrast); sideways and upside-down pages are turned upright on their own
 - Retry with fewer languages for better performance
 
 **Problem:** Slow processing with multiple languages  

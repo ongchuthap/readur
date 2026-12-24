@@ -168,7 +168,7 @@ curl -s -H "Authorization: Bearer $token" http://localhost:8000/api/queue/status
 
 - If `/api/queue/status` reports `"is_paused": true`, resume with `POST /api/queue/resume`.
 - `pending` growing while `processing` stays at `CONCURRENT_OCR_JOBS` means OCR is busy, not stuck; see [Performance Tuning](performance-tuning.md).
-- Jobs left in `processing` by a crash or restart are put back automatically: every 5 minutes (and once at startup), jobs that have been processing for more than 10 minutes return to `pending`, or become `failed` when their attempts are used up. No manual database update is needed.
+- Jobs left in `processing` by a crash or restart are put back automatically: every 5 minutes (and once at startup), jobs whose worker has given no sign of life for more than 10 minutes return to `pending`, or become `failed` when their attempts are used up. No manual database update is needed.
 - Documents that exist but never got a job (for example after a database restore) are queued with `POST /api/queue/enqueue/pending` (admin).
 
 ### OCR failed for a document
@@ -181,7 +181,7 @@ Common reasons:
 
 | Failure reason | What to do |
 |----------------|-----------|
-| `ocr_timeout` | Raise `OCR_TIMEOUT_SECONDS` (keep it below 600; see [Performance Tuning](performance-tuning.md#choosing-ocr_timeout_seconds)) |
+| `ocr_timeout` | Raise `OCR_TIMEOUT_SECONDS` (at most 600, for each 25 pages; see [Performance Tuning](performance-tuning.md#choosing-ocr_timeout_seconds)) |
 | `file_too_large` | A PDF over `MAX_PDF_SIZE_MB` (message `PDF file too large: ... MB (max: ... MB)`) or an Office document over `MAX_OFFICE_DOCUMENT_SIZE_MB`: raise the limit, or split the file |
 | `file_corrupted`, `pdf_parsing_error` | The file could not be read; repair or re-export it and upload it again |
 | `low_ocr_confidence` | No usable text was found: check the OCR language and the scan quality |
@@ -255,10 +255,11 @@ docker compose config | grep -A3 volumes
 
 - Only extensions in `ALLOWED_FILE_TYPES` are imported (default `pdf,doc,docx,xlsx,pptx,odt,ods,odp,txt,md,csv,html,htm,png,jpg,jpeg,webp,gif,bmp,tif,tiff,heic,heif`). Add others, such as `json`, if needed.
 - Files last modified more than `MAX_FILE_AGE_HOURS` ago are skipped when that setting is set.
-- A file is imported once its size has stayed the same for `FILE_STABILITY_CHECK_MS`.
+- A file is imported once its size and modification time have stayed the same for `FILE_STABILITY_CHECK_MS`. One that could not be imported is tried again every `WATCH_INTERVAL_SECONDS`.
 - On NFS, SMB and similar mounts, changes are found by polling every `WATCH_INTERVAL_SECONDS`. If your mount is not recognised as a network mount, set `FORCE_POLLING_WATCH=1`.
 - A file whose content you already have is not imported again.
-- The log shows what the watcher does; set `RUST_LOG=debug` for more.
+- A file whose document you deleted stays out; see [Deleted documents](WATCH_FOLDER.md#deleted-documents).
+- The log has one warning for each file that is refused, with the reason (`Watch folder file ... not imported: ...`); set `RUST_LOG=debug` for more.
 
 See [Watch Folder](WATCH_FOLDER.md).
 
@@ -267,6 +268,7 @@ See [Watch Folder](WATCH_FOLDER.md).
 - `POST /api/sources/{id}/test` checks the connection of a saved source.
 - `GET /api/source/errors` lists scan failures with their reason. Failures are retried later; `POST /api/source/errors/{failure_id}/retry` retries one now and `POST /api/source/errors/{failure_id}/exclude` stops retrying it.
 - Files larger than `MAX_FILE_SIZE_MB` are skipped, with a warning in the log.
+- A file whose document you deleted is not imported again until it is taken off the [ignored list](api-reference.md#ignored-file-endpoints).
 - A local folder source must be inside `LOCAL_SOURCE_ALLOWED_PATHS` when that is set; when it is not set, only administrators can create local folder sources.
 
 See the [Sources Guide](sources-guide.md).

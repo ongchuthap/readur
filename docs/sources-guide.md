@@ -79,6 +79,10 @@ Watch Folders:
 - Invoices/
 ```
 
+Nextcloud and ownCloud tell in one request whether anything below a folder changed, so a sync without changes is quick. Other servers (Apache, nginx, most NAS systems) do not, so there every sync lists all folders below the watch folders; files are still only downloaded where something changed. For large trees on such a server, choose a longer interval.
+
+When you add file types to a source, its next sync lists every folder again, so files of the added types that were there before are imported too.
+
 Choose an appropriate sync schedule - 30 minutes is a good balance between staying current and not overwhelming your server with requests. Finally, save your configuration and trigger an initial sync to import existing documents.
 
 #### WebDAV Best Practices

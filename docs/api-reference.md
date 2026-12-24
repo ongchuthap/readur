@@ -683,7 +683,7 @@ DELETE /api/documents/{id}
 Authorization: Bearer <token>
 ```
 
-**Response:** `204 No Content`, or `404 Not Found` when the document does not exist or belongs to another user. A document that a source sync imported is also put on its owner's [ignored list](#ignored-file-endpoints), so the next sync does not import it again.
+**Response:** `204 No Content`, or `404 Not Found` when the document does not exist or belongs to another user. A document that a source sync or a watch folder imported is also put on its owner's [ignored list](#ignored-file-endpoints), so the next sync or scan does not import it again.
 
 
 ### Search Endpoints
@@ -1384,7 +1384,7 @@ Folders and files a source could not read are recorded as scan failures, which b
 
 ### Ignored File Endpoints
 
-The ignored list holds files a user deleted after a source sync imported them. Deleting such a document (one at a time, in bulk, or with the low-confidence and failed-OCR clean-ups) adds an entry with the file's content hash, path, source type, source id (`source_identifier`) and the reason. From then on the user's automatic ingestion (source syncs, watch folders, batch import) skips that content; uploads are never checked. Taking an entry off the list lets the next sync import the file again. Deleting an uploaded document adds nothing.
+The ignored list holds files a user deleted after a source sync or a watch folder imported them (`source_type` is `watch_folder` for the latter). Deleting such a document (one at a time, in bulk, or with the low-confidence and failed-OCR clean-ups) adds an entry with the file's content hash, path, source type, source id (`source_identifier`) and the reason. From then on the user's automatic ingestion (source syncs, watch folders, batch import) skips that content; uploads are never checked. Taking an entry off the list lets the next sync or scan import the file again. Deleting an uploaded document adds nothing.
 
 | Endpoint | Access | What it does |
 |----------|--------|--------------|

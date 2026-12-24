@@ -379,8 +379,9 @@ async fn deleting_a_label_while_it_is_assigned_never_errors() {
 
         assert_eq!(deleted, StatusCode::NO_CONTENT, "round {round}");
         for status in assigned {
+            // OK when the bulk add was there first.
             assert!(
-                status == StatusCode::CREATED || status == StatusCode::NOT_FOUND,
+                [StatusCode::CREATED, StatusCode::OK, StatusCode::NOT_FOUND].contains(&status),
                 "round {round}: assigning a label being deleted returned {status}"
             );
         }

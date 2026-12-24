@@ -109,6 +109,35 @@ describe('extracted text: word count and stats', () => {
   });
 });
 
+describe('extracted text: names', () => {
+  beforeEach(() => {
+    load(makeDocument(), makeOcr({ ocr_text: 'Bên A: Nguyễn Văn An\nBên B: Lê Hoa' }));
+    const name = (text: string, start: number, id: string | null) => ({
+      kind: 'person', name: text, party: id && { id, kind: 'person', name: text, tentative: false }, tentative_id: null, settled_by: null, likely: [],
+      spans: [{ start, end: start + text.length }],
+    });
+    m.relationService.namesIn.mockResolvedValue({ data: { names: [name('Nguyễn Văn An', 7, 'p-1'), name('Lê Hoa', 28, null)], pending: false } });
+  });
+
+  it('lead to the record of whoever has one, also where the search found them', async () => {
+    renderDrawer({ path: `/search?q=${encodeURIComponent('văn an')}&document=doc-1` });
+    await title();
+    const link = await within(await textBody()).findByRole('link', { name: 'Nguyễn' });
+    expect(link).toHaveAttribute('href', '/people?party=p-1');
+    expect(within(await textBody()).getAllByRole('link').map((l) => l.textContent).join('')).toBe('Nguyễn Văn An');
+    expect((await textBody()).querySelectorAll('mark')).toHaveLength(1);
+  });
+
+  it('can be plain text', async () => {
+    renderDrawer();
+    await title();
+    await within(await textBody()).findByRole('link', { name: 'Nguyễn Văn An' });
+    await userEvent.click(within(textSection()).getByRole('button', { name: 'Text display options' }));
+    await userEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Names as links' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Nguyễn Văn An' })).not.toBeInTheDocument());
+  });
+});
+
 describe('extracted text: reading layout', () => {
   const raw = 'Report\n\n\n\nLine one\nLine two\n\n   \n\nLast part\n';
 

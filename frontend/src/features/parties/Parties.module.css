@@ -226,3 +226,10 @@
   font-size: var(--fs-sm);
   color: var(--fg-meta);
 }
+
+.wiki {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}

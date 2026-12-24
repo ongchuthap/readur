@@ -6,6 +6,7 @@ import type { UserRole } from '../../../types/generated';
 import { IconButton } from '../../../ui';
 import { Delete, Edit, Reply } from '../../../ui/icons';
 import { savedDraft } from '../../../lib/drafts';
+import { WikiText } from '../../parties';
 import { CommentForm } from './CommentForm';
 import { formatDateTime } from '../format';
 import { formatRelativeTime } from '../../../lib/relativeTime';
@@ -67,7 +68,9 @@ export function CommentItem({ comment, currentUserId, currentUserRole, onReply, 
           }}
         />
       ) : (
-        <p className={styles.content}>{comment.content}</p>
+        <p className={styles.content}>
+          <WikiText>{comment.content}</WikiText>
+        </p>
       )}
 
       {!editing ? (

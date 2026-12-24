@@ -19,11 +19,11 @@ A name nobody has a record of appears on the diagrams as **tentative**: a name f
 
 | Answer | What happens |
 |--------|--------------|
-| Make a record | It becomes a record like any other, with all its documents |
-| This is that record | The name joins the record; **separate** undoes it |
-| Not a name | It goes, and is not found again |
+| **New record** | It becomes a record like any other, with all its documents |
+| **It is …**, or **Choose…** | The name joins that record; **separate** undoes it |
+| **Ignore** | It goes, and is not found again |
 
-The questions are under **To decide**. Not every name is asked about: one that fits a record is, and one that fits nobody you know once it is in three papers, or in a large archive in one paper of 200. The others wait on the diagram.
+The questions are under **Contacts**, **To decide**, and on the diagram beside the name. Not every name is asked about: one that fits a record is, and one that fits nobody you know once it is in three papers, or in a large archive in one paper of 200. The others wait on the diagram.
 
 ## Who is who
 
@@ -40,38 +40,40 @@ An organisation known by exactly the name in the paper is linked, and so is anyo
 
 | Line | It says |
 |------|---------|
-| **Stated** | You entered or confirmed it, or a rule read it that has proved itself |
-| **Proposed** | A paper says so, in the words it quotes, and nobody has confirmed it |
-| **Often together** | No paper says what links them, but they are in the same papers or photos |
+| **On record** | You entered or confirmed it, or a rule read it that has proved itself |
+| **Suggested, not confirmed** | A paper says so, in the words it quotes, and nobody has confirmed it |
+| **In the same documents** | No paper says what links them, but they are in the same papers or photos |
 
-- **Proposed** relations always quote the paper. Confirm or reject them on the line, or under **To decide**. A rejected one is not proposed again. Each rule is judged by your answers: when about 35 in a row were right it is believed without asking, and when it is wrong more often than right it is switched off.
-- **Often together** needs at least two occasions. Copies of a paper count as one, and so do photos taken within six hours of each other. A paper with two names counts for more than a list with twenty, and lists of more than 30 names count for nothing. The line is **sure** when they meet too often for it to be chance. Those met only once are counted, not drawn.
+- **Suggested** relations always quote the paper. Confirm or reject them next to the diagram, or under **To decide**. A rejected one is not proposed again. Each rule is judged by your answers: when about 35 in a row were right it is believed without asking, and when it is wrong more often than right it is switched off.
+- **In the same documents** needs at least two occasions. Copies of a paper count as one, and so do photos taken within six hours of each other. A paper with two names counts for more than a list with twenty, and lists of more than 30 names count for nothing. Those met only once are counted, not drawn.
 - A relation with an end date is shown as past.
 
-Click a line to see what stands behind it: every statement with its quote, and every document both are in.
+Pick somebody in the diagram to see what stands behind the link: every statement with its quote, and every document both are in. **Put in the middle** goes on from there.
 
 ## The diagrams
 
-- **Around someone**: family, work, other relations, then those often in the same papers; the closest first, 24 at a time.
-- **Family**: generations up and down, with spouses and brothers and sisters.
-- **How are they linked?** Up to three ways of at most four steps from one to the other.
-- **The whole archive** in groups of people and organisations that have more to do with each other than with the rest.
-- **Around a document**: who it names, and the documents linked with it.
+They are under **Contacts**, **Relations**. Every one can also be read as a list.
 
-In the text of a document each known name is a link to its record. Write `[[Nguyễn Văn An]]` in a note or comment and it links to the record of that name, or else to the document of that name. A record lists every note, comment and document that names it.
+- **Everybody**: the whole archive, in groups of people and organisations that have more to do with each other than with the rest.
+- **Around one**: family, work, other relations, then those often in the same papers; the closest first, 24 at a time. Narrow it to one kind, to one year or to what is confirmed.
+- **Family**: generations up and down, with spouses and brothers and sisters.
+- **Between two**: up to three ways of at most four steps from one to the other.
+- **Around a document**: who it names, and the documents linked with it. Open it with **Show in the diagram** on the document.
+
+In the text of a document each known name is a link to its record; **Names as links** in the reading options turns that off. Write `[[Nguyễn Văn An]]` in a note or comment and it links to the record of that name, or else to the document of that name. A record lists every note, comment and document that names it.
 
 ### Left out on purpose
 
-- **You.** Nearly everything in your archive has to do with you, which would link everyone with everyone. Say which record is yours, and it is left out of the groups and of the ways between others. You can put it back for one question.
+- **You.** Nearly everything in your archive has to do with you, which would link everyone with everyone. Say which record is yours with **This is me** in its menu, and it is left out of the groups and of the ways between others. **Include them** puts it back for one question.
 - **Those everywhere**, such as the electricity company: in at least 20 documents and more than 2 % of all. The same goes for them.
 - **Secret relations**, such as a parish or an insurance policy. Neither end shows them until you ask; the diagram only says how many there are.
-- Anyone you **leave out of the diagram** on their record.
+- Anyone you **leave out of the diagrams** in the menu of their record.
 
 ## Switching it off
 
-Turn it off under **To decide**, with `readur-cli diagram off`, or with `PUT /api/parties/linking`. The names and relations it found and you did not confirm go; everything you entered or confirmed stays, and so do links made by ID number and by AI analysis. Turn it on again and every document is read afresh.
+Turn off **Find people and organisations in documents** under **To decide**, or use `readur-cli diagram off` or `PUT /api/parties/linking`. The names and relations it found and you did not confirm go; everything you entered or confirmed stays, and so do links made by ID number and by AI analysis. Turn it on again and every document is read afresh.
 
-To keep one person or organisation out of the diagrams, use **Leave out of the diagram** on their record.
+To keep one person or organisation out of the diagrams, use **Leave out of the diagrams** in the menu of their record.
 
 ## What it gets wrong
 

@@ -2,6 +2,16 @@ export interface TextSegment {
   text: string;
   /** Index of the match among all matches, or -1 for plain text. */
   match: number;
+  /** Index of the name it is part of. */
+  name?: number;
+}
+
+/** Where a name stands in the text. */
+export interface NameSpan {
+  start: number;
+  end: number;
+  /** Which name it is. */
+  name: number;
 }
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -58,6 +68,32 @@ export function splitMatches(text: string, query: string): TextSegment[] {
   return split(text, new RegExp(terms.map(escapeRegExp).join('|'), 'gi'));
 }
 
+/** Marks the names in segments that make up one text. Of names that overlap, the first counts. */
+export function withNames(segments: TextSegment[], spans: readonly NameSpan[]): TextSegment[] {
+  if (spans.length === 0) return segments;
+  const sorted = [...spans].sort((a, b) => a.start - b.start || b.end - a.end);
+  const out: TextSegment[] = [];
+  let next = 0;
+  let at = 0;
+  for (const segment of segments) {
+    const end = at + segment.text.length;
+    const start = at;
+    while (at < end) {
+      while (next < sorted.length && sorted[next].end <= at) next += 1;
+      const span = sorted.at(next);
+      const inside = span !== undefined && span.start <= at;
+      const until = Math.min(end, span ? (inside ? span.end : span.start) : end);
+      out.push({
+        text: segment.text.slice(at - start, until - start),
+        match: segment.match,
+        ...(inside ? { name: span.name } : {}),
+      });
+      at = until;
+    }
+  }
+  return out;
+}
+
 export function countMatches(segments: TextSegment[]): number {
   return segments.reduce((n, s) => (s.match >= 0 ? n + 1 : n), 0);
 }
@@ -79,7 +115,7 @@ export function toParagraphs(segments: TextSegment[]): TextSegment[][] {
     }
     segment.text.split(PARAGRAPH_BREAK).forEach((part, i) => {
       if (i > 0) paragraphs.push([]);
-      if (part) paragraphs[paragraphs.length - 1].push({ text: part, match: -1 });
+      if (part) paragraphs[paragraphs.length - 1].push({ ...segment, text: part });
     });
   }
   return paragraphs.map(trimParagraph).filter((p) => p.length > 0);

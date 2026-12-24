@@ -1,13 +1,11 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { partyService } from '../../services/api';
-import type { Mention, SettleMention } from '../../types/generated';
-import { Button, Dialog } from '../../ui';
+import type { Clue, Mention, Reason } from '../../types/generated';
 import { useDocumentDrawer } from '../document/drawer/DocumentDrawerContext';
+import { aroundHref } from '../relations/address';
+import { Answers } from './Answers';
 import type { Catalogue } from './catalogue';
-import { PartyPicker } from './PartyPicker';
-import { useAct } from './useAct';
+import { partyHref } from './party';
 import styles from './Parties.module.css';
 
 export interface MentionRowProps {
@@ -17,17 +15,35 @@ export interface MentionRowProps {
   showDocuments?: boolean;
 }
 
+/** What speaks for and against a record, in words; nothing when only the name does. */
+function useReasons() {
+  const { t } = useTranslation();
+  const same: Partial<Record<Clue, string>> = {
+    near_name: t('parties.why.nearName', 'the name differs by one letter'),
+    birth_date: t('parties.why.birthDate', 'same date of birth'),
+    birth_year: t('parties.why.birthYear', 'same year of birth'),
+    phone: t('parties.why.phone', 'same phone number'),
+    email: t('parties.why.email', 'same email address'),
+    ward: t('parties.why.ward', 'same ward'),
+    acquaintance: t('parties.why.acquaintance', 'named with somebody they know'),
+  };
+  const other: Partial<Record<Clue, string>> = {
+    birth_date: t('parties.whyNot.birthDate', 'different date of birth'),
+    birth_year: t('parties.whyNot.birthYear', 'different year of birth'),
+    phone: t('parties.whyNot.phone', 'different phone number'),
+    email: t('parties.whyNot.email', 'different email address'),
+    ward: t('parties.whyNot.ward', 'different ward'),
+    gender: t('parties.whyNot.gender', 'different sex'),
+  };
+  return (reasons: readonly Reason[]) => [...new Set(reasons.flatMap((r) => (r.agrees ? same : other)[r.clue] ?? []))].join(', ');
+}
+
 /** A name found in documents, and what it can stand for. The answer holds for later documents. */
 export function MentionRow({ mention, catalogue, showDocuments = false }: MentionRowProps) {
   const { t } = useTranslation();
-  const { act, busy } = useAct();
   const drawer = useDocumentDrawer();
-  const [picking, setPicking] = useState(false);
-  const { kind, name, candidates, documents } = mention;
-  const settle = (decision: Pick<SettleMention, 'action' | 'party_id'>) => {
-    setPicking(false);
-    void act(() => partyService.settle({ kind, name, ...decision }));
-  };
+  const reasonsOf = useReasons();
+  const { kind, name, candidates, likely, documents } = mention;
   const about = [...mention.roles.map(catalogue.roleName), ...mention.numbers].join(', ');
   const more = mention.document_count - documents.length;
 
@@ -49,30 +65,24 @@ export function MentionRow({ mention, catalogue, showDocuments = false }: Mentio
             {more > 0 ? ` ${t('parties.andMore', { count: more, defaultValue: 'and {{count}} more' })}` : ''}
           </span>
         ) : null}
+        {likely.map(({ party, reasons }) => {
+          const why = reasonsOf(reasons);
+          return why ? (
+            <span key={party.id} className={styles.hint}>
+              <Link to={partyHref(party)} className={styles.link}>
+                {party.name}
+              </Link>
+              {`: ${why}`}
+            </span>
+          ) : null;
+        })}
+        {showDocuments && mention.party_id && mention.document_count > 1 ? (
+          <Link to={aroundHref({ party: mention.party_id })} className={styles.link}>
+            {t('parties.appearsWith', 'Who it appears with')}
+          </Link>
+        ) : null}
       </span>
-      <span className={styles.actions}>
-        {candidates.map((party) => (
-          <Button key={party.id} size="sm" isDisabled={busy} onPress={() => settle({ action: 'link', party_id: party.id })}>
-            {t('parties.itIs', { name: party.name, defaultValue: 'It is {{name}}' })}
-          </Button>
-        ))}
-        <Button size="sm" isDisabled={busy} onPress={() => settle({ action: 'create' })}>
-          {t('parties.newRecord', 'New record')}
-        </Button>
-        <Button size="sm" variant="ghost" isDisabled={busy} onPress={() => setPicking(true)}>
-          {t('parties.choose', 'Choose…')}
-        </Button>
-        <Button size="sm" variant="ghost" isDisabled={busy} onPress={() => settle({ action: 'ignore' })}>
-          {t('parties.ignore', 'Ignore')}
-        </Button>
-      </span>
-      <Dialog isOpen={picking} onOpenChange={setPicking} title={t('parties.whoIs', { name, defaultValue: 'Who is “{{name}}”?' })}>
-        <PartyPicker
-          label={t('parties.find', 'Find a record')}
-          kind={kind}
-          onPick={(party) => settle({ action: 'link', party_id: party.id })}
-        />
-      </Dialog>
+      <Answers kind={kind} name={name} candidates={candidates} />
     </li>
   );
 }

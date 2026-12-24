@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDraft } from '../../../lib/drafts';
-import { Button, TextField } from '../../../ui';
+import { Button } from '../../../ui';
+import { WikiField } from '../../parties';
 import styles from './Comments.module.css';
 
 export interface CommentFormProps {
@@ -52,10 +53,9 @@ export function CommentForm({
 
   return (
     <form className={styles.form} onSubmit={submit}>
-      <TextField
+      <WikiField
         aria-label={label}
         placeholder={placeholder}
-        multiline
         rows={2}
         value={content}
         onChange={draft.setText}

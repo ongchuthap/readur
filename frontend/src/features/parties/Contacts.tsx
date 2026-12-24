@@ -5,8 +5,9 @@ import { partyService } from '../../services/api';
 import type { PartyKind } from '../../types/generated';
 import { Button, IconButton, Menu, MenuItem, MenuTrigger, Skeleton, useToast } from '../../ui';
 import { Add, MoreVert } from '../../ui/icons';
-import { PageHeader, SectionNav } from '../shell';
+import { PageHeader } from '../shell';
 import { useCatalogue } from './catalogue';
+import { ContactsNav } from './ContactsNav';
 import { LoadFailed } from './LoadFailed';
 import { pathOf, REVIEW_PATH, UPCOMING_PATH, usePartyDrawer } from './party';
 import { CreateDialog, ImportDialog } from './PartyDialogs';
@@ -14,7 +15,7 @@ import { PartyDrawer } from './PartyDrawer';
 import { PartyList } from './PartyList';
 import { ReviewQueue } from './ReviewQueue';
 import { UpcomingDates } from './UpcomingDates';
-import { useReview, waiting } from './useReview';
+import { useReview } from './useReview';
 import styles from './Parties.module.css';
 
 /** Named in the URL, it asks for a new record: `/people?new=1`. */
@@ -69,16 +70,7 @@ export default function Contacts() {
           </>
         }
       />
-      <SectionNav
-        label={t('parties.views', 'Views')}
-        activeId={pathname}
-        items={[
-          { id: pathOf('person'), label: t('parties.people', 'People') },
-          { id: pathOf('organization'), label: t('parties.organizations', 'Organisations') },
-          { id: REVIEW_PATH, label: t('parties.toReview', 'To decide'), count: review.data ? waiting(review.data) : 0 },
-          { id: UPCOMING_PATH, label: t('parties.upcoming', 'Coming up') },
-        ].map((item) => ({ ...item, to: item.id }))}
-      />
+      <ContactsNav review={review.data} />
       {listed ? (
         <PartyList key={kind} kind={kind} onOpen={drawer.open} onCreate={() => setCreating(true)} onImport={() => setImporting(true)} />
       ) : pathname === REVIEW_PATH ? (

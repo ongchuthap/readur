@@ -61,6 +61,10 @@ export function createApiMock() {
       list: vi.fn(),
       settle: vi.fn(),
     },
+    relationService: {
+      namesIn: vi.fn(() => new Promise<unknown>(() => undefined)),
+      resolve: vi.fn(() => new Promise<unknown>(() => undefined)),
+    },
     searchService: { enhancedSearch: vi.fn() },
     photoService: { image: vi.fn() },
     apiErrorMessage: () => undefined,

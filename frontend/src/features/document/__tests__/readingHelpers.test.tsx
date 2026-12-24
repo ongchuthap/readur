@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { formatKeyName } from '../details/MetadataDisplay';
-import { queryTerms, splitMatches, toParagraphs } from '../reading/highlight';
+import { queryTerms, splitMatches, toParagraphs, withNames } from '../reading/highlight';
 import { formatAdded, metaParts, pageCount } from '../meta';
 import { makeDocument, makeOcr } from './testUtils';
 
@@ -41,6 +41,49 @@ describe('splitMatches', () => {
 
   it('finds nothing for a single missing word', () => {
     expect(splitMatches('abc', 'zzz')).toEqual([{ text: 'abc', match: -1 }]);
+  });
+});
+
+describe('withNames', () => {
+  const text = 'Ông Nguyễn Văn An ký với bà Lê Hoa.';
+  const spans = [
+    { start: 28, end: 34, name: 1 },
+    { start: 4, end: 17, name: 0 },
+  ];
+  const named = (segments: ReturnType<typeof withNames>) => segments.map((s) => [s.text, s.match, s.name]);
+
+  it('cuts the text at the names, whatever order they come in', () => {
+    expect(named(withNames(splitMatches(text, ''), spans))).toEqual([
+      ['Ông ', -1, undefined],
+      ['Nguyễn Văn An', -1, 0],
+      [' ký với bà ', -1, undefined],
+      ['Lê Hoa', -1, 1],
+      ['.', -1, undefined],
+    ]);
+  });
+
+  it('keeps a match that begins or ends inside a name', () => {
+    const segments = withNames(splitMatches(text, 'An ký'), spans);
+    expect(named(segments).slice(1, 4)).toEqual([
+      ['Nguyễn Văn ', -1, 0],
+      ['An', 0, 0],
+      [' ký', 0, undefined],
+    ]);
+    expect(segments.map((s) => s.text).join('')).toBe(text);
+  });
+
+  it('takes the first of names that overlap, and none beyond the end', () => {
+    const segments = withNames([{ text: 'Trần Văn Bình', match: -1 }], [
+      { start: 0, end: 13, name: 0 },
+      { start: 5, end: 13, name: 1 },
+      { start: 40, end: 44, name: 2 },
+    ]);
+    expect(named(segments)).toEqual([['Trần Văn Bình', -1, 0]]);
+  });
+
+  it('is kept by paragraphs', () => {
+    const paragraphs = toParagraphs(withNames([{ text: 'A\n\nLê Hoa', match: -1 }], [{ start: 3, end: 9, name: 0 }]));
+    expect(paragraphs).toEqual([[{ text: 'A', match: -1 }], [{ text: 'Lê Hoa', match: -1, name: 0 }]]);
   });
 });
 

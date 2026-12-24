@@ -1,0 +1,99 @@
+.page { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); }
+
+.chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+
+.hint { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--fg-2); overflow-wrap: anywhere; }
+
+.summary { margin: 0; color: var(--fg); line-height: var(--lh-body); }
+
+/* Whom it is about */
+
+.whos { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); min-width: 0; }
+
+.viewSelect { width: 100%; }
+
+.who { max-width: min(320px, 100%); }
+
+.whoForm { width: min(340px, calc(100vw - 2 * var(--page-gutter))); max-height: 420px; padding: var(--s-4); overflow: auto; outline: none; }
+
+.yearForm { display: flex; flex-direction: column; gap: var(--s-3); width: 220px; padding: var(--s-3); }
+
+/* The picture, and beside it what it says */
+
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; gap: var(--s-5); }
+
+.main { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+
+.aside { position: sticky; top: calc(var(--topbar-height) + var(--s-4)); max-height: calc(100dvh - var(--topbar-height) - 2 * var(--s-4)); overflow-y: auto; }
+
+@media (max-width: 1079px) {
+  .split { grid-template-columns: minmax(0, 1fr) 280px; gap: var(--s-4); }
+}
+
+@media (max-width: 719px) {
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .bar { flex-flow: column nowrap; align-items: flex-start; }
+  /* One row that scrolls to the edge of the screen; the padding keeps focus rings whole. */
+  .chips { flex-wrap: nowrap; align-self: stretch; margin: -4px calc(-1 * var(--page-gutter)); padding: 4px var(--page-gutter); overflow-x: auto; scrollbar-width: none; }
+  .chips > * { flex: none; }
+}
+
+.notShown { display: flex; flex-direction: column; gap: var(--s-1); }
+
+/* Cards in a list */
+
+.lists { display: flex; flex-direction: column; gap: var(--s-5); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+
+.part { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-2); min-width: 0; }
+
+.partTitle { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--fg); }
+
+/* What it says */
+
+.panel { display: flex; flex-direction: column; gap: var(--s-5); min-width: 0; }
+
+.panelHead { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); min-width: 0; }
+
+.panelTitle { margin: 0; font-size: var(--fs-lg); font-weight: 600; line-height: var(--lh-title); overflow-wrap: anywhere; }
+
+.link { max-width: 100%; color: var(--accent); }
+
+.facts, .papers, .others { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+
+.fact, .paper { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: var(--s-3) 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+
+.fact:first-child, .paper:first-child { padding-top: 0; }
+
+.fact:last-child, .paper:last-child { border-bottom: 0; }
+
+.factLabel { font-size: var(--fs-sm); color: var(--fg-2); }
+
+.quote { margin: var(--s-1) 0; padding-left: var(--s-3); font-size: var(--fs-sm); line-height: 1.5; color: var(--fg-2); border-left: 2px solid var(--line-strong); }
+
+.other { justify-content: flex-start; width: 100%; height: auto; min-height: 44px; margin-inline: calc(-1 * var(--s-3)); padding: var(--s-2) var(--s-3); text-align: start; white-space: normal; flex-direction: column; align-items: flex-start; gap: 0; border-radius: var(--radius); }
+
+.otherName { font-weight: 500; overflow-wrap: anywhere; }
+
+/* From one to the other */
+
+.ways { display: flex; flex-direction: column; gap: var(--s-6); margin: 0; padding: 0; list-style: none; }
+
+.chain { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) 0; margin: 0; padding: 0; list-style: none; }
+
+.step { display: flex; align-items: center; min-width: 0; }
+
+.stepCard { display: flex; width: 200px; min-height: 60px; }
+
+.because { flex-direction: column; gap: var(--s-1); width: 132px; height: auto; min-height: 44px; padding: var(--s-2); font-size: var(--fs-sm); line-height: 1.35; white-space: normal; text-align: center; border-radius: var(--radius); }
+
+@media (max-width: 719px) {
+  .chain, .step { flex-direction: column; align-items: stretch; }
+  .stepCard { width: 100%; }
+  .because { width: 100%; }
+}

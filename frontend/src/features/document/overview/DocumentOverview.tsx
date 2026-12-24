@@ -6,7 +6,7 @@ import type { DocumentKnowledge, DocumentLink } from '../../../types/generated';
 import { Button, Card, Facts, IconButton, Notice, Skeleton, StatusMark, TruncatedText, useToast } from '../../../ui';
 import { AutoFixHigh, Close, CreateNewFolder, Edit, Add } from '../../../ui/icons';
 import { AddToGroupDialog, flattenGroups, notifyGroupsChanged, useGroups } from '../../groups';
-import { DocumentParties } from '../../parties';
+import { DocumentParties, WikiText } from '../../parties';
 import { useDocumentDrawer } from '../drawer/DocumentDrawerContext';
 import { EditDetailsDialog } from './EditDetailsDialog';
 import { LinkDocumentDialog } from './LinkDocumentDialog';
@@ -138,7 +138,7 @@ function About({ knowledge, state, onRenamed }: DocumentOverviewProps & { knowle
     { label: t('knowledge.sourceName', 'Original file name'), value: profile.source_filename },
     ...Object.entries(profile.custom_metadata).map(([label, value]) => ({
       label,
-      value: typeof value === 'string' ? value : JSON.stringify(value),
+      value: typeof value === 'string' ? <WikiText>{value}</WikiText> : JSON.stringify(value),
     })),
   ].flatMap((f) => (f.value ? [{ ...f, value: f.value }] : []));
   // A name the user chose needs no suggestion.
@@ -183,7 +183,11 @@ function About({ knowledge, state, onRenamed }: DocumentOverviewProps & { knowle
           {suggestion}
         </Notice>
       ) : null}
-      {profile.summary ? <p className={styles.summary}>{profile.summary}</p> : null}
+      {profile.summary ? (
+        <p className={styles.summary}>
+          <WikiText>{profile.summary}</WikiText>
+        </p>
+      ) : null}
       {!profile.summary && facts.length === 0 ? (
         <p className={styles.hint}>
           {t('knowledge.empty', 'Nothing here yet. Have the document analysed, or fill in the details yourself.')}

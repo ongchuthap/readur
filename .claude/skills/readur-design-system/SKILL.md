@@ -37,6 +37,7 @@ Every visible object is rendered by a primitive from `frontend/src/ui` (import f
 | Transient feedback | `useToast().show({ title, tone })` |
 | Read-only key/values | `Facts`; header strips `Pass` |
 | Nothing here | `EmptyState` (`illustration` for first-run, `icon` otherwise) |
+| Who has to do with whom | `Network`, `FamilyTree`; one card alone is a `NodeCard` |
 | Loading | `Skeleton` shaped like the content; `Spinner` only inline |
 | Progress | `ProgressBar` (one value), `OutcomeBar` (done/failed/queued split) |
 | Choose | `Select`, `ComboBox`, `Segmented` (2–5 views of one thing), `Tabs`, `Switch`, `Checkbox`, `ChoiceGroup` + `ChoiceTile` |

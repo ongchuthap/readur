@@ -5,10 +5,11 @@ import type { Document, OcrResponse } from '../../../services/api';
 import { copyText } from '../../../lib/copyText';
 import { Button, IconButton, Menu, MenuItem, MenuTrigger, useToast } from '../../../ui';
 import { ContentCopy, Tune } from '../../../ui/icons';
+import { NameLink, useNamesInText } from '../../parties';
 import { formatNumber } from '../format';
 import type { OcrLoadState } from '../hooks/useOcrText';
 import { FindField } from './FindField';
-import { countMatches, splitMatches, toParagraphs } from './highlight';
+import { countMatches, splitMatches, toParagraphs, withNames, type TextSegment } from './highlight';
 import { TextBody } from './TextBody';
 import styles from './OcrTextPanel.module.css';
 
@@ -23,35 +24,39 @@ export interface OcrTextPanelProps {
 }
 
 export const MONO_STORAGE_KEY = 'readur.document.mono';
+export const NAMES_STORAGE_KEY = 'readur.document.names';
 
-function readMono(): boolean {
+function readChoice(key: string, unset: boolean): boolean {
   try {
-    return window.localStorage.getItem(MONO_STORAGE_KEY) === '1';
+    const kept = window.localStorage.getItem(key);
+    return kept === null ? unset : kept === '1';
   } catch {
-    return false;
+    return unset;
   }
 }
 
-function writeMono(on: boolean) {
+function writeChoice(key: string, on: boolean) {
   try {
-    window.localStorage.setItem(MONO_STORAGE_KEY, on ? '1' : '0');
+    window.localStorage.setItem(key, on ? '1' : '0');
   } catch {
     // The choice still holds for this page.
   }
 }
 
-/** The extracted text, set for reading, with find, a monospace option and copy. */
+/** The extracted text, set for reading, with find, names as links, a monospace option and copy. */
 export function OcrTextPanel({ document, ocr, ocrState: loadState, failure, initialQuery = '' }: OcrTextPanelProps) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const [query, setQuery] = useState(initialQuery);
   const [current, setCurrent] = useState(0);
-  const [mono, setMono] = useState(readMono);
+  const [mono, setMono] = useState(() => readChoice(MONO_STORAGE_KEY, false));
+  const [linked, setLinked] = useState(() => readChoice(NAMES_STORAGE_KEY, true));
   const bodyRef = useRef<HTMLDivElement>(null);
   const text = ocr?.ocr_text ?? '';
 
   const segments = useMemo(() => splitMatches(text, query), [text, query]);
-  const paragraphs = useMemo(() => toParagraphs(segments), [segments]);
+  const names = useNamesInText(linked && text ? document.id : null);
+  const paragraphs = useMemo(() => toParagraphs(withNames(segments, names.spans)), [segments, names]);
   const total = countMatches(segments);
   const active = total > 0 ? Math.min(current, total - 1) : 0;
 
@@ -78,9 +83,11 @@ export function OcrTextPanel({ document, ocr, ocrState: loadState, failure, init
   };
 
   const onOptions = (keys: Selection) => {
-    const on = keys === 'all' || keys.has('mono');
-    setMono(on);
-    writeMono(on);
+    const has = (key: string) => keys === 'all' || keys.has(key);
+    setMono(has('mono'));
+    writeChoice(MONO_STORAGE_KEY, has('mono'));
+    setLinked(has('names'));
+    writeChoice(NAMES_STORAGE_KEY, has('names'));
   };
 
   const stats: string[] = [];
@@ -112,9 +119,12 @@ export function OcrTextPanel({ document, ocr, ocrState: loadState, failure, init
             <Menu
               aria-label={t('document.text.displayOptions', 'Text display options')}
               selectionMode="multiple"
-              selectedKeys={mono ? ['mono'] : []}
+              selectedKeys={[...(mono ? ['mono'] : []), ...(linked ? ['names'] : [])]}
               onSelectionChange={onOptions}
             >
+              <MenuItem id="names" textValue={t('document.text.names', 'Names as links')}>
+                {t('document.text.names', 'Names as links')}
+              </MenuItem>
               <MenuItem id="mono" textValue={t('document.text.monospace', 'Monospace')}>
                 {t('document.text.monospace', 'Monospace')}
               </MenuItem>
@@ -145,20 +155,16 @@ export function OcrTextPanel({ document, ocr, ocrState: loadState, failure, init
           <article className={mono ? `${styles.prose} ${styles.mono}` : styles.prose}>
             {paragraphs.map((paragraph, p) => (
               <p key={p}>
-                {paragraph.map((s, i) =>
-                  s.match < 0 ? (
-                    <span key={i}>{s.text}</span>
+                {paragraph.map((s, i) => {
+                  const party = s.name === undefined ? undefined : names.parties.at(s.name);
+                  return party ? (
+                    <NameLink key={i} party={party}>
+                      <Words segment={s} active={active} />
+                    </NameLink>
                   ) : (
-                    <mark
-                      key={i}
-                      data-match={s.match}
-                      data-current={s.match === active ? 'true' : undefined}
-                      className={styles.mark}
-                    >
-                      {s.text}
-                    </mark>
-                  ),
-                )}
+                    <Words key={i} segment={s} active={active} />
+                  );
+                })}
               </p>
             ))}
           </article>
@@ -167,5 +173,15 @@ export function OcrTextPanel({ document, ocr, ocrState: loadState, failure, init
 
       {stats.length > 0 ? <p className={styles.stats}>{stats.join(', ')}</p> : null}
     </section>
+  );
+}
+
+function Words({ segment: { text, match }, active }: { segment: TextSegment; active: number }) {
+  return match < 0 ? (
+    <span>{text}</span>
+  ) : (
+    <mark data-match={match} data-current={match === active ? 'true' : undefined} className={styles.mark}>
+      {text}
+    </mark>
   );
 }

@@ -1,0 +1,21 @@
+/* Names inside running text: the words keep their colour, only the line says that they lead somewhere. */
+.link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.link:hover {
+  color: var(--accent);
+  text-decoration-color: currentcolor;
+}
+
+.several {
+  height: auto;
+  padding: 0 var(--s-1);
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+}

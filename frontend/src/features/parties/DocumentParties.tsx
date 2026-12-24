@@ -5,6 +5,7 @@ import { partyService } from '../../services/api';
 import type { DocumentParty, PartyRef } from '../../types/generated';
 import { Button, Card, Checkbox, Dialog, IconButton, TruncatedText } from '../../ui';
 import { Add, Close, Edit } from '../../ui/icons';
+import { aroundHref } from '../relations/address';
 import { useCatalogue, type Catalogue } from './catalogue';
 import { MentionRow } from './MentionRow';
 import { partyHref } from './party';
@@ -44,9 +45,16 @@ export function DocumentParties({ documentId, version }: DocumentPartiesProps) {
     <Card as="section" aria-label={title} className={styles.section}>
       <div className={styles.head}>
         <h3 className={styles.heading}>{title}</h3>
-        <Button size="sm" variant="ghost" icon={<Add fontSize="inherit" />} onPress={() => setLinking({ party: null, roles: [] })}>
-          {t('parties.add', 'Add')}
-        </Button>
+        <span className={styles.actions}>
+          {data.parties.length + data.unsettled.length > 1 ? (
+            <Link to={aroundHref({ document: documentId })} className={styles.link}>
+              {t('relations.toDiagram', 'Show in the diagram')}
+            </Link>
+          ) : null}
+          <Button size="sm" variant="ghost" icon={<Add fontSize="inherit" />} onPress={() => setLinking({ party: null, roles: [] })}>
+            {t('parties.add', 'Add')}
+          </Button>
+        </span>
       </div>
       {data.parties.length + data.unsettled.length === 0 ? (
         <p className={styles.hint}>{t('parties.ofDocumentNone', 'Nobody linked yet')}</p>

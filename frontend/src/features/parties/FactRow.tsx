@@ -8,6 +8,7 @@ import type { Catalogue } from './catalogue';
 import { capacity, headline, partyHref, period } from './party';
 import { useServices } from './services';
 import { Warning } from './Warning';
+import { WikiText } from './WikiText';
 import styles from './Parties.module.css';
 
 export interface FactRowProps {
@@ -51,10 +52,14 @@ function PlainRow({ fact, catalogue, actions }: FactRowProps) {
               {fact.related.name}
             </Link>
           ) : (
-            said
+            <WikiText>{said}</WikiText>
           )}
         </span>
-        {more.length > 0 ? <span className={styles.hint}>{more.join(', ')}</span> : null}
+        {more.length > 0 ? (
+          <span className={styles.hint}>
+            <WikiText>{more.join(', ')}</WikiText>
+          </span>
+        ) : null}
         {fact.warning ? <Warning code={fact.warning} /> : null}
         {fact.quote ? <q className={styles.quote}>{fact.quote}</q> : null}
         {evidence ? (

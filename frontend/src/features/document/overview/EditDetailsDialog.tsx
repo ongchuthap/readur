@@ -4,6 +4,7 @@ import { apiErrorMessage, knowledgeService } from '../../../services/api';
 import type { DocumentKnowledge, DocumentProfile, UpdateDocumentProfile } from '../../../types/generated';
 import { Button, Dialog, IconButton, Notice, TextField } from '../../../ui';
 import { Add, Close } from '../../../ui/icons';
+import { WikiField } from '../../parties';
 import styles from './Overview.module.css';
 
 const FIELDS = ['summary', 'document_type', 'correspondent', 'document_date', 'language'] as const;
@@ -121,7 +122,7 @@ export function EditDetailsDialog({ isOpen, onClose, profile, onSaved }: EditDet
           {t('knowledge.lockedHint', 'Automatic analysis keeps what you enter here. Empty a field to let it be filled in again.')}
         </p>
         <TextField label={t('knowledge.name', 'Name')} value={form.name} onChange={(name) => setForm((f) => ({ ...f, name }))} maxLength={255} />
-        <TextField label={t('knowledge.summary', 'Summary')} multiline value={form.fields.summary} onChange={set('summary')} />
+        <WikiField label={t('knowledge.summary', 'Summary')} value={form.fields.summary} onChange={set('summary')} />
         <div className={styles.pair}>
           <TextField label={t('knowledge.type', 'Type')} value={form.fields.document_type} onChange={set('document_type')} />
           <TextField label={t('knowledge.correspondent', 'From')} value={form.fields.correspondent} onChange={set('correspondent')} />

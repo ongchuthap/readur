@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../test/test-utils';
-import { faceService, partyService } from '../../../services/api';
+import { faceService, partyService, relationService } from '../../../services/api';
 import type { Mention, PartyCatalogue, PartyFact, PartyRecord, PartyReview } from '../../../types/generated';
 import { ToastProvider } from '../../../ui';
 import { forgetCatalogue } from '../catalogue';
@@ -15,6 +15,9 @@ vi.mock('../../../services/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   faceService: { groups: vi.fn() },
   photoService: { list: vi.fn(async () => ({ data: { photos: [], total: 0 } })), image: vi.fn() },
+  relationService: Object.fromEntries(
+    ['around', 'mentions', 'myself', 'setMyself', 'setOffDiagram', 'linking', 'setLinking', 'resolve'].map((name) => [name, vi.fn()]),
+  ),
   partyService: Object.fromEntries(
     [
       'catalogue', 'list', 'get', 'create', 'rename', 'delete', 'documents', 'addFact', 'updateFact', 'deleteFact',
@@ -25,6 +28,7 @@ vi.mock('../../../services/api', async (importOriginal) => ({
 }));
 
 const m = vi.mocked(partyService);
+const relations = vi.mocked(relationService);
 const answer = <T,>(data: T) => ({ data }) as never;
 
 const field = (key: string, shape: string, en: string, rest = {}) => ({
@@ -70,6 +74,8 @@ const record = (rest: Partial<PartyRecord> = {}): PartyRecord => ({
   ],
   hidden_incoming: 0,
   merged: [],
+  is_self: false,
+  off_diagram: false,
   document_count: 1,
   created_at: '',
   updated_at: '',
@@ -77,7 +83,11 @@ const record = (rest: Partial<PartyRecord> = {}): PartyRecord => ({
 });
 const MENTION: Mention = {
   kind: 'person', name: 'Trần Thị Cúc', document_count: 7, documents: [{ id: 'd-9', name: 'hopdong.pdf' }],
-  roles: ['party_b'], numbers: [], candidates: [{ id: 'p-3', kind: 'person', name: 'Cúc Trần' }],
+  roles: ['party_b'], numbers: [], candidates: [{ id: 'p-3', kind: 'person', name: 'Cúc Trần' }], party_id: 'p-12',
+  likely: [{
+    party: { id: 'p-3', kind: 'person', name: 'Cúc Trần', tentative: false }, probability: 0.6,
+    reasons: [{ clue: 'name', agrees: true, bits: 9 }, { clue: 'phone', agrees: true, bits: 8 }, { clue: 'birth_year', agrees: false, bits: -5 }],
+  }],
 };
 const REVIEW: PartyReview = {
   mentions: [MENTION], mention_total: 1, proposals: [], proposal_total: 0,
@@ -114,6 +124,9 @@ beforeEach(() => {
   m.services.mockResolvedValue(answer({ services: [], categories: [], id_kinds: [] }));
   m.review.mockImplementation(async (kind) => answer(kind === 'person' ? REVIEW : NOTHING));
   vi.mocked(faceService.groups).mockResolvedValue(answer([]));
+  relations.linking.mockResolvedValue(answer({ enabled: true, pending: 3 }));
+  relations.around.mockResolvedValue(answer({ nodes: [] }));
+  relations.mentions.mockResolvedValue(answer({ mentions: [], document_total: 0 }));
   m.get.mockResolvedValue(answer(record()));
   m.list.mockResolvedValue(
     answer({
@@ -231,6 +244,8 @@ describe('people', () => {
     const names = await screen.findByRole('region', { name: 'Names without a record' });
     expect(names).toHaveTextContent('Party B');
     expect(names).toHaveTextContent('and 6 more');
+    expect(names).toHaveTextContent('Cúc Trần: same phone number, different year of birth');
+    expect(within(names).getByRole('link', { name: 'Who it appears with' })).toHaveAttribute('href', '/relations?around=p-12');
     await userEvent.click(within(names).getByRole('button', { name: 'It is Cúc Trần' }));
     expect(m.settle).toHaveBeenCalledWith({ kind: 'person', name: 'Trần Thị Cúc', action: 'link', party_id: 'p-3' });
 
@@ -297,6 +312,65 @@ describe('people', () => {
     await userEvent.upload(input, new File(['BEGIN:VCARD'], 'a.vcf', { type: 'text/vcard' }));
     expect(await screen.findByText('2 new records, 1 already there, 5 facts added')).toBeInTheDocument();
     expect(screen.getByText('Card 3 has no name')).toBeInTheDocument();
+  });
+});
+
+describe('what the archive says about a record', () => {
+  const tentative = { id: 'p-20', kind: 'organization', name: 'Công ty Hoa Sen', tentative: true };
+
+  it('lists who is in the same documents and where it is named', async () => {
+    relations.around.mockResolvedValue(
+      answer({ nodes: [{ party: tentative, group: 'papers', kind: 'together', relations: [], shared: { papers: 4, photo_sessions: 0 } }] }),
+    );
+    const named = (place: string, rest: object) => ({ place, document: null, party: null, quote: null, date: null, ...rest });
+    const paper = (n: number) => named('text', { document: { id: `d-${n}`, name: `giay ${n}.pdf` } });
+    relations.mentions.mockImplementation(async (_, params) =>
+      answer({
+        mentions: params?.offset ? [paper(8)] : [named('comment', { document: { id: 'd-7', name: 'don.pdf' }, quote: 'hỏi anh An' }), paper(1)],
+        document_total: 2,
+      }),
+    );
+    page('/people?party=p-1');
+    await drawer();
+    await userEvent.click(screen.getByRole('tab', { name: 'Relations' }));
+    expect(screen.getByRole('link', { name: 'Show in the diagram' })).toHaveAttribute('href', '/relations?around=p-1');
+    const often = await screen.findByRole('region', { name: 'Often in the same documents' });
+    expect(often).toHaveTextContent('4 documents, not confirmed yet');
+    expect(within(often).getByRole('link', { name: tentative.name })).toHaveAttribute('href', '/relations?around=p-20');
+    const where = screen.getByRole('region', { name: 'Named in' });
+    expect(where).toHaveTextContent('don.pdfin a commenthỏi anh An');
+    await userEvent.click(within(where).getByRole('button', { name: 'Show more' }));
+    expect(relations.mentions).toHaveBeenLastCalledWith('p-1', { limit: 8, offset: 1 });
+    expect(await within(where).findByRole('link', { name: 'giay 8.pdf' })).toBeInTheDocument();
+    expect(within(where).queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+  });
+
+  it('says which record is the user and leaves one out of the diagrams', async () => {
+    page('/people?party=p-1');
+    const panel = await drawer();
+    const choose = async (name: string) => {
+      await userEvent.click(within(panel).getByRole('button', { name: 'More actions' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name }));
+    };
+    await choose('This is me');
+    expect(relations.setMyself).toHaveBeenCalledWith('p-1');
+    m.get.mockResolvedValue(answer(record({ is_self: true, off_diagram: true })));
+    await choose('Leave out of the diagrams');
+    expect(relations.setOffDiagram).toHaveBeenCalledWith('p-1', true);
+    expect(await within(panel).findByText('You')).toBeInTheDocument();
+    await choose('This is not me');
+    expect(relations.setMyself).toHaveBeenLastCalledWith(null);
+    await userEvent.click(screen.getByRole('tab', { name: 'Relations' }));
+    expect(screen.queryByRole('link', { name: 'Show in the diagram' })).not.toBeInTheDocument();
+  });
+
+  it('is found on its own until it is turned off', async () => {
+    page('/contacts/review');
+    const linking = await screen.findByRole('switch', { name: /Find people and organisations in documents/ });
+    expect(linking).toBeChecked();
+    expect(screen.getByText('3 documents still to be read')).toBeInTheDocument();
+    await userEvent.click(linking);
+    expect(relations.setLinking).toHaveBeenCalledWith(false);
   });
 });
 

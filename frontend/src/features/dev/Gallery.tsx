@@ -24,6 +24,10 @@ import {
   LabelChip,
   Lightbox,
   MapPin,
+  Network,
+  FamilyTree,
+  type NetworkLine,
+  type NetworkNode,
   Menu,
   MenuItem,
   MenuSection,
@@ -149,6 +153,69 @@ function Thumb() {
   );
 }
 
+const KNOWN: NetworkNode[] = (
+  [
+    ['lan', 'Nguyễn Thị Lan', 'Wife'],
+    ['an', 'Trần Minh An', 'Son'],
+    ['ha', 'Trần Thu Hà', 'Daughter'],
+    ['binh', 'Trần Văn Bình', 'Father'],
+    ['hoa', 'Lê Thị Hoa', 'Mother'],
+    ['fpt', 'Công ty Cổ phần Giải pháp Sao Mai', 'Works there'],
+    ['bank', 'Ngân hàng Hồng Hà', '6 papers'],
+    ['school', 'Trường THCS Hoa Sen', '4 papers'],
+    ['duc', 'Phạm Quốc Đức', 'Colleague, to 2019'],
+    ['tuan', 'Vũ Anh Tuấn', '3 papers'],
+    ['clinic', 'Phòng khám Đa khoa Tâm An', '3 papers'],
+    ['maybe', 'Trần Thị Mai', 'Aunt, suggested'],
+  ] as const
+).map(([id, name, line]) => ({
+  id,
+  name,
+  line,
+  label: `${name}, ${line}`,
+  mark: <Avatar name={name} kind={['fpt', 'bank', 'school', 'clinic'].includes(id) ? 'organization' : 'person'} />,
+  isTentative: id === 'maybe',
+}));
+
+const GENERATIONS: NetworkNode[][] = [
+  [
+    ['ong', 'Trần Văn Tám', '1921–1999'],
+    ['ba', 'Đỗ Thị Nhàn', '1925–2010'],
+    ['ngoai', 'Lê Văn Phúc', '1919–1987'],
+    ['bangoai', 'Ngô Thị Sen', '1927–2015'],
+  ],
+  [
+    ['binh', 'Trần Văn Bình', 'Born 1950'],
+    ['hoa', 'Lê Thị Hoa', 'Born 1954'],
+  ],
+  [
+    ['khoi', 'Trần Minh Khôi', 'Born 1982'],
+    ['lan', 'Nguyễn Thị Lan', 'Born 1985'],
+    ['mai', 'Trần Thị Mai', 'Born 1979'],
+    ['dung', 'Hồ Quang Dũng', ''],
+  ],
+  [
+    ['an', 'Trần Minh An', 'Born 2011'],
+    ['ha', 'Trần Thu Hà', 'Born 2015'],
+    ['chau', 'Hồ Bảo Châu', 'Born 2006'],
+  ],
+].map((row) => row.map(([id, name, line]) => ({ id, name, line, label: name, mark: <Avatar name={name} />, isMiddle: id === 'khoi' })));
+
+const KNOWN_LINES: NetworkLine[] = [
+  { a: 'lan', b: 'an', look: 'stated' },
+  { a: 'lan', b: 'ha', look: 'stated' },
+  { a: 'an', b: 'ha', look: 'stated' },
+  { a: 'binh', b: 'hoa', look: 'stated' },
+  { a: 'an', b: 'school', look: 'together', weight: 3 },
+  { a: 'ha', b: 'school', look: 'together', weight: 2 },
+  { a: 'lan', b: 'bank', look: 'together', weight: 2 },
+  { a: 'duc', b: 'fpt', look: 'stated' },
+  { a: 'tuan', b: 'fpt', look: 'together', weight: 1 },
+  { a: 'maybe', b: 'binh', look: 'proposed' },
+  { a: 'lan', b: 'clinic', look: 'together', weight: 1 },
+  { a: 'an', b: 'clinic', look: 'together', weight: 1 },
+];
+
 export default function Gallery() {
   const { mode, toggle } = useThemeMode();
   const toast = useToast();
@@ -157,6 +224,7 @@ export default function Gallery() {
   const [selected, setSelected] = useState<Set<string>>(new Set(['1']));
   const [dialogOpen, setDialogOpen] = useState(false);
   const [slideOpen, setSlideOpen] = useState(false);
+  const [known, setKnown] = useState<string | null>(null);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [bulk, setBulk] = useState(false);
@@ -386,6 +454,41 @@ export default function Gallery() {
         <Lightbox title="Lake" meta="12 May 2026" isOpen={photoOpen} onClose={() => setPhotoOpen(false)} aside="Hoàn Kiếm, Hà Nội" onNext={() => {}}>
           <Swatch hue={210} />
         </Lightbox>
+      </Section>
+
+      <Section title="Network">
+        <Network
+          label="Who is around Trần Minh Khôi"
+          middle={{ id: 'k', mark: <Avatar name="Trần Minh Khôi" />, name: 'Trần Minh Khôi' }}
+          nodes={KNOWN}
+          lines={KNOWN_LINES}
+          selectedId={known}
+          onSelect={setKnown}
+          legend={{ stated: 'On record', proposed: 'Suggested', together: 'In the same papers' }}
+        />
+        <FamilyTree
+          label="The family of Trần Minh Khôi"
+          rows={GENERATIONS}
+          couples={[
+            { a: 'ong', b: 'ba', look: 'stated' },
+            { a: 'ngoai', b: 'bangoai', look: 'stated' },
+            { a: 'binh', b: 'hoa', look: 'stated' },
+            { a: 'khoi', b: 'lan', look: 'stated' },
+            { a: 'mai', b: 'dung', look: 'ended' },
+          ]}
+          parentages={[
+            { parents: ['ong', 'ba'], child: 'binh', look: 'child' },
+            { parents: ['ngoai', 'bangoai'], child: 'hoa', look: 'child' },
+            { parents: ['binh', 'hoa'], child: 'khoi', look: 'child' },
+            { parents: ['binh', 'hoa'], child: 'mai', look: 'child' },
+            { parents: ['khoi', 'lan'], child: 'an', look: 'child' },
+            { parents: ['khoi', 'lan'], child: 'ha', look: 'child' },
+            { parents: ['mai'], child: 'chau', look: 'proposed' },
+          ]}
+          selectedId={known}
+          onSelect={setKnown}
+          legend={{ stated: 'Married', ended: 'Divorced', child: 'Child', proposed: 'Suggested' }}
+        />
       </Section>
 
       <Section title="Overlays">

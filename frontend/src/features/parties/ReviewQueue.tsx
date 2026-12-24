@@ -6,6 +6,7 @@ import type { DuplicatePair, PartyFact, PartyReview } from '../../types/generate
 import { Button, Card, Dialog, EmptyState } from '../../ui';
 import { CheckCircleOutline } from '../../ui/icons';
 import type { Catalogue } from './catalogue';
+import { LinkingSwitch } from './LinkingSwitch';
 import { MentionRow } from './MentionRow';
 import { usePartyLink } from './party';
 import { Proposals } from './Proposals';
@@ -13,8 +14,18 @@ import { useAct } from './useAct';
 import { waiting } from './useReview';
 import styles from './Parties.module.css';
 
+/** What waits for a decision, and the switch for what finds it. */
+export function ReviewQueue(props: { review: PartyReview; catalogue: Catalogue }) {
+  return (
+    <div className={styles.stack}>
+      <LinkingSwitch />
+      <Queue {...props} />
+    </div>
+  );
+}
+
 /** Names without a record, facts nobody has checked, and records that look alike. */
-export function ReviewQueue({ review, catalogue }: { review: PartyReview; catalogue: Catalogue }) {
+function Queue({ review, catalogue }: { review: PartyReview; catalogue: Catalogue }) {
   const { t } = useTranslation();
   const link = usePartyLink();
   const { mentions, proposals, duplicates } = review;

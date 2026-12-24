@@ -53,6 +53,8 @@ export function apiModule() {
     labelService,
     commentsService,
     sourcesService,
+    // Names and links in the text never arrive here: the text is shown without them.
+    relationService: { namesIn: () => new Promise(() => undefined), resolve: () => new Promise(() => undefined) },
   };
 }
 

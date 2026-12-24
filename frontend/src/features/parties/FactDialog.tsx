@@ -7,6 +7,7 @@ import { useSaveError } from './accountWords';
 import { CUSTOM_FIELD, type Catalogue } from './catalogue';
 import { DocumentChoice, PartyChoice } from './choices';
 import { notifyPartiesChanged } from './events';
+import { WikiField } from './WikiField';
 import styles from './Parties.module.css';
 
 type Member = 'value' | 'start' | 'end' | 'place' | 'number' | 'issuer' | 'note';
@@ -215,12 +216,13 @@ function MemberField({
     issuer: t('parties.members.issuer', 'Issued by'),
     note: t('parties.members.note', 'Note'),
   };
+  if (member === 'note') return <WikiField label={labels.note} value={value} onChange={onChange} />;
   return (
     <TextField
       label={labels[member]}
       value={value}
       onChange={onChange}
-      multiline={member === 'note' || (member === 'value' && shape === 'event')}
+      multiline={member === 'value' && shape === 'event'}
       description={
         member === 'start'
           ? t('parties.members.dateHint', 'As precisely as known: 12/3/1948, 3/1948, 1948 or 29/1/2021 âm lịch')

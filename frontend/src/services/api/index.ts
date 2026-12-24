@@ -26,6 +26,7 @@ export * from './labels';
 export * from './groups';
 export * from './knowledge';
 export * from './parties';
+export * from './relations';
 export * from './photos';
 export * from './ignoredFiles';
 export * from './types';

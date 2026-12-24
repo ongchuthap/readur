@@ -11,4 +11,14 @@ describe('Avatar', () => {
     render(<Avatar name="alex" />);
     expect(screen.getByRole('img', { name: 'alex' })).toHaveTextContent('AL');
   });
+  it.each([
+    ['Công ty Cổ phần Công nghệ Sao Mai', 'CM'],
+    ['Công ty TNHH MTV Bảo hiểm An Tâm', 'BT'],
+    ['Bệnh viện Bình Minh', 'BM'],
+    ['Acme Trading Co., Ltd.', 'AT'],
+    ['Company', 'CO'],
+  ])('tells companies apart by their own name: %s', (name, letters) => {
+    render(<Avatar name={name} kind="organization" />);
+    expect(screen.getByRole('img', { name })).toHaveTextContent(letters);
+  });
 });

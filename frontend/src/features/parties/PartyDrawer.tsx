@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { partyService } from '../../services/api';
+import { partyService, relationService } from '../../services/api';
 import type { PartyFact, PartyRecord } from '../../types/generated';
 import {
   Button,
@@ -24,6 +24,7 @@ import { useLastDefined } from '../../lib/useLastDefined';
 import { useDocumentDrawer } from '../document/drawer/DocumentDrawerContext';
 import { DocumentThumbnail } from '../document/DocumentThumbnail';
 import { ConfirmDialog } from '../intake/shared/parts';
+import { RecordLinks } from '../relations/RecordLinks';
 import { FaceAvatar, RecordPhotos } from '../photos/RecordPhotos';
 import { useFaces } from '../photos/usePhotoData';
 import { AccountDialog } from './AccountDialog';
@@ -150,7 +151,11 @@ function Profile({ record, catalogue, reveal, onReveal, onGone }: ProfileProps) 
         )}
         <span className={styles.rowMain}>
           <span className={styles.label}>
-            {record.kind === 'person' ? t('parties.person', 'Person') : t('parties.organization', 'Organisation')}
+            {record.is_self
+              ? t('parties.you', 'You')
+              : record.kind === 'person'
+                ? t('parties.person', 'Person')
+                : t('parties.organization', 'Organisation')}
           </span>
           {about.length > 0 ? <span className={styles.value}>{about.join(', ')}</span> : null}
           {hasPlace ? (
@@ -171,12 +176,20 @@ function Profile({ record, catalogue, reveal, onReveal, onGone }: ProfileProps) 
           <Menu
             aria-label={t('parties.more', 'More actions')}
             onAction={(key) => {
+              if (key === 'me') return void act(() => relationService.setMyself(record.is_self ? null : record.id));
+              if (key === 'diagram') return void act(() => relationService.setOffDiagram(record.id, !record.off_diagram));
               if (key === 'rename') setName(record.name);
               setOpen(key as typeof open);
             }}
           >
             <MenuItem id="rename">{t('parties.rename', 'Rename')}</MenuItem>
             <MenuItem id="merge">{t('parties.mergeInto', 'Merge another record into this one')}</MenuItem>
+            {record.kind === 'person' ? (
+              <MenuItem id="me">{record.is_self ? t('parties.notMe', 'This is not me') : t('parties.me', 'This is me')}</MenuItem>
+            ) : null}
+            <MenuItem id="diagram">
+              {record.off_diagram ? t('parties.onDiagram', 'Put back on the diagrams') : t('parties.offDiagram', 'Leave out of the diagrams')}
+            </MenuItem>
             <MenuItem id="delete" danger>
               {t('common.actions.delete')}
             </MenuItem>
@@ -241,6 +254,7 @@ function Profile({ record, catalogue, reveal, onReveal, onGone }: ProfileProps) 
         </TabPanel>
         <TabPanel id="relations" className={styles.panel}>
           <Relations record={record} catalogue={catalogue} />
+          <RecordLinks record={record} catalogue={catalogue} />
         </TabPanel>
         <TabPanel id="documents" className={styles.panel}>
           <PartyDocuments partyId={record.id} catalogue={catalogue} />

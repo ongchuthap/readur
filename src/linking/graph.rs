@@ -476,18 +476,18 @@ impl Graph {
     fn judge(&self, a: Id, b: Id, together: &mut Together) {
         let shared = [together.papers as usize, together.sessions as usize];
         together.npmi = -1.0;
-        for sort in 0..2 {
+        for (sort, &both) in shared.iter().enumerate() {
             let (n, ka, kb) = (
                 self.counted[sort],
                 self.in_kind[a][sort],
                 self.in_kind[b][sort],
             );
-            if shared[sort] == 0 {
+            if both == 0 {
                 continue;
             }
-            together.npmi = together.npmi.max(npmi(n, ka, kb, shared[sort]));
-            if shared[sort] >= 2 {
-                let chance = self.factorials.chance(n, ka, kb, shared[sort]);
+            together.npmi = together.npmi.max(npmi(n, ka, kb, both));
+            if both >= 2 {
+                let chance = self.factorials.chance(n, ka, kb, both);
                 together.sure |= chance < FALSE_ALARMS / self.pairs[sort].max(1) as f64;
             }
         }

@@ -249,7 +249,7 @@ impl Finder<'_, '_> {
     }
 
     fn person_before(&self, i: usize) -> Option<usize> {
-        self.people().filter(|p| *p < i).next_back()
+        self.people().rfind(|p| *p < i)
     }
 
     fn person_after(&self, at: usize) -> Option<usize> {
@@ -408,7 +408,7 @@ impl Finder<'_, '_> {
                         && self.before(*i).trim().is_empty()
                         && self.before_far(*i, 40).contains("nguoi khai")
                 };
-                self.people().filter(signed).next_back()
+                self.people().rfind(signed)
             });
             if let Some(child) = child {
                 self.state(rule, field, child, parent, None);
@@ -416,10 +416,7 @@ impl Finder<'_, '_> {
         }
         for c in MY_PARENT.captures_iter(&self.text.plain) {
             let (at, mother) = (c.get(0).expect("match").start(), &c[1] == "me");
-            let parent = self
-                .people()
-                .filter(|p| self.places[*p].span.end <= at)
-                .next_back();
+            let parent = self.people().rfind(|p| self.places[*p].span.end <= at);
             let me = self.first_person(|i| PRINCIPAL.is_match(self.before(i)));
             if let (Some(parent), Some(me)) = (parent, me) {
                 let (rule, field) = if mother {
@@ -467,13 +464,10 @@ impl Finder<'_, '_> {
             let near = |i: &usize| self.places[*i].span.start - end < 60;
             let other = match next.filter(near).filter(|n| *n != head && above) {
                 Some(next) => Some(next),
-                None => self
-                    .people()
-                    .filter(|p| {
-                        self.places[*p].span.end <= start
-                            && self.places[*p].norm != self.places[head].norm
-                    })
-                    .next_back(),
+                None => self.people().rfind(|p| {
+                    self.places[*p].span.end <= start
+                        && self.places[*p].norm != self.places[head].norm
+                }),
             };
             if let Some(other) = other {
                 tie(self, head, &word, other);
@@ -610,8 +604,7 @@ impl Finder<'_, '_> {
         let sides = sides(self.text);
         if let Some(side) = side_of(&sides, span.start) {
             return organizations()
-                .filter(|o| sides[side].contains(&self.places[*o].span.start) && *o < person)
-                .last();
+                .rfind(|o| sides[side].contains(&self.places[*o].span.start) && *o < person);
         }
         self.heading()
     }

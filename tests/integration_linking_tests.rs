@@ -2,7 +2,6 @@
 
 use axum::http::StatusCode;
 use serde_json::{json, Value};
-use tower::util::ServiceExt;
 use uuid::Uuid;
 use wiremock::matchers::{body_string_contains, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};

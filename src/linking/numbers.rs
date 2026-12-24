@@ -265,8 +265,11 @@ fn beside<'n>(
     (place.unwrap_or(0), beside)
 }
 
+/// A birthday when the paper prints one, and the year.
+type Birth = (Option<NaiveDate>, i32);
+
 /// Every birthday or year of birth in a stretch, with its place.
-fn births(text: &Text, area: &Range<usize>) -> Vec<(Range<usize>, (Option<NaiveDate>, i32))> {
+fn births(text: &Text, area: &Range<usize>) -> Vec<(Range<usize>, Birth)> {
     let plain = &text.plain;
     let mut found: Vec<_> = days(&plain[area.clone()])
         .into_iter()

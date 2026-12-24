@@ -124,16 +124,19 @@ export function DuplicatesPanel() {
 
   return (
     <div className={sharedStyles.section}>
-      <p className={sharedStyles.lead}>
-        {t(
-          'intake.duplicates.lead',
-          'These files have identical content under different names. Open each one to decide which to keep; the first upload of a group is listed first.',
-        )}
-      </p>
-      {result.data ? (
-        <p className={sharedStyles.meta}>
-          {t('intake.duplicates.count', '{{count}} groups of identical files', { count: totalGroups })}
-        </p>
+      <NearDuplicatesList />
+      {totalGroups > 0 ? (
+        <>
+          <p className={sharedStyles.lead}>
+            {t(
+              'intake.duplicates.lead',
+              'These files have identical content under different names. Open each one to decide which to keep; the first upload of a group is listed first.',
+            )}
+          </p>
+          <p className={sharedStyles.meta}>
+            {t('intake.duplicates.count', '{{count}} groups of identical files', { count: totalGroups })}
+          </p>
+        </>
       ) : null}
       {result.error && !result.data ? (
         <Notice tone="danger" live="alert" title={t('intake.duplicates.loadFailed', 'Could not load duplicates.')}>
@@ -167,7 +170,6 @@ export function DuplicatesPanel() {
       {total > pageSize ? (
         <Pagination page={page} pageSize={pageSize} total={total} onChange={(p, size) => { setPage(p); setPageSize(size); }} />
       ) : null}
-      <NearDuplicatesList />
     </div>
   );
 }

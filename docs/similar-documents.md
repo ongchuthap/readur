@@ -8,7 +8,7 @@ The **Overview** of a document lists up to ten documents that are most like it, 
 
 ## The same paper twice
 
-A file that is stored already is recognised by its checksum and not stored again. That does not help when a sheet is scanned a second time, or when you have both a scan and the file it was printed from. Readur finds such pairs by their text and asks you about them, on the document itself and under **Sources > Duplicates**:
+A file that is stored already is recognised by its checksum and not stored again. That does not help when a sheet is scanned a second time, or when you have both a scan and the file it was printed from. Readur finds such pairs by their text and asks you about them, on the document itself and under **Needs attention > Duplicates**:
 
 - **Open the other one** to compare them.
 - **The same paper**: you are offered to delete one of the two. You can also keep both.

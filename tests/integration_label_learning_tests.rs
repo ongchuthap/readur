@@ -224,7 +224,8 @@ async fn what_an_assistant_takes_off_is_not_learned_from() {
     let mut home = Labelled::new().await;
     let bill = home.new_bill().await;
     let (db, user) = (db(&home.library), home.library.user);
-    let given = db.add_labels_to_document(bill, &[home.bills], user, LabelOrigin::Ai);
+    let bills = [home.bills];
+    let given = db.add_labels_to_document(bill, &bills, user, LabelOrigin::Ai);
     given.await.unwrap();
     let taken = db.remove_document_label_for_user(bill, home.bills, user, LabelOrigin::Ai);
     taken.await.unwrap();
@@ -236,7 +237,7 @@ async fn what_an_assistant_takes_off_is_not_learned_from() {
     // The user's no outlasts a machine that puts the label back.
     let refuse = format!("/api/labels/documents/{bill}/suggestions/{}", home.bills);
     home.library.ok("DELETE", &refuse, Value::Null).await;
-    let given = db.add_labels_to_document(bill, &[home.bills], user, LabelOrigin::Ai);
+    let given = db.add_labels_to_document(bill, &bills, user, LabelOrigin::Ai);
     given.await.unwrap();
     let library = db.label_library(user, 100).await.unwrap();
     assert_eq!(

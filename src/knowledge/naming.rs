@@ -15,6 +15,11 @@ fn extension(name: &str) -> Option<&str> {
     plausible.then_some(ext)
 }
 
+/// `name` without its extension.
+pub(super) fn stem(name: &str) -> &str {
+    extension(name).map_or(name, |ext| &name[..name.len() - ext.len() - 1])
+}
+
 /// `wanted` as a file name: characters that file systems refuse become `-`, whitespace is
 /// collapsed, the extension of `current` is added unless already there, and the stem is cut so
 /// the whole fits [`MAX_NAME_CHARS`]. `None` when nothing usable is left.
@@ -49,7 +54,7 @@ pub fn document_name(wanted: &str, current: &str) -> Option<String> {
 }
 
 /// Longest part of a subject that goes into a name.
-const MAX_SUBJECT_CHARS: usize = 120;
+pub(super) const MAX_SUBJECT_CHARS: usize = 120;
 
 /// A name from what the paper says of itself, as a model would suggest one: "Quyết định
 /// 2258-QĐ-TTg - Ban hành Kế hoạch …". `None` when it says no more than its kind.
@@ -71,14 +76,14 @@ pub fn from_letterhead(profile: &DocumentProfile, subject: Option<&str>) -> Opti
     document_name(&name, &profile.name)
 }
 
-fn capitalised(words: &str) -> String {
+pub(super) fn capitalised(words: &str) -> String {
     let mut chars = words.chars();
     let first = chars.next().map(|c| c.to_uppercase().to_string());
     first.unwrap_or_default() + chars.as_str()
 }
 
 /// The start of `text`, not longer than `max` characters and not cut within a word.
-fn at_a_word(text: &str, max: usize) -> String {
+pub(super) fn at_a_word(text: &str, max: usize) -> String {
     if text.chars().count() <= max {
         return text.to_string();
     }

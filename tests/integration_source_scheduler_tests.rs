@@ -75,6 +75,15 @@ impl MockDatabase {
                     "sync_interval_minutes": 120
                 });
             }
+            SourceType::Email => {
+                config = json!({
+                    "host": "imap.example.com",
+                    "username": "test",
+                    "password": "test",
+                    "auto_sync": true,
+                    "sync_interval_minutes": 120
+                });
+            }
         }
 
         self.sources.push(Source {
@@ -138,6 +147,15 @@ impl MockDatabase {
                     "access_key_id": "test",
                     "secret_access_key": "test",
                     "prefix": "",
+                    "auto_sync": true,
+                    "sync_interval_minutes": 30
+                });
+            }
+            SourceType::Email => {
+                config = json!({
+                    "host": "imap.example.com",
+                    "username": "test",
+                    "password": "test",
                     "auto_sync": true,
                     "sync_interval_minutes": 30
                 });
@@ -208,6 +226,7 @@ async fn create_test_app_state() -> Arc<AppState> {
         security: Default::default(),
         mcp: Default::default(),
         media: readur::config::MediaConfig::offline(),
+        library: readur::config::LibraryConfig::default(),
     };
 
     // Use smaller connection pool for tests to avoid exhaustion

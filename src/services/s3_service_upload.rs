@@ -41,20 +41,24 @@ impl S3Service {
         #[cfg(feature = "s3")]
         {
             let key = self.generate_document_key(user_id, document_id, filename);
-
-            // Use streaming upload for large files
-            if data.len() > STREAMING_THRESHOLD {
-                info!(
-                    "Using streaming multipart upload for large file: {} ({} bytes)",
-                    key,
-                    data.len()
-                );
-                self.store_file_multipart(&key, data, None).await?;
-            } else {
-                self.store_file(&key, data, None).await?;
-            }
-
+            self.store_at(&key, data).await?;
             Ok(key)
+        }
+    }
+
+    /// Store a document's file under a given key.
+    #[cfg(feature = "s3")]
+    pub(super) async fn store_at(&self, key: &str, data: &[u8]) -> Result<()> {
+        // Use streaming upload for large files
+        if data.len() > STREAMING_THRESHOLD {
+            info!(
+                "Using streaming multipart upload for large file: {} ({} bytes)",
+                key,
+                data.len()
+            );
+            self.store_file_multipart(key, data, None).await
+        } else {
+            self.store_file(key, data, None).await
         }
     }
 

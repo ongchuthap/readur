@@ -95,6 +95,8 @@ async fn main() -> anyhow::Result<()> {
             .add_directive("sqlx::postgres::notice=warn".parse().unwrap()) // Suppress PostgreSQL NOTICE spam
             .add_directive("readur=info".parse().unwrap()) // Keep our app logs at info
     });
+    // Its trace output is the whole conversation with a mail server, passwords and mail included.
+    let env_filter = env_filter.add_directive("async_imap=off".parse().unwrap());
 
     tracing_subscriber::fmt().with_env_filter(env_filter).init();
 
@@ -568,6 +570,9 @@ async fn main() -> anyhow::Result<()> {
     // Analyse documents whose text was extracted, when an AI provider is active
     background_runtime.spawn(readur::knowledge::worker::run(background_state.db.clone()));
     background_runtime.spawn(readur::parties::reminders::run(background_state.db.clone()));
+    background_runtime.spawn(readur::services::rules::worker::run(
+        background_state.db.clone(),
+    ));
     background_runtime.spawn(readur::services::linking::worker::run(
         background_state.db.clone(),
     ));
@@ -583,6 +588,10 @@ async fn main() -> anyhow::Result<()> {
         config.media.models_path.clone(),
     );
     background_runtime.spawn(photo_worker.run());
+    background_runtime.spawn(readur::services::trash::run(background_state.clone()));
+    background_runtime.spawn(readur::services::library_check::run(
+        background_state.clone(),
+    ));
     let tiles = background_state
         .file_service
         .get_subdirectory_path("map_tiles");

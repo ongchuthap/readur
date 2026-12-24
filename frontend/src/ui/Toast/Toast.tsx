@@ -20,6 +20,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { Close, Error as ErrorIcon, Info, CheckCircle } from '../icons';
 import { cx } from '../shared/FieldParts';
+import { Button as ActionButton } from '../Button';
 import { ProgressBar } from '../Progress';
 import { Spinner } from '../Spinner';
 import styles from './Toast.module.css';
@@ -32,6 +33,8 @@ export interface ToastOptions {
   tone?: ToastTone;
   /** Auto-dismiss delay in ms. Default 5000. */
   timeout?: number;
+  /** One thing to do about it, such as Undo. Pressing it closes the toast. */
+  action?: { label: string; onPress: () => void };
 }
 
 export interface ProgressToastOptions {
@@ -56,6 +59,7 @@ interface ToastContentValue {
   title: string;
   description?: string;
   tone: ToastTone;
+  action?: ToastOptions['action'];
   /** Set for a progress toast; its live text and value are read from the provider by id. */
   progressId?: string;
 }
@@ -156,8 +160,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const closedByPerson = useRef(new Set<string>());
   const api = useMemo<ToastApi>(
     () => ({
-      show: ({ title, description, tone = 'info', timeout = DEFAULT_TIMEOUT }) => {
-        queue.add({ title, description, tone }, { timeout });
+      show: ({ title, description, tone = 'info', timeout = DEFAULT_TIMEOUT, action }) => {
+        queue.add({ title, description, tone, action }, { timeout });
       },
       progress: (id, options) => {
         if (closedByPerson.current.has(id)) return;
@@ -234,6 +238,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 )
               ) : null}
             </ToastContent>
+            {toast.content.action ? (
+              <ActionButton
+                size="sm"
+                className={styles.action}
+                onPress={() => {
+                  toast.content.action?.onPress();
+                  queue.close(toast.key);
+                }}
+              >
+                {toast.content.action.label}
+              </ActionButton>
+            ) : null}
             <Button slot="close" className={styles.close} aria-label={t('ui.close', 'Close')}>
               <Close fontSize="small" />
             </Button>

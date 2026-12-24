@@ -3,16 +3,22 @@ import { Dialog as RACDialog } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { IconButton, Popover, PopoverTrigger } from '../../ui';
 import { Notifications } from '../../ui/icons';
-import { useNotifications } from '../../contexts/NotificationContext';
 import { NotificationPanel } from './NotificationPanel';
+import { useAlerts } from './useAlerts';
 import styles from './AppShell.module.css';
 import panelStyles from './NotificationPanel.module.css';
 
 /** Bell with an unread badge; opens the notification list in a popover. */
 export function AlertsButton() {
   const { t } = useTranslation();
-  const { unreadCount } = useNotifications();
+  const alerts = useAlerts();
+  const { unreadCount, refresh } = alerts;
   const [isOpen, setOpen] = useState(false);
+
+  const onOpenChange = (open: boolean) => {
+    if (open) void refresh();
+    setOpen(open);
+  };
 
   const label =
     unreadCount > 0
@@ -20,7 +26,7 @@ export function AlertsButton() {
       : t('shell.alerts.label', 'Notifications');
 
   return (
-    <PopoverTrigger isOpen={isOpen} onOpenChange={setOpen}>
+    <PopoverTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
       <IconButton
         label={label}
         icon={
@@ -34,7 +40,7 @@ export function AlertsButton() {
       />
       <Popover placement="bottom end" className={panelStyles.popover}>
         <RACDialog className={panelStyles.dialog} aria-label={t('notifications.title', 'Notifications')}>
-          <NotificationPanel onClose={() => setOpen(false)} />
+          <NotificationPanel alerts={alerts} onClose={() => setOpen(false)} />
         </RACDialog>
       </Popover>
     </PopoverTrigger>

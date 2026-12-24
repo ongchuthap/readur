@@ -182,7 +182,7 @@ async fn live_mcp_handshake_and_tool_list() {
         );
     }
     // Off unless MCP_ALLOW_DELETE=true, which the CI server does not set.
-    assert!(!names.contains(&"delete_document"), "{names:?}");
+    assert!(!names.contains(&"purge_trash"), "{names:?}");
 }
 
 #[tokio::test]

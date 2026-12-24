@@ -159,7 +159,7 @@ The Docker image includes every Tesseract language pack, so no extra installatio
 
 ### Document Sources
 
-Under **Sources** in the web interface, add WebDAV servers (such as Nextcloud or ownCloud), S3 buckets, or folders on the server. Folders must be mounted into the container, and unless `LOCAL_SOURCE_ALLOWED_PATHS` is set only administrators can add them. See the [Sources Guide](../sources-guide.md).
+Under **Sources** in the web interface, add WebDAV servers (such as Nextcloud or ownCloud), S3 buckets, mailboxes, or folders on the server. Folders must be mounted into the container, and unless `LOCAL_SOURCE_ALLOWED_PATHS` is set only administrators can add them. See the [Sources Guide](../sources-guide.md).
 
 ### Users
 

@@ -27,7 +27,7 @@ use crate::{
         priority::user_priority_for_file_size, queue::EnqueueOutcome,
         user_settings::max_upload_bytes,
     },
-    services::ingestion_error::categorize_ingestion_error,
+    services::{ingestion_error::categorize_ingestion_error, trash},
     utils::file_types,
     AppState,
 };
@@ -179,36 +179,12 @@ async fn ocr_progress(state: &AppState, document_id: Uuid) -> Option<(Option<i32
     .flatten()
 }
 
-/// Deletes a document and its stored files. Returns `false` when the caller
-/// has no such document.
+/// Moves a document to the trash (see [`trash::delete`]). Returns `false` when the caller has no
+/// such document.
 pub async fn delete_document(state: &AppState, user: &User, document_id: Uuid) -> Result<bool> {
-    let Some(document) = state
-        .db
-        .get_document_by_id(document_id, user.id, user.role)
-        .await?
-    else {
-        return Ok(false);
-    };
-
-    if !state
-        .db
-        .delete_document_by_user(
-            document_id,
-            user.id,
-            user.role,
-            crate::db::ignored_files::REASON_DELETED_BY_USER,
-        )
-        .await?
-    {
-        return Ok(false);
-    }
-
-    if let Err(e) = state.file_service.delete_document_files(&document).await {
-        // The database row is gone; orphaned files are only wasted space.
-        warn!("Failed to delete files for document {}: {}", document_id, e);
-    }
-    info!("Document deleted successfully: {}", document_id);
-    Ok(true)
+    let reason = crate::db::ignored_files::REASON_DELETED_BY_USER;
+    let deletion = trash::delete(state, user.id, user.role, &[document_id], reason).await?;
+    Ok(!deletion.deleted.is_empty())
 }
 
 /// A file to ingest on behalf of a user.

@@ -13,6 +13,8 @@ use serde_json::{json, Map, Value};
 
 #[path = "readur-cli/labels.rs"]
 mod labels;
+#[path = "readur-cli/library.rs"]
+mod library;
 #[path = "readur-cli/likeness.rs"]
 mod likeness;
 #[path = "readur-cli/linking.rs"]
@@ -21,8 +23,12 @@ mod linking;
 mod parties;
 #[path = "readur-cli/photos.rs"]
 mod photos;
+#[path = "readur-cli/rule.rs"]
+mod rule;
 #[path = "readur-cli/search.rs"]
 mod search;
+#[path = "readur-cli/trash.rs"]
+mod trash;
 
 #[derive(Parser)]
 #[command(
@@ -76,8 +82,14 @@ enum Command {
     },
     /// Rename a document or change its metadata
     Set(SetArgs),
-    /// Delete a document for good, with all its shortcuts
+    /// Delete a document: it goes to the trash, from where it can be restored for a while
     Delete { id: String },
+    /// Deleted documents: restore them or delete them for good
+    #[command(subcommand)]
+    Trash(trash::TrashCommand),
+    /// Check that every stored file is there and undamaged
+    #[command(subcommand)]
+    Check(library::CheckCommand),
     /// Analyse a document again, or every document never analysed
     Analyze {
         #[arg(required_unless_present = "all")]
@@ -100,6 +112,9 @@ enum Command {
     /// Saved filters: groups that fill themselves
     #[command(subcommand)]
     Filter(search::FilterCommand),
+    /// Rules: labels, groups, names and reminders that come by themselves
+    #[command(subcommand)]
+    Rule(rule::RuleCommand),
     /// People and organisations
     #[command(subcommand)]
     Party(parties::PartyCommand),
@@ -156,6 +171,9 @@ struct SetArgs {
     /// YYYY-MM-DD
     #[arg(long)]
     date: Option<String>,
+    /// By when it wants something done, or the day it runs out: YYYY-MM-DD
+    #[arg(long)]
+    due: Option<String>,
     #[arg(long)]
     language: Option<String>,
     /// Custom metadata as key=value; an empty value removes the key; repeatable
@@ -230,6 +248,7 @@ impl SetArgs {
             ("document_number", self.number),
             ("signer", self.signer),
             ("document_date", self.date),
+            ("due_date", self.due),
             ("language", self.language),
         ];
         for (field, value) in fields {
@@ -503,6 +522,8 @@ async fn run(api: &Api, command: Command) -> Result<Value> {
                 .await
         }
         Command::Delete { id } => api.delete(&format!("/api/documents/{id}")).await,
+        Command::Trash(command) => api.trash(command).await,
+        Command::Check(command) => api.check(command).await,
         Command::Analyze { id, .. } => api.analyze(id).await,
         Command::Link { id, target, reason } => {
             let body = json!({ "target_id": target, "reason": reason });
@@ -511,6 +532,7 @@ async fn run(api: &Api, command: Command) -> Result<Value> {
         Command::Unlink { link_id } => api.delete(&format!("/api/knowledge/links/{link_id}")).await,
         Command::Group(command) => api.group(command).await,
         Command::Filter(command) => api.filter(command).await,
+        Command::Rule(command) => api.rule(command).await,
         Command::Party(command) => api.party(command).await,
         Command::Diagram(command) => api.diagram(command).await,
         Command::Photo(command) => api.photo(command).await,

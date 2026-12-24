@@ -97,7 +97,7 @@ fn day(d: &str, m: &str, y: &str) -> Option<NaiveDate> {
 }
 
 /// Every full date of the text with its place.
-fn days(plain: &str) -> Vec<(Range<usize>, NaiveDate)> {
+pub(super) fn days(plain: &str) -> Vec<(Range<usize>, NaiveDate)> {
     let mut found = Vec::new();
     for pattern in [&DAY, &DAY_IN_WORDS] {
         for c in pattern.captures_iter(plain) {

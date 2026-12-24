@@ -93,6 +93,8 @@
   outline-offset: 2px;
 }
 
+.action { flex: none; }
+
 .toneIcon {
   flex: none;
   display: inline-flex;

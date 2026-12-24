@@ -84,6 +84,10 @@ export function sourceLabel(
     case 'local':
     case 'local_folder':
       return t('document.pass.sourceLocalFolder', 'Local folder');
+    case 'source_sync':
+      return t('document.pass.sourceSync', 'Connection');
+    case 'watch_folder':
+      return t('document.pass.sourceWatch', 'Watch folder');
     case 'batch_ingest':
       return t('document.pass.sourceBatch', 'Batch import');
     default: {

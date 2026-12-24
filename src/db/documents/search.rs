@@ -446,6 +446,35 @@ impl Database {
         Ok(row.0)
     }
 
+    /// The newest documents that match, at most `limit`. `narrow` adds conditions on `documents`.
+    pub async fn search_ids(
+        &self,
+        user_id: Uuid,
+        search_request: &SearchRequest,
+        fuzzy: FuzzyThreshold,
+        limit: i64,
+        narrow: impl FnOnce(&mut QueryBuilder<Postgres>),
+    ) -> Result<Vec<Uuid>> {
+        let mut session = self
+            .begin_search(request_mode(search_request), fuzzy)
+            .await?;
+        let condition = request_condition(&mut session, search_request).await?;
+        let mut query = QueryBuilder::<Postgres>::new("SELECT id FROM documents WHERE 1=1");
+        push_search_scope(
+            &mut query,
+            user_id,
+            UserRole::User,
+            search_request,
+            &condition,
+        );
+        narrow(&mut query);
+        query.push(" ORDER BY created_at DESC, id LIMIT ");
+        query.push_bind(limit);
+        let ids = query.build_query_scalar().fetch_all(session.conn()).await?;
+        session.finish().await?;
+        Ok(ids)
+    }
+
     /// Counts the matches of basic search, which always matches in simple
     /// mode whatever the request's `search_mode`, so its count must too.
     pub async fn count_basic_search_documents(

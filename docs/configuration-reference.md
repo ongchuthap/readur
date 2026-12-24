@@ -39,6 +39,8 @@ These settings are read at startup. Invalid values (for example a malformed CIDR
 | `ADMIN_PASSWORD_FILE` | String | `<UPLOAD_PATH>/.readur/initial-admin-password` | Where a generated initial admin password is written (mode `0600`). In the Docker image this is `/app/uploads/.readur/initial-admin-password`. An existing file is never overwritten; if one is present when the admin account has to be created, startup stops and asks for it to be removed. The startup log shows the path | No |
 | `ALLOW_REGISTRATION` | Boolean | `false` | Enables self-registration. Self-registered accounts are created disabled and must be approved (enabled) by an administrator in user management before they can sign in | No |
 | `LOCAL_SOURCE_ALLOWED_PATHS` | String | - | Comma-separated directories that local folder sources may use. When set, every local folder source (including those created by admins) must be inside one of these directories; each entry must exist at startup. When unset, only admins can create local folder sources | No |
+| `SOURCE_SECRETS_KEY` | String | generated, stored in the database | Key (min 32 chars) the passwords of [e-mail sources](email-guide.md#the-password) are encrypted with. When unset, a random key is generated on first use and stored in the database. After changing it, enter those passwords again. Generate with `openssl rand -hex 32` | No |
+| `SSL_CERT_FILE` | String | the system's CA certificates | File with the CA certificates (PEM) that connections to WebDAV servers and mail servers trust, instead of those of the system | No |
 | `TRUSTED_PROXIES` | String | loopback and private networks | Comma-separated IPs or CIDRs of reverse proxies whose `X-Forwarded-For` header is trusted when determining the client IP (used for rate limiting). When unset, `127.0.0.0/8`, `::1/128`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and `fc00::/7` are trusted; `none` or an empty value trusts no proxy | No |
 | `CORS_ALLOWED_ORIGINS` | String | - (none) | Comma-separated origins allowed to make cross-origin requests, each as `scheme://host[:port]` (a trailing slash is ignored). The server refuses to start if an entry is not a valid http(s) origin. The bundled frontend is same-origin and needs no entry | No |
 | `METRICS_TOKEN` | String | - | Bearer token (min 16 chars) for Prometheus scrapes of `/metrics`. Without it, `/metrics` requires an admin session or admin API key | No |
@@ -51,7 +53,7 @@ Related API behavior:
 - `POST /api/auth/logout` revokes all sessions of the current user.
 - `POST /api/auth/password` lets a signed-in user change their own password.
 - `/api/ocr/health` requires authentication, and the endpoint that ran OCR on an arbitrary server path has been removed.
-- Source API responses do not include stored WebDAV passwords or S3 secret keys. The source config instead carries `has_password` / `has_secret_access_key` flags; omit the field or send an empty value on update to keep the stored secret. The settings response likewise has `has_webdav_password` instead of `webdav_password`.
+- Source API responses do not include stored WebDAV or e-mail passwords or S3 secret keys. The source config instead carries `has_password` / `has_secret_access_key` flags; omit the field or send an empty value on update to keep the stored secret. The settings response likewise has `has_webdav_password` instead of `webdav_password`.
 - Document cleanup endpoints (`DELETE /api/documents/cleanup/low/confidence`, including its `preview_only` mode, and `DELETE /api/documents/cleanup/failed/ocr`) act on the caller's own documents, including for admins. An admin can pass `?all_users=true` to act on all users' documents.
 - OIDC login completes at `/auth/callback#code=...`; the frontend exchanges the one-time code at `POST /api/auth/oidc/exchange`. The token is not placed in the URL query.
 
@@ -87,6 +89,22 @@ See the [S3 Storage Guide](s3-storage-guide.md). The S3 backend is used only whe
 | `S3_FORCE_PATH_STYLE` | Boolean | auto | `true` forces path-style addressing, any other value virtual-hosted style. Unset: path-style when a custom endpoint is set, otherwise virtual-hosted. Alias: `S3_PATH_STYLE` | No |
 | `S3_PATH_STYLE` | Boolean | auto | Alias of `S3_FORCE_PATH_STYLE`, used when that is not set | No |
 | `S3_PREFIX` | String | - | Prefix for every object key the storage backend writes (documents, thumbnails, processed images). Surrounding slashes and spaces are trimmed (`/tenant/a/` is `tenant/a`); empty or `/` means no prefix. Changing it does not move existing objects, which stay readable and deletable under the keys recorded at upload. S3 sources have their own prefix, set per source | No |
+
+### Trash
+
+See [Deleted Documents](user-guide.md#deleted-documents).
+
+| Variable | Type | Default | Description | Required |
+|----------|------|---------|-------------|----------|
+| `TRASH_DAYS` | Integer | `30` | Days a deleted document stays in the trash before it is deleted for good with its files. `0` deletes at once, and empties the trash | No |
+
+### Library Check
+
+See [Checking the stored files](backup-recovery.md#checking-the-stored-files).
+
+| Variable | Type | Default | Description | Required |
+|----------|------|---------|-------------|----------|
+| `LIBRARY_CHECK_DAYS` | Integer | `30` | Days between checks that every stored file is there and undamaged. `0` checks only when an admin asks for it | No |
 
 ### Watch Folders
 
@@ -131,7 +149,7 @@ See [Photos and Map](photos-and-map.md).
 | Variable | Type | Default | Description | Required |
 |----------|------|---------|-------------|----------|
 | `MCP_ENABLED` | Boolean | `true` | Serve the Model Context Protocol endpoint at `/api/mcp`. Every request still needs an API key or session token. When `false`, the endpoint returns `404`. See [AI Assistants (MCP)](mcp-guide.md) | No |
-| `MCP_ALLOW_DELETE` | Boolean | `false` | Offer the `delete_document` tool to MCP clients | No |
+| `MCP_ALLOW_DELETE` | Boolean | `false` | Offer MCP clients the `purge_trash` tool, which deletes documents for good; without a trash (`TRASH_DAYS=0`) also `delete_document` | No |
 
 AI analysis of documents has no variables: administrators [set up providers](ai-analysis.md#set-up-a-provider) in the web interface.
 

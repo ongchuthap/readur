@@ -4,7 +4,11 @@
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
-use crate::models::{LocalFolderSourceConfig, S3SourceConfig, SourceType, WebDAVSourceConfig};
+use crate::models::{
+    EmailAfterImport, EmailSourceConfig, LocalFolderSourceConfig, S3SourceConfig, SourceType,
+    WebDAVSourceConfig,
+};
+use crate::services::email::connection::outbound_url;
 use crate::services::webdav::WebDAVConfig;
 
 /// Shortest automatic sync interval the scheduler is meant to run.
@@ -16,6 +20,12 @@ pub const MAX_WATCH_FOLDERS: usize = 100;
 pub const MAX_WATCH_FOLDER_CHARS: usize = 1024;
 pub const MAX_FILE_EXTENSIONS: usize = 100;
 pub const MAX_FILE_EXTENSION_CHARS: usize = 32;
+/// Longest folder name of a mailbox, and longest text to look for in one.
+pub const MAX_EMAIL_TEXT_CHARS: usize = 255;
+pub const MAX_EMAIL_FILTERS: usize = 100;
+/// About ten years.
+pub const MAX_EMAIL_AGE_DAYS: i32 = 3650;
+pub const MAX_EMAIL_IMAGE_KB: i32 = 100 * 1024;
 
 /// WebDAV server types the source form offers.
 const WEBDAV_SERVER_TYPES: [&str; 3] = ["nextcloud", "owncloud", "generic"];
@@ -67,6 +77,17 @@ pub fn validate_source_semantics(
             check_common(
                 &cfg.watch_folders,
                 &cfg.file_extensions,
+                cfg.auto_sync,
+                cfg.sync_interval_minutes,
+            )?;
+            to_value(&cfg)
+        }
+        SourceType::Email => {
+            let cfg: EmailSourceConfig = parse(config, "E-mail")?;
+            check_email(&cfg)?;
+            check_common(
+                &cfg.watch_folders,
+                &[],
                 cfg.auto_sync,
                 cfg.sync_interval_minutes,
             )?;
@@ -128,6 +149,50 @@ fn check_s3(cfg: &S3SourceConfig) -> Result<(), String> {
     required(&cfg.access_key_id, "Access key ID is required")?;
     if cfg.secret_access_key.is_empty() {
         return Err("Secret access key is required".into());
+    }
+    Ok(())
+}
+
+fn check_email(cfg: &EmailSourceConfig) -> Result<(), String> {
+    required(&cfg.host, "Mail server is required")?;
+    outbound_url(cfg).ok_or("Mail server must be a host name such as imap.example.com")?;
+    required(&cfg.username, "Username is required")?;
+    if cfg.password.is_empty() {
+        return Err("Password is required".into());
+    }
+    if cfg.after_import == EmailAfterImport::Move {
+        let folder = cfg.move_to_folder.as_deref().unwrap_or_default();
+        required(folder, "The folder to move messages to is required")?;
+        if cfg.watch_folders.iter().any(|watched| watched == folder) {
+            return Err("Messages cannot be moved to a folder that is read".into());
+        }
+    }
+    for (texts, plural, singular) in [
+        (&cfg.watch_folders, "watch folders", "Watch folder"),
+        (&cfg.from_contains, "senders", "Sender"),
+        (&cfg.subject_contains, "subjects", "Subject"),
+        (&cfg.file_patterns, "file patterns", "File pattern"),
+        (&cfg.exclude_patterns, "file patterns", "File pattern"),
+    ] {
+        check_list(
+            texts,
+            MAX_EMAIL_FILTERS,
+            MAX_EMAIL_TEXT_CHARS,
+            plural,
+            singular,
+        )?;
+    }
+    if !(0..=MAX_EMAIL_AGE_DAYS).contains(&cfg.max_age_days) {
+        return Err(format!(
+            "The age of messages must be between 0 and {} days",
+            MAX_EMAIL_AGE_DAYS
+        ));
+    }
+    if !(0..=MAX_EMAIL_IMAGE_KB).contains(&cfg.min_image_kb) {
+        return Err(format!(
+            "The smallest size of pictures must be between 0 and {} KB",
+            MAX_EMAIL_IMAGE_KB
+        ));
     }
     Ok(())
 }

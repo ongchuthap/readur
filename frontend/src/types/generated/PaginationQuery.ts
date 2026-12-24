@@ -97,4 +97,8 @@ dated_to?: string,
 /**
  * Only documents dated in the last this many days, up to today
  */
-dated_within_days?: number, };
+dated_within_days?: number, 
+/**
+ * Only documents with a deadline in the next this many days, today included
+ */
+due_within_days?: number, };

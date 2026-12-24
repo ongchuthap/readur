@@ -86,6 +86,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  margin-top: calc((1lh - 8px) / 2);
   background: var(--new-fill);
 }
 
@@ -142,11 +143,18 @@
 
 .itemTitle {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--s-2);
   font-weight: 500;
   color: var(--fg);
   overflow-wrap: anywhere;
+}
+
+.itemName {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .item:not([data-unread]) .itemTitle {

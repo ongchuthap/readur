@@ -10,7 +10,7 @@ Analysis is optional. Without a provider, documents are stored, read and searcha
 2. **Text.** The text is extracted, with OCR where needed, in the [languages you chose](multi-language-ocr-guide.md).
 3. **Analysis.** The text goes to the active provider, which answers in a fixed form that is checked before anything is saved:
     - **Name**: suggested, or applied if you allow automatic renaming. The name of the uploaded file is kept as *Original file name*.
-    - **Summary, type, number, sender, date, signer, language**.
+    - **Summary, type, number, sender, date, deadline, signer, language**.
     - **Labels**: yours first; new ones only if you allow it.
     - **Mentions**: people, organisations, places, topics, and reference numbers such as invoice or contract numbers. [People and organisations](people-and-organisations.md) get a record, and what the document states about them is proposed for it.
 4. **Links.** Readur, not the model, links documents that mention the same reference number or several of the same uncommon names. Each link says what the two have in common, so a model cannot invent one.
@@ -28,6 +28,7 @@ Vietnamese offices write their papers in one form, and contracts, certificates a
 | From | The office named in capitals above the number, or the one its letters stand for |
 | Document date | *Hà Nội, ngày 21 tháng 12 năm 2026* |
 | Signed by | The name under the office at the foot |
+| Due | A day the paper names as its end or its deadline: *Hạn thanh toán: 25/12/2026*, *có giá trị đến …*, *đề nghị báo cáo trước ngày …*, also in English, German, French and Spanish |
 | Summary | What the paper is about: the lines under the heading, or after *V/v* |
 
 A name is suggested from these, such as *Quyết định 2258-QĐ-TTg - Ban hành Kế hoạch …*. The people and organisations in the paper are found too, see [Who is linked to whom](who-is-linked.md).

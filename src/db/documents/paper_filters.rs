@@ -59,6 +59,12 @@ pub fn apply_paper_filters(query: &mut QueryBuilder<Postgres>, filters: &Documen
         query.push_bind(days);
         query.push(" AND CURRENT_DATE)");
     }
+    if let Some(days) = filters.due_within_days {
+        in_details(query);
+        query.push("a.due_date BETWEEN CURRENT_DATE AND CURRENT_DATE + ");
+        query.push_bind(days);
+        query.push(")");
+    }
 }
 
 /// Opens a condition on the details of a document; the caller closes the bracket.

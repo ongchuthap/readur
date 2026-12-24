@@ -125,11 +125,13 @@ pub enum DocumentSortField {
     OcrConfidence,
     /// The date the document carries, not the day it was added
     DocumentDate,
+    /// Its deadline
+    DueDate,
 }
 
 impl DocumentSortField {
     /// Every sortable field, in declaration order.
-    pub const ALL: [DocumentSortField; 8] = [
+    pub const ALL: [DocumentSortField; 9] = [
         DocumentSortField::CreatedAt,
         DocumentSortField::UpdatedAt,
         DocumentSortField::Filename,
@@ -138,6 +140,7 @@ impl DocumentSortField {
         DocumentSortField::MimeType,
         DocumentSortField::OcrConfidence,
         DocumentSortField::DocumentDate,
+        DocumentSortField::DueDate,
     ];
 
     /// What this field sorts by, on a query over `documents`. Only these static
@@ -153,6 +156,9 @@ impl DocumentSortField {
             DocumentSortField::OcrConfidence => "ocr_confidence",
             DocumentSortField::DocumentDate => {
                 "(SELECT a.document_date FROM document_details a WHERE a.document_id = documents.id)"
+            }
+            DocumentSortField::DueDate => {
+                "(SELECT a.due_date FROM document_details a WHERE a.document_id = documents.id)"
             }
         }
     }
@@ -261,6 +267,8 @@ pub struct DocumentFilters {
     pub dated_to: Option<NaiveDate>,
     /// Only documents dated in the last this many days, up to today
     pub dated_within_days: Option<i32>,
+    /// Only documents with a deadline in the next this many days, today included
+    pub due_within_days: Option<i32>,
 }
 
 impl DocumentFilters {
@@ -292,6 +300,7 @@ impl DocumentFilters {
         for (field, days) in [
             ("added_within_days", self.added_within_days),
             ("dated_within_days", self.dated_within_days),
+            ("due_within_days", self.due_within_days),
         ] {
             if days.is_some_and(|days| !(1..=MAX_DAYS).contains(&days)) {
                 return Err(format!("{field} must be between 1 and {MAX_DAYS}"));
@@ -370,6 +379,7 @@ impl DocumentFilters {
             || self.dated_from.is_some()
             || self.dated_to.is_some()
             || self.dated_within_days.is_some()
+            || self.due_within_days.is_some()
     }
 }
 
@@ -456,6 +466,8 @@ pub struct SearchRequest {
     pub dated_to: Option<NaiveDate>,
     /// Only documents dated in the last this many days, up to today
     pub dated_within_days: Option<i32>,
+    /// Only documents with a deadline in the next this many days, today included
+    pub due_within_days: Option<i32>,
 }
 
 impl SearchRequest {
@@ -481,6 +493,7 @@ impl SearchRequest {
             dated_from: self.dated_from,
             dated_to: self.dated_to,
             dated_within_days: self.dated_within_days,
+            due_within_days: self.due_within_days,
         }
     }
 }
@@ -629,6 +642,7 @@ mod sort_filter_tests {
             ("mime_type", DocumentSortField::MimeType),
             ("ocr_confidence", DocumentSortField::OcrConfidence),
             ("document_date", DocumentSortField::DocumentDate),
+            ("due_date", DocumentSortField::DueDate),
         ];
         assert_eq!(names.len(), DocumentSortField::ALL.len());
         for (name, field) in names {

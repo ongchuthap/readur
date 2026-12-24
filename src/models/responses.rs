@@ -134,6 +134,8 @@ pub struct DocumentGlance {
     pub correspondent: Option<String>,
     /// The date on the document itself
     pub document_date: Option<chrono::NaiveDate>,
+    /// By when it wants something done, or the day it runs out
+    pub due_date: Option<chrono::NaiveDate>,
     /// A photograph, not a picture of a paper
     pub is_photo: bool,
     /// Size of a picture in pixels, upright

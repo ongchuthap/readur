@@ -50,7 +50,7 @@ impl Seed {
             DocumentSortField::MimeType => Some(Key::Str(self.mime_type.to_string())),
             DocumentSortField::OcrConfidence => self.ocr_confidence.map(Key::Float),
             // Nothing was read from these, so none carries a date.
-            DocumentSortField::DocumentDate => None,
+            DocumentSortField::DocumentDate | DocumentSortField::DueDate => None,
         }
     }
 
@@ -134,6 +134,7 @@ fn field_name(field: DocumentSortField) -> &'static str {
         DocumentSortField::MimeType => "mime_type",
         DocumentSortField::OcrConfidence => "ocr_confidence",
         DocumentSortField::DocumentDate => "document_date",
+        DocumentSortField::DueDate => "due_date",
     }
 }
 

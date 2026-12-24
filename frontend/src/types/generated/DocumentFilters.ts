@@ -82,4 +82,8 @@ dated_to: string | null,
 /**
  * Only documents dated in the last this many days, up to today
  */
-dated_within_days: number | null, };
+dated_within_days: number | null, 
+/**
+ * Only documents with a deadline in the next this many days, today included
+ */
+due_within_days: number | null, };

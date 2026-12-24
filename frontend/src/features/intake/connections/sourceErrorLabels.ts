@@ -96,6 +96,8 @@ export function errorSourceTypeOf(type: SourceType): ErrorSourceType {
       return 'WebDAV';
     case 's3':
       return 'S3';
+    case 'email':
+      return 'Email';
     case 'local_folder':
     default:
       return 'Local';

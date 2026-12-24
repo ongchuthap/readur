@@ -87,6 +87,8 @@ pub struct PaginationQuery {
     pub dated_to: Option<NaiveDate>,
     /// Only documents dated in the last this many days, up to today
     pub dated_within_days: Option<i32>,
+    /// Only documents with a deadline in the next this many days, today included
+    pub due_within_days: Option<i32>,
 }
 
 impl PaginationQuery {
@@ -112,6 +114,7 @@ impl PaginationQuery {
             dated_from: self.dated_from,
             dated_to: self.dated_to,
             dated_within_days: self.dated_within_days,
+            due_within_days: self.due_within_days,
         }
     }
 }
@@ -217,6 +220,9 @@ pub struct BulkDeleteResponse {
     pub failed_count: i64,
     pub deleted_documents: Vec<uuid::Uuid>,
     pub failed_documents: Vec<uuid::Uuid>,
+    /// Whether the deleted documents can be restored from the trash
+    pub in_trash: bool,
+    /// Stored files deleted; none while the documents are in the trash
     pub total_files_deleted: i64,
     pub total_files_failed: i64,
 }
@@ -268,6 +274,7 @@ impl Default for PaginationQuery {
             dated_from: None,
             dated_to: None,
             dated_within_days: None,
+            due_within_days: None,
         }
     }
 }

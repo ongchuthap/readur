@@ -608,3 +608,83 @@ async fn file_service_with_s3_backend_deletes_bucket_objects_and_local_caches() 
         "another document's review image is untouched"
     );
 }
+
+/// The library check tells a missing object from a store that gives no answer, looks at sizes
+/// only unless it is asked to read, and then reads in ranges.
+#[tokio::test]
+async fn the_library_check_inspects_objects() {
+    use crate::services::library_check::{
+        files::{inspect, Expected, FileState},
+        Watch,
+    };
+
+    let server = MockServer::start().await;
+    let head = |key: &str, answer: ResponseTemplate| {
+        Mock::given(method("HEAD"))
+            .and(path(format!("/b/{key}")))
+            .respond_with(answer)
+    };
+    let body = b"kept as received";
+    let found = ResponseTemplate::new(200).set_body_bytes(body.to_vec());
+    head("there.pdf", found).mount(&server).await;
+    head("gone.pdf", ResponseTemplate::new(404)).mount(&server).await;
+    head("silent.pdf", ResponseTemplate::new(403)).mount(&server).await;
+    Mock::given(method("GET"))
+        .and(path("/b/there.pdf"))
+        .and(wiremock::matchers::header_exists("range"))
+        .respond_with(ResponseTemplate::new(206).set_body_bytes(body.to_vec()))
+        .expect(2)
+        .mount(&server)
+        .await;
+
+    let uploads = tempfile::tempdir().unwrap();
+    let storage = std::sync::Arc::new(S3Service::new(config_for(&server)).await.unwrap());
+    let files = crate::services::file_service::FileService::with_storage(
+        uploads.path().to_string_lossy().into(),
+        storage,
+    );
+    let watch = Watch::default();
+    let other = Expected {
+        size: body.len() as i64,
+        sha256: Some("0".repeat(64)),
+        accepted: None,
+    };
+    let look = |key: &'static str, expected: Expected, read: bool| {
+        let (files, watch) = (&files, &watch);
+        async move { inspect(files, &format!("s3://{key}"), &expected, read, watch).await }
+    };
+
+    assert_eq!(
+        look("there.pdf", other.clone(), false).await.unwrap(),
+        FileState::Good
+    );
+    let damaged = FileState::Damaged {
+        size: Some(body.len() as u64),
+    };
+    assert_eq!(
+        look("there.pdf", other.clone(), true).await.unwrap(),
+        damaged
+    );
+    let hash = <sha2::Sha256 as sha2::Digest>::digest(body);
+    let same = Expected {
+        sha256: Some(crate::utils::hash::to_hex(&hash)),
+        ..other.clone()
+    };
+    assert_eq!(
+        look("there.pdf", same, true).await.unwrap(),
+        FileState::Good
+    );
+    let longer = Expected {
+        size: 99,
+        ..other.clone()
+    };
+    assert_eq!(
+        look("there.pdf", longer, false).await.unwrap(),
+        damaged
+    );
+    assert_eq!(
+        look("gone.pdf", other.clone(), false).await.unwrap(),
+        FileState::Missing
+    );
+    assert!(look("silent.pdf", other, false).await.is_err());
+}

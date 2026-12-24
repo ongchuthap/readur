@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { SavedFilter } from '../../../services/api';
 import { NO_FILTERS, parseQuery, toParams, type LibraryQuery } from '../../library/urlState';
 import { ToastProvider } from '../../../ui';
@@ -28,7 +29,7 @@ const saved = (id: string, name: string, search: string): SavedFilter => ({
 
 const EVERY_FILTER =
   'status=failed&type=pdf,other&labels=l1&group=g1&source=s1&from=2026-01-01&to=2026-02-01' +
-  '&kind=Quyết định&issuer=Bộ Văn hóa, Thể thao&signer=Nguyễn A&number=12/QĐ&name=hoa don&dated=30&sort=document_date&order=asc';
+  '&kind=Quyết định&issuer=Bộ Văn hóa, Thể thao&signer=Nguyễn A&number=12/QĐ&name=hoa don&dated=30&due=7&sort=document_date&order=asc';
 
 describe('what is kept', () => {
   test('every filter comes back as it was', () => {
@@ -66,11 +67,18 @@ describe('saving and deleting', () => {
 
   const renderAll = (search: string, filters: SavedFilter[]) =>
     render(
-      <ToastProvider>
-        <SaveFilterButton query={query(search)} filters={filters} />
-        {filters[0] ? <SavedFilterActions filter={filters[0]} filters={filters} /> : null}
-      </ToastProvider>,
+      <MemoryRouter>
+        <ToastProvider>
+          <SaveFilterButton query={query(search)} filters={filters} />
+          {filters[0] ? <SavedFilterActions filter={filters[0]} filters={filters} /> : null}
+          <Where />
+        </ToastProvider>
+      </MemoryRouter>,
     );
+  const Where = () => {
+    const { pathname, search } = useLocation();
+    return <output aria-label="location">{pathname + search}</output>;
+  };
 
   test('saves what is on screen under a name', async () => {
     service.create.mockResolvedValue({ data: saved('1', 'Hoá đơn', 'type=pdf') });
@@ -96,6 +104,14 @@ describe('saving and deleting', () => {
   test('nothing to save when it is saved already', () => {
     renderAll('type=pdf', [saved('1', 'Hoá đơn', 'type=pdf')]);
     expect(screen.queryByRole('button', { name: 'Save filter' })).toBeNull();
+  });
+
+  test('a rule starts with the filter', async () => {
+    const user = userEvent.setup();
+    renderAll('type=pdf', [saved('1', 'Hoá đơn', 'type=pdf')]);
+    await user.click(screen.getByRole('button', { name: 'Filter actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Make a rule from it' }));
+    expect(screen.getByRole('status', { name: 'location' })).toHaveTextContent('/settings/rules?type=pdf&new=1');
   });
 
   test('deleting asks first', async () => {

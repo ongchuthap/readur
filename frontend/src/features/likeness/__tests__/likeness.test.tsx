@@ -16,6 +16,9 @@ vi.mock('../../../services/api', () => ({
   photoService: {},
   apiErrorMessage: () => null,
 }));
+vi.mock('../../../services/api/trash', () => ({
+  trashService: { list: () => Promise.resolve({ data: { documents: [], total: 0, total_size: 0, keep_days: 30 } }) },
+}));
 vi.mock('../../document/reading/DocumentViewer', () => ({
   DocumentViewer: ({ filename }: { filename: string }) => <div>file of {filename}</div>,
 }));
@@ -62,7 +65,7 @@ describe('pairs that may be one paper', () => {
     expect(documents.delete).not.toHaveBeenCalled();
   });
 
-  test('one of the same is deleted only after it was confirmed', async () => {
+  test('one of the same is deleted only after it was confirmed, and can come back', async () => {
     service.pairs.mockReturnValue(answer({ pairs: [PAIR], total: 1, pending: 0 }));
     show(<NearDuplicatesList />);
     await userEvent.click(await screen.findByRole('button', { name: /^Compare scan/ }));
@@ -73,6 +76,7 @@ describe('pairs that may be one paper', () => {
     expect(documents.delete).not.toHaveBeenCalled();
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
     expect(documents.delete).toHaveBeenCalledWith('copy');
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
@@ -92,9 +96,10 @@ test('a document says when it may be stored twice', async () => {
   const onDeleted = vi.fn();
   const own = { id: 'own', original_filename: 'own.pdf', mime_type: 'application/pdf', file_size: 1, created_at: '2026-03-01T00:00:00Z' };
   const found = { ready: true, similar: [], same_paper: [{ document: brief('scan'), likeness: 0.9 }] };
-  show(<SamePaperNotice document={own} similar={{ found, reload }} onDeleted={onDeleted} />);
+  show(<SamePaperNotice document={own} known={{ document_type: 'Công văn' }} similar={{ found, reload }} onDeleted={onDeleted} />);
   expect(screen.getByText('Also as “scan.pdf”')).toBeInTheDocument();
   await press('Compare');
+  expect(screen.getByText('Công văn')).toBeInTheDocument();
   await press('The same paper');
   await userEvent.click(await screen.findByRole('button', { name: 'Keep both' }));
   expect(reload).toHaveBeenCalled();

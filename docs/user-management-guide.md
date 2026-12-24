@@ -79,7 +79,7 @@ See the [OIDC Setup Guide](oidc-setup.md) for detailed configuration instruction
 - ✅ Configure personal settings and preferences
 - ✅ Create and manage personal labels
 - ✅ Use OCR processing features
-- ✅ Access personal sources (WebDAV, S3; local folders only within `LOCAL_SOURCE_ALLOWED_PATHS` when that is set)
+- ✅ Access personal sources (WebDAV, S3, e-mail; local folders only within `LOCAL_SOURCE_ALLOWED_PATHS` when that is set)
 - ✅ View personal notifications
 - ❌ User management (cannot create/modify other users)
 - ❌ System-wide settings or configuration
@@ -231,7 +231,7 @@ The **Language** setting controls the interface language independently from OCR 
 
 Stay informed about important events without constantly monitoring the system. **OCR Completion** notifications alert you when document processing finishes, particularly useful for large batches or priority documents that need immediate attention.
 
-**Source Sync** notifications keep you updated on synchronization events from WebDAV, S3, or local folder sources, including new documents discovered and sync failures. **System Alerts** deliver important messages about maintenance windows, feature updates, or system-wide issues affecting service availability.
+**Source Sync** notifications keep you updated on synchronization events from WebDAV, S3, e-mail or local folder sources, including new documents discovered and sync failures. **System Alerts** deliver important messages about maintenance windows, feature updates, or system-wide issues affecting service availability.
 
 **Storage Warnings** proactively notify you when approaching storage quotas or when disk space is running low, giving time to clean up or request quota increases. The system also supports **Collaboration Notifications** for shared documents, **Security Alerts** for suspicious activity, and **Workflow Notifications** for document approval processes.
 

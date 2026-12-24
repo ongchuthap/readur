@@ -17,6 +17,8 @@ pub enum SourceType {
     LocalFolder,
     #[serde(rename = "s3")]
     S3,
+    #[serde(rename = "email")]
+    Email,
 }
 
 impl std::fmt::Display for SourceType {
@@ -25,6 +27,7 @@ impl std::fmt::Display for SourceType {
             SourceType::WebDAV => write!(f, "webdav"),
             SourceType::LocalFolder => write!(f, "local_folder"),
             SourceType::S3 => write!(f, "s3"),
+            SourceType::Email => write!(f, "email"),
         }
     }
 }
@@ -37,6 +40,7 @@ impl TryFrom<String> for SourceType {
             "webdav" => Ok(SourceType::WebDAV),
             "local_folder" => Ok(SourceType::LocalFolder),
             "s3" => Ok(SourceType::S3),
+            "email" => Ok(SourceType::Email),
             _ => Err(format!("Invalid source type: {}", value)),
         }
     }
@@ -609,7 +613,7 @@ impl From<Source> for SourceResponse {
 /// replaces each one in API responses.
 fn secret_config_fields(source_type: SourceType) -> &'static [(&'static str, &'static str)] {
     match source_type {
-        SourceType::WebDAV => &[("password", "has_password")],
+        SourceType::WebDAV | SourceType::Email => &[("password", "has_password")],
         SourceType::S3 => &[("secret_access_key", "has_secret_access_key")],
         SourceType::LocalFolder => &[],
     }
@@ -680,6 +684,10 @@ fn secret_target(source_type: SourceType, config: &serde_json::Value) -> Vec<Str
     match source_type {
         SourceType::WebDAV => vec![endpoint("server_url"), text("username")],
         SourceType::S3 => vec![endpoint("endpoint_url"), text("access_key_id"), text("bucket_name")],
+        SourceType::Email => {
+            let port = config.get("port").map_or("993".to_string(), |port| port.to_string());
+            vec![text("host").to_lowercase(), port, text("username")]
+        }
         SourceType::LocalFolder => Vec::new(),
     }
 }
@@ -855,6 +863,22 @@ mod secret_tests {
 
         let replaced = merge_stored_secrets(SourceType::WebDAV, &stored, json!({"password": "new"})).unwrap();
         assert_eq!(replaced["password"], json!("new"));
+    }
+
+    #[test]
+    fn a_mailbox_password_stays_with_its_server_and_account() {
+        let stored = json!({"host": "imap.example.com", "port": 993, "username": "u", "password": "old"});
+        let merge = |incoming| merge_stored_secrets(SourceType::Email, &stored, incoming);
+        let same = merge(json!({"host": " IMAP.example.com", "username": "u"})).unwrap();
+        assert_eq!(same["password"], json!("old"));
+        for other in [
+            json!({"host": "imap.example.org", "username": "u"}),
+            json!({"host": "imap.example.com", "username": "v"}),
+            json!({"host": "imap.example.com", "port": 143, "username": "u"}),
+        ] {
+            assert_eq!(merge(other), Err(SecretReuseRefused));
+        }
+        assert_eq!(redact_source_config(SourceType::Email, stored.clone())["has_password"], json!(true));
     }
 
     #[test]

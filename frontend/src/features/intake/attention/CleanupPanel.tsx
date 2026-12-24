@@ -6,6 +6,7 @@ import { isAdmin } from '../../../auth/roles';
 import { documentService, queueService } from '../../../services/api';
 import { ConfirmDialog, Notice, sharedStyles } from '../shared/parts';
 import { matchedCount, type CleanupResponse } from './cleanupTypes';
+import { DeletionNote, useDeletedToast } from '../../trash';
 import styles from './Attention.module.css';
 
 type Pending = 'preview' | 'deleteFailed' | 'retryAll' | 'requeue' | null;
@@ -17,6 +18,7 @@ const PREVIEW_IDS = 10;
 export function CleanupPanel() {
   const { t } = useTranslation();
   const toast = useToast();
+  const sayDeleted = useDeletedToast();
   const admin = isAdmin(useAuth().user);
   const ids = { failed: useId(), retry: useId(), requeue: useId() };
   const [pending, setPending] = useState<Pending>(null);
@@ -41,7 +43,11 @@ export function CleanupPanel() {
     try {
       const res = (await documentService.deleteFailedOcr(false)).data as CleanupResponse;
       const count = res.deleted_count ?? matched;
-      toast.show({ title: t('intake.lowConfidence.deletedCount', '{{count}} documents deleted', { count }), tone: 'success' });
+      sayDeleted({
+        title: t('intake.lowConfidence.deletedCount', '{{count}} documents deleted', { count }),
+        ids: res.deleted_documents ?? [],
+        inTrash: res.in_trash ?? false,
+      });
       setFailedPreview(null);
       setConfirm(null);
     } catch {
@@ -96,7 +102,7 @@ export function CleanupPanel() {
       <section className={styles.action} aria-labelledby={ids.failed}>
         <h3 id={ids.failed} className={sharedStyles.heading}>{t('intake.cleanup.failedTitle', 'Delete documents whose OCR failed')}</h3>
         <p className={sharedStyles.lead}>
-          {t('intake.cleanup.failedBody', 'Removes every document where OCR failed completely, including those with no confidence value. Deleting is permanent, so preview first.')}
+          {t('intake.cleanup.failedBody', 'Removes every document where OCR failed completely, including those with no confidence value. Preview them first.')}
         </p>
         <div className={sharedStyles.toolbar}>
           <Button onPress={previewFailed} isPending={pending === 'preview'}>{t('intake.cleanup.preview', 'Preview')}</Button>
@@ -163,7 +169,7 @@ export function CleanupPanel() {
         isPending={pending === 'deleteFailed'}
         onConfirm={deleteFailed}
       >
-        <p>{t('intake.attention.deleteBody', 'This cannot be undone. The documents and their files are deleted permanently.')}</p>
+        <p><DeletionNote /></p>
       </ConfirmDialog>
       <ConfirmDialog
         isOpen={confirm === 'retryAll'}

@@ -9,6 +9,7 @@ pub mod ignored_files;
 pub mod knowledge;
 pub mod label_learning;
 pub mod labels;
+pub mod library;
 pub mod likeness;
 pub mod linking;
 pub mod map;
@@ -19,12 +20,14 @@ pub mod parties;
 pub mod photos;
 pub mod prometheus_metrics;
 pub mod queue;
+pub mod rules;
 pub mod saved_filters;
 pub mod search;
 pub mod settings;
 pub mod shared_links;
 pub mod source_errors;
 pub mod sources;
+pub mod trash;
 pub mod users;
 pub mod webdav;
 pub mod webdav_scan_failures;
@@ -60,7 +63,10 @@ pub fn mounted_routers() -> Vec<(&'static str, Router<Arc<AppState>>)> {
         ("/api/public/shared", shared_links::public_router()),
         ("/api/comments", comments::router()),
         ("/api/groups", groups::router()),
+        ("/api/rules", rules::router()),
         ("/api/saved-filters", saved_filters::router()),
+        ("/api/trash", trash::router()),
+        ("/api/library", library::router()),
         ("/api/knowledge", knowledge::router()),
         ("/api/parties", parties::router()),
         ("/api/photos", photos::router()),

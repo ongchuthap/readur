@@ -26,6 +26,10 @@ document_number: string | null,
  */
 document_date: string | null, 
 /**
+ * By when it wants something done, or the day it runs out.
+ */
+due_date: string | null, 
+/**
  * Who signed it.
  */
 signer: string | null, language: string | null, 

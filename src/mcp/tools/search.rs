@@ -62,6 +62,8 @@ pub struct SearchDocumentsParams {
     pub dated_to: Option<NaiveDate>,
     /// Only documents dated in the last this many days, up to today.
     pub dated_within_days: Option<i32>,
+    /// Only documents with a deadline in the next this many days.
+    pub due_within_days: Option<i32>,
     /// Only documents added in the last this many days.
     pub added_within_days: Option<i32>,
 }
@@ -137,6 +139,8 @@ pub struct EnhancedSearchParams {
     pub dated_to: Option<NaiveDate>,
     /// Only documents dated in the last this many days, up to today.
     pub dated_within_days: Option<i32>,
+    /// Only documents with a deadline in the next this many days.
+    pub due_within_days: Option<i32>,
     /// Only documents added in the last this many days.
     pub added_within_days: Option<i32>,
 }
@@ -171,6 +175,7 @@ impl From<SearchDocumentsParams> for SearchRequest {
             dated_from: p.dated_from,
             dated_to: p.dated_to,
             dated_within_days: p.dated_within_days,
+            due_within_days: p.due_within_days,
             added_within_days: p.added_within_days,
             ..Default::default()
         }
@@ -203,6 +208,7 @@ impl From<EnhancedSearchParams> for SearchRequest {
             dated_from: p.dated_from,
             dated_to: p.dated_to,
             dated_within_days: p.dated_within_days,
+            due_within_days: p.due_within_days,
             added_within_days: p.added_within_days,
             ..Default::default()
         }

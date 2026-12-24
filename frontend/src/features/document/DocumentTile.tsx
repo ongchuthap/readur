@@ -46,13 +46,22 @@ export function shortDay(day: string, locale: string, now = new Date()): string 
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year, timeZone: 'UTC' }).format(date);
 }
 
-/** The quiet line: who sent it and when, or when and where; what is known at once when nothing is. */
-export function tileMeta(doc: TileDocument, locale: string, now = Date.now()): string {
+/** The quiet line: its deadline ahead, who sent it and when, or when and where; what is known at
+ * once when nothing is. */
+export function tileMeta(
+  doc: TileDocument,
+  locale: string,
+  now = Date.now(),
+  dueText: (day: string) => string = (day) => day,
+): string {
   const { glance } = doc;
   const day = (value: string | null | undefined) => (value ? shortDay(value, locale, new Date(now)) : null);
+  // One that is past says nothing of whether it was met.
+  const deadline = (value: string | null | undefined) =>
+    value && new Date(`${value}T23:59:59`).getTime() >= now ? dueText(shortDay(value, locale, new Date(now))) : null;
   const known = glance?.is_photo
     ? [day(glance.taken_at), glance.place]
-    : [glance?.correspondent || glance?.document_type, day(glance?.document_date)];
+    : [deadline(glance?.due_date), glance?.correspondent || glance?.document_type, day(glance?.document_date)];
   const said = known.filter(Boolean);
   if (said.length > 0) return said.join(', ');
   return [shortType(doc.mime_type ?? ''), formatRelativeTime(doc.created_at, { locale, now })].filter(Boolean).join(', ');
@@ -97,7 +106,7 @@ export function DocumentTile({ doc, layout = 'grid', meta, ...card }: DocumentTi
       kind={isPhoto ? 'photo' : 'paper'}
       ratio={layout === 'shelf' ? tileRatio(doc.glance) : undefined}
       thumbnail={<DocumentThumbnail documentId={doc.id} mimeType={doc.mime_type ?? ''} size="page" />}
-      meta={meta ?? tileMeta(doc, i18n.language)}
+      meta={meta ?? tileMeta(doc, i18n.language, Date.now(), (day) => t('library.due.on', { day, defaultValue: 'Due {{day}}' }))}
       status={status}
       labels={doc.labels}
       newLabel={tag ? words[tag] : undefined}

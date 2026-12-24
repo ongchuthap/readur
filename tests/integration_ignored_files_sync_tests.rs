@@ -226,6 +226,26 @@ async fn bulk_delete_and_clean_ups_record_synced_documents() {
     f.finish().await;
 }
 
+/// A document restored from the trash is no longer ignored, and the next sync knows it.
+#[tokio::test]
+async fn restoring_takes_the_file_off_the_list() {
+    let f = Fixture::new().await;
+    f.sync().await;
+    let id = f.document_named("drop.txt").await;
+    f.send("DELETE", &format!("/api/documents/{id}"), None)
+        .await;
+    assert_eq!(f.ignored().await.len(), 1);
+    let (status, body) = f
+        .send("POST", &format!("/api/trash/{id}/restore"), None)
+        .await;
+    assert!(status.is_success(), "{status} {body}");
+    assert!(f.ignored().await.is_empty());
+    assert_eq!(f.sync().await.0, 0);
+    assert_eq!(f.document_named("drop.txt").await, id);
+
+    f.finish().await;
+}
+
 /// Uploads never consult the list, and deleting an uploaded document does
 /// not add to it: only automatic ingestion is affected.
 #[tokio::test]

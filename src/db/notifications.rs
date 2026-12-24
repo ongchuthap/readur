@@ -107,6 +107,15 @@ impl Database {
         Ok(())
     }
 
+    pub async fn delete_all_notifications(&self, user_id: Uuid) -> Result<()> {
+        sqlx::query("DELETE FROM notifications WHERE user_id = $1")
+            .bind(user_id)
+            .execute(&self.pool)
+            .await?;
+
+        Ok(())
+    }
+
     pub async fn get_notification_summary(&self, user_id: Uuid) -> Result<crate::models::NotificationSummary> {
         let unread_count = self.get_unread_notification_count(user_id).await?;
         let recent_notifications = self.get_user_notifications(user_id, 5, 0).await?;

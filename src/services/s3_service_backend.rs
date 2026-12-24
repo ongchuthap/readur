@@ -158,6 +158,72 @@ impl StorageBackend for S3Service {
         }
     }
 
+    async fn file_size(&self, path: &str) -> Result<Option<u64>> {
+        let key = keys::key_from_stored_path(path).unwrap_or(path);
+
+        #[cfg(not(feature = "s3"))]
+        {
+            let _ = key;
+            return Err(anyhow!("S3 support not compiled in"));
+        }
+
+        #[cfg(feature = "s3")]
+        {
+            let head = self
+                .client
+                .head_object()
+                .bucket(&self.config.bucket_name)
+                .key(key)
+                .send()
+                .await;
+            match head {
+                Ok(head) => match head.content_length() {
+                    Some(length) => Ok(Some(length.max(0) as u64)),
+                    None => Err(anyhow!("The store did not tell the size of {}", key)),
+                },
+                Err(e) if e.as_service_error().map(|s| s.is_not_found()) == Some(true) => Ok(None),
+                Err(e) => Err(anyhow!(
+                    "Failed to look up {}: {}",
+                    key,
+                    describe_error(&e)
+                )),
+            }
+        }
+    }
+
+    async fn read_range(&self, path: &str, offset: u64, len: u64) -> Result<Vec<u8>> {
+        let key = keys::key_from_stored_path(path).unwrap_or(path);
+
+        #[cfg(not(feature = "s3"))]
+        {
+            let _ = (key, offset, len);
+            return Err(anyhow!("S3 support not compiled in"));
+        }
+
+        #[cfg(feature = "s3")]
+        {
+            if len == 0 {
+                return Ok(Vec::new());
+            }
+            let range = format!("bytes={}-{}", offset, offset + len - 1);
+            self.fetch_object_range_with_retry("read_range", key, Some(range))
+                .await
+        }
+    }
+
+    async fn overwrite(&self, path: &str, data: &[u8]) -> Result<()> {
+        let key = keys::key_from_stored_path(path).unwrap_or(path);
+
+        #[cfg(not(feature = "s3"))]
+        {
+            let _ = (key, data);
+            return Err(anyhow!("S3 support not compiled in"));
+        }
+
+        #[cfg(feature = "s3")]
+        self.store_at(key, data).await
+    }
+
     async fn delete_document_files(
         &self,
         user_id: Uuid,

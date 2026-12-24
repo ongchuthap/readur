@@ -45,7 +45,7 @@ impl Database {
             "SELECT d.id AS document_id, d.original_filename AS name,
                     NULLIF(p.source_filename, d.original_filename) AS source_filename,
                     p.suggested_name, s.summary, s.document_type, s.correspondent, s.document_number,
-                    s.document_date, s.signer, s.subject, p.language, COALESCE(p.custom_metadata, '{}'::jsonb) AS custom_metadata,
+                    s.document_date, s.due_date, s.signer, s.subject, p.language, COALESCE(p.custom_metadata, '{}'::jsonb) AS custom_metadata,
                     COALESCE(p.locked_fields, '{}') AS locked_fields, p.ai_model,
                     COALESCE(p.ai_input_truncated, FALSE) AS ai_input_truncated, p.analyzed_at,
                     j.status AS analysis_status, j.error AS analysis_error
@@ -144,6 +144,7 @@ impl Database {
                 "document_date",
                 changes.document_date.as_ref().map(Option::is_some),
             ),
+            ("due_date", changes.due_date.as_ref().map(Option::is_some)),
             ("language", changes.language.as_ref().map(Option::is_some)),
             (
                 "document_number",
@@ -184,6 +185,7 @@ impl Database {
                      WHERE f <> ALL($14::text[]) ORDER BY f),
                  document_number = CASE WHEN $15 THEN $16 ELSE document_number END,
                  signer = CASE WHEN $17 THEN $18 ELSE signer END,
+                 due_date = CASE WHEN $19 THEN $20 ELSE due_date END,
                  updated_at = NOW()
              WHERE document_id = $1",
         )
@@ -205,8 +207,13 @@ impl Database {
         .bind(changes.document_number.clone().flatten())
         .bind(changes.signer.is_some())
         .bind(changes.signer.clone().flatten())
+        .bind(changes.due_date.is_some())
+        .bind(changes.due_date.flatten())
         .execute(&mut *tx)
         .await?;
+        if changes.due_date.is_some() {
+            super::rules::remind_again(&mut tx, document_id).await?;
+        }
         tx.commit().await?;
         Ok(true)
     }
@@ -298,6 +305,7 @@ async fn emptied_readings(
          CROSS JOIN LATERAL (VALUES
              ('document_type', r.paper_kind), ('correspondent', r.paper_issuer),
              ('document_number', r.paper_number), ('document_date', r.paper_day::text),
+             ('due_date', r.paper_due::text),
              ('signer', r.paper_signer), ('summary', r.paper_subject)) AS v(field, found)
          WHERE r.document_id = $1 AND v.found IS NOT NULL AND v.field = ANY($2)
            AND NOT EXISTS (SELECT 1 FROM document_profiles p

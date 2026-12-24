@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
-import { Cloud, Folder, FolderSearch, Server, Upload } from 'lucide-react';
+import { Cloud, Folder, FolderSearch, Mail, Server, Upload } from 'lucide-react';
 import { sourceHue, type SourceKind } from '../../lib/sourceColor';
 import { cx } from '../shared/FieldParts';
 import styles from './SourceBadge.module.css';
 
-export type SourceType = 'webdav' | 's3' | 'local' | 'local_folder' | 'upload' | 'direct_upload' | 'watch' | 'watch_folder';
+export type SourceType = 'webdav' | 's3' | 'email' | 'local' | 'local_folder' | 'upload' | 'direct_upload' | 'watch' | 'watch_folder';
 
 const ICON: Record<string, typeof Cloud> = {
   webdav: Cloud,
   s3: Server,
+  email: Mail,
   local: Folder,
   local_folder: Folder,
   upload: Upload,
@@ -19,6 +20,7 @@ const ICON: Record<string, typeof Cloud> = {
 const TYPE_LABEL: Record<string, string> = {
   webdav: 'WebDAV',
   s3: 'S3',
+  email: 'IMAP',
   local: 'Local',
   local_folder: 'Local',
   upload: 'Upload',

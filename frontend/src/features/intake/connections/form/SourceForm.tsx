@@ -9,6 +9,8 @@ import { ErrorCodes, pickMessage, statusOf } from '../../shared/errors';
 import { Notice } from '../../shared/parts';
 import { CommonFields } from './CommonFields';
 import { CrawlEstimate } from './CrawlEstimate';
+import { EmailFields } from './EmailFields';
+import { connectionTestText } from '../emailFailure';
 import { ChoiceField } from './fields';
 import {
   buildConfig,
@@ -49,6 +51,7 @@ export function SourceForm({ isOpen, onOpenChange, source, onSaved }: SourceForm
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testResult, setTestResult] = useState<TestResult>(null);
+  const [mailFolders, setMailFolders] = useState<string[]>([]);
 
   // Reset whenever the dialog opens for a different connection.
   useEffect(() => {
@@ -57,6 +60,7 @@ export function SourceForm({ isOpen, onOpenChange, source, onSaved }: SourceForm
     setTyped(NOTHING_TYPED);
     setShowErrors(false);
     setTestResult(null);
+    setMailFolders([]);
     // Keyed on the id: a background refresh of the list must not wipe edits in progress.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, source?.id]);
@@ -73,6 +77,10 @@ export function SourceForm({ isOpen, onOpenChange, source, onSaved }: SourceForm
   const set = (patch: Partial<SourceFormData>) => {
     setForm((prev) => ({ ...prev, ...patch }));
     setTestResult(null);
+    // Another server or account has other folders.
+    if (patch.username !== undefined || (patch.email && patch.email.host !== form.email.host)) {
+      setMailFolders([]);
+    }
   };
 
   const changeType = (source_type: SourceType) => {
@@ -85,10 +93,12 @@ export function SourceForm({ isOpen, onOpenChange, source, onSaved }: SourceForm
     setTestResult(null);
     try {
       const res = await sourcesService.testConnection(buildTestRequest(complete, source));
+      const message = connectionTestText(t, res.data);
+      if (res.data?.folders?.length) setMailFolders(res.data.folders);
       if (res.data?.success) {
-        setTestResult({ ok: true, message: res.data.message || t('intake.form.test.ok', 'Connection successful') });
+        setTestResult({ ok: true, message: message || t('intake.form.test.ok', 'Connection successful') });
       } else {
-        setTestResult({ ok: false, message: res.data?.message || t('intake.form.test.failed', 'Connection failed') });
+        setTestResult({ ok: false, message: message || t('intake.form.test.failed', 'Connection failed') });
       }
     } catch (error) {
       setTestResult({
@@ -150,6 +160,10 @@ export function SourceForm({ isOpen, onOpenChange, source, onSaved }: SourceForm
   };
 
   const errorCount = Object.keys(shownErrors).length;
+  const onTyped = (next: typeof typed) => {
+    setTyped(next);
+    setTestResult(null);
+  };
   const TypeFields = form.source_type === 'webdav' ? WebDAVFields : form.source_type === 's3' ? S3Fields : LocalFolderFields;
 
   return (
@@ -196,6 +210,7 @@ export function SourceForm({ isOpen, onOpenChange, source, onSaved }: SourceForm
               { value: 'webdav', label: 'WebDAV', description: t('intake.form.typeWebdav', 'Nextcloud, ownCloud and other WebDAV servers') },
               { value: 'local_folder', label: t('intake.sourceType.local_folder', 'Local folder'), description: t('intake.form.typeLocal', 'Folders on the Readur server') },
               { value: 's3', label: t('intake.form.typeS3Label', 'S3-compatible'), description: t('intake.form.typeS3', 'AWS S3, MinIO and other S3-compatible storage') },
+              { value: 'email', label: t('intake.sourceType.email', 'Mailbox'), description: t('emailSource.type', 'Files attached to your e-mail (IMAP)') },
             ]}
           />
         ) : null}
@@ -204,17 +219,22 @@ export function SourceForm({ isOpen, onOpenChange, source, onSaved }: SourceForm
             {t('intake.form.localAdminOnlyHint', 'You can still try: the server may allow specific folders for everyone.')}
           </Notice>
         ) : null}
-        <TypeFields form={form} set={set} errors={shownErrors} stored={isEditing ? stored : undefined} />
-        <CommonFields
-          form={form}
-          set={set}
-          errors={shownErrors}
-          typed={typed}
-          onTyped={(next) => {
-            setTyped(next);
-            setTestResult(null);
-          }}
-        />
+        {form.source_type === 'email' ? (
+          <EmailFields
+            form={form}
+            set={set}
+            errors={shownErrors}
+            stored={isEditing ? stored : undefined}
+            typed={typed}
+            onTyped={onTyped}
+            mailFolders={mailFolders}
+          />
+        ) : (
+          <>
+            <TypeFields form={form} set={set} errors={shownErrors} stored={isEditing ? stored : undefined} />
+            <CommonFields form={form} set={set} errors={shownErrors} typed={typed} onTyped={onTyped} />
+          </>
+        )}
         {source && form.source_type === 'webdav' && form.server_url && form.username && form.watch_folders.length > 0 ? (
           <CrawlEstimate sourceId={source.id} />
         ) : null}

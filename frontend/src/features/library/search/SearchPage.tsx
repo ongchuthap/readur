@@ -39,7 +39,7 @@ type Order = 'date' | 'relevance';
 export function SearchPage() {
   const { t, i18n } = useTranslation();
   const location = useLocation();
-  const { query, update, clearFilters } = useLibraryQuery();
+  const { query, update } = useLibraryQuery();
   const facets = useFacets();
   const searching = isSearch(query);
   const { rows, total, status, reload, patchRow } = useRows(
@@ -133,7 +133,6 @@ export function SearchPage() {
       <FilterStrip
         query={query}
         update={update}
-        clearFilters={clearFilters}
         labels={facets.labels}
         sources={facets.sources}
         paper={facets.paper}

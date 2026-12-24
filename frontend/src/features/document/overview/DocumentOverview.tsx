@@ -81,7 +81,7 @@ function Loaded({ knowledge, state, onRenamed, similar = null }: DocumentOvervie
 
 /** Whether something was read in the head or at the foot of the paper and not entered by hand. */
 function readByRules(profile: DocumentProfile): boolean {
-  const read = ['document_type', 'correspondent', 'document_number', 'document_date', 'signer'] as const;
+  const read = ['document_type', 'correspondent', 'document_number', 'document_date', 'due_date', 'signer'] as const;
   return read.some((field) => profile[field] && !profile.locked_fields.includes(field));
 }
 
@@ -149,6 +149,7 @@ function About({ knowledge, state, onRenamed }: DocumentOverviewProps & { knowle
     { label: t('knowledge.number', 'Number'), value: profile.document_number, mono: true },
     { label: t('knowledge.correspondent', 'From'), value: profile.correspondent },
     { label: t('knowledge.date', 'Document date'), value: profile.document_date, mono: true },
+    { label: t('knowledge.due', 'Due'), value: profile.due_date, mono: true },
     { label: t('knowledge.signer', 'Signed by'), value: profile.signer },
     { label: t('knowledge.language', 'Language'), value: language },
     { label: t('knowledge.sourceName', 'Original file name'), value: profile.source_filename },

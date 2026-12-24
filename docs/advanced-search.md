@@ -157,7 +157,7 @@ Filters narrow a search (or the whole library, with no query) by properties of t
 | Labels by name | `tags` | Comma-separated label names (exact, case-sensitive) |
 | OCR status | `ocr_status` | One of `pending` (also documents without a status), `processing`, `completed`, `failed` |
 | Source | `source_ids` | Comma-separated source (connection) IDs |
-| Source kind | `source_types` | Comma-separated source types such as `webdav`, `local_folder`, `s3`; `direct_upload` also matches every document that did not come from a source |
+| Source kind | `source_types` | Comma-separated source types such as `webdav`, `local_folder`, `s3`, `email`; `direct_upload` also matches every document that did not come from a source |
 | Added between | `created_from`, `created_to` | RFC 3339 timestamps, both inclusive. `created_from` may not be later than `created_to` |
 | Kind of paper | `document_types` | Kinds as shown on the document, separated by `\|`, e.g. `Quyết định\|Thông tư`. Capitals do not count, and accents only when the value has some: `quyet dinh` finds "Quyết định", while `Hùng` does not find "Hưng" |
 | Issued by | `correspondents` | People or organisations, separated by `\|`, compared like the kind of paper |
@@ -166,6 +166,7 @@ Filters narrow a search (or the whole library, with no query) by properties of t
 | Name | `name` | Words the file name must all contain, in any order, with or without accents |
 | Dated between | `dated_from`, `dated_to` | The date on the paper as `YYYY-MM-DD`, both inclusive. Documents without a date never match |
 | The last days | `added_within_days`, `dated_within_days` | A number of days, for a window that moves with today |
+| Due | `due_within_days` | A number of days: the [deadline](ai-analysis.md#what-readur-reads-without-a-model) of the paper is today or in the next so many days |
 
 There are no size filters, and no filters on modification or access time.
 
@@ -175,11 +176,32 @@ There are no size filters, and no filters on modification or access time.
 
 Programs reach saved filters at `/api/saved-filters` ([API reference](api-reference.md#saved-filters)), over [MCP](mcp-guide.md#saved-filters) and with `readur-cli filter`.
 
+### Rules
+
+A rule does something by itself to every document that matches a filter. **Settings → Rules** lists them; **Make a rule from it**, in the menu of a saved filter, starts one with that filter.
+
+| A rule can | Details |
+|------------|---------|
+| Add labels | A label you took off a document is not put back |
+| File in groups | The document itself stays where it is |
+| Name the document | From a template such as `{date} {type} {number} - {subject}`. What is not known is left out with the marks around it. A name you gave by hand is kept |
+| Notify you | Under the bell. With the filter **Due**, a reminder of deadlines |
+
+- A rule is applied once to each document, after its text was read (and a model, if there is one, has looked at it). What you change afterwards stays.
+- A rule is for documents added from then on, unless **Also for documents already here** is ticked. **Run for all matching documents** goes through all of them again.
+- Rules are applied in the order they were made. When two of them name a document, the later one wins.
+- When you change the deadline of a document, rules with the filter **Due** are for it again.
+- Labels, groups and names a rule gave stay when the rule is changed or deleted.
+
+The parts of a name are `{date}`, `{year}`, `{month}`, `{due}`, `{type}`, `{number}`, `{issuer}`, `{signer}`, `{subject}` and `{name}`, the name the file arrived with.
+
+Programs reach rules at `/api/rules` ([API reference](api-reference.md#rules)), over [MCP](mcp-guide.md#rules) and with `readur-cli rule`.
+
 ## Sorting and Paging
 
 Without a sort, `GET /api/search/enhanced` (and the library, when **Relevance** is chosen) orders results by relevance: full-text rank in simple, phrase and Operators mode, word similarity in fuzzy mode, with ties broken by newest first. `GET /api/search` always orders newest first unless a sort is given.
 
-- `sort_by`: `created_at`, `updated_at`, `filename`, `file_size`, `ocr_status`, `mime_type`, `ocr_confidence` or `document_date` (the date on the paper)
+- `sort_by`: `created_at`, `updated_at`, `filename`, `file_size`, `ocr_status`, `mime_type`, `ocr_confidence`, `document_date` (the date on the paper) or `due_date` (its deadline)
 - `sort_order`: `asc` or `desc` (default `desc`)
 - `limit`: results per page, 1 to 1000 (default 25)
 - `offset`: results to skip (default 0)

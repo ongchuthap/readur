@@ -1,4 +1,4 @@
-//! MCP document tools: list, get, OCR text, upload, delete and OCR retry.
+//! MCP document tools: list, get, OCR text, upload and OCR retry.
 
 use axum::http::StatusCode;
 use base64ct::{Base64, Encoding};
@@ -425,48 +425,15 @@ async fn delete_document_is_hidden_by_default() {
         "get_document_ocr_text",
         "upload_document",
         "retry_document_ocr",
+        "delete_document",
+        "restore_document",
     ] {
         assert!(
             names.contains(&tool.to_string()),
             "{tool} missing: {names:?}"
         );
     }
-    assert!(!names.contains(&"delete_document".to_string()));
-}
-
-#[tokio::test]
-async fn delete_document_works_when_enabled() {
-    let ctx =
-        TestContext::with_config(TestConfigBuilder::default().with_mcp_allow_delete(true)).await;
-    let (alice, token) = login(&ctx).await;
-    let (_, bob_token) = login(&ctx).await;
-    assert!(ctx
-        .mcp_tool_names(&token)
-        .await
-        .contains(&"delete_document".to_string()));
-    let doc = insert(&ctx, document_helpers::create_test_document(alice)).await;
-
-    let foreign = ctx
-        .mcp_call_tool(&bob_token, "delete_document", json!({ "id": doc.id }))
-        .await;
-    assert_tool_error(&foreign);
-
-    let result = ctx
-        .mcp_call_tool(&token, "delete_document", json!({ "id": doc.id }))
-        .await;
-    assert_ok(&result);
-    let gone = ctx
-        .state()
-        .db
-        .get_document_by_id(doc.id, alice, readur::models::UserRole::User)
-        .await
-        .unwrap();
-    assert!(gone.is_none());
-
-    let again = ctx
-        .mcp_call_tool(&token, "delete_document", json!({ "id": doc.id }))
-        .await;
-    assert_tool_error(&again);
+    assert!(!names.contains(&"purge_trash".to_string()));
 }
 
 #[tokio::test]

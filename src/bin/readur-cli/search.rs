@@ -45,6 +45,9 @@ pub struct Paper {
     /// Only documents that carry this date (YYYY-MM-DD) or an earlier one
     #[arg(long)]
     until: Option<String>,
+    /// Only documents with a deadline in the next this many days
+    #[arg(long)]
+    due_within: Option<u32>,
 }
 
 #[derive(Args)]
@@ -59,6 +62,39 @@ pub struct SearchArgs {
     paper: Paper,
     #[command(flatten)]
     page: Page,
+}
+
+/// Which documents a saved filter or a rule is about.
+#[derive(Args)]
+pub struct Condition {
+    /// Words to look for
+    #[arg(long, default_value = "")]
+    text: String,
+    #[command(flatten)]
+    paper: Paper,
+    /// Only documents in this group
+    #[arg(long)]
+    group: Option<String>,
+    /// Only documents with this label, by ID; repeat for several
+    #[arg(long = "label")]
+    labels: Vec<String>,
+    /// Only documents dated in the last this many days
+    #[arg(long)]
+    dated_within: Option<u32>,
+    /// Only documents added in the last this many days
+    #[arg(long)]
+    added_within: Option<u32>,
+}
+
+impl Condition {
+    pub fn json(self) -> Value {
+        let mut filters = self.paper.json();
+        filters["group_ids"] = json!(self.group.map(|g| [g]));
+        filters["label_ids"] = json!((!self.labels.is_empty()).then_some(self.labels));
+        filters["dated_within_days"] = json!(self.dated_within);
+        filters["added_within_days"] = json!(self.added_within);
+        json!({ "text": self.text, "filters": filters })
+    }
 }
 
 #[derive(Subcommand)]
@@ -78,23 +114,8 @@ pub enum FilterCommand {
         /// What to call it
         #[arg(value_name = "NAME")]
         title: String,
-        /// Words to look for
-        #[arg(long, default_value = "")]
-        text: String,
         #[command(flatten)]
-        paper: Paper,
-        /// Only documents in this group
-        #[arg(long)]
-        group: Option<String>,
-        /// Only documents with this label, by ID; repeat for several
-        #[arg(long = "label")]
-        labels: Vec<String>,
-        /// Only documents dated in the last this many days
-        #[arg(long)]
-        dated_within: Option<u32>,
-        /// Only documents added in the last this many days
-        #[arg(long)]
-        added_within: Option<u32>,
+        condition: Box<Condition>,
     },
     Rename {
         id: String,
@@ -115,23 +136,9 @@ impl Api {
                 let uri = format!("{PATH}/{id}/documents?limit={limit}&offset={offset}");
                 self.get(&uri).await
             }
-            FilterCommand::Save {
-                title,
-                text,
-                paper,
-                group,
-                labels,
-                dated_within,
-                added_within,
-            } => {
-                let mut filters = paper.json();
-                filters["group_ids"] = json!(group.map(|g| [g]));
-                filters["label_ids"] = json!((!labels.is_empty()).then_some(labels));
-                filters["dated_within_days"] = json!(dated_within);
-                filters["added_within_days"] = json!(added_within);
-                let query = json!({ "text": text, "filters": filters });
-                self.post(PATH, json!({ "name": title, "query": query }))
-                    .await
+            FilterCommand::Save { title, condition } => {
+                let filter = json!({ "name": title, "query": condition.json() });
+                self.post(PATH, filter).await
             }
             FilterCommand::Rename { id, name } => {
                 let path = format!("{PATH}/{id}");
@@ -172,6 +179,7 @@ impl Paper {
             "name": self.name,
             "dated_from": self.since,
             "dated_to": self.until,
+            "due_within_days": self.due_within,
         })
     }
 
@@ -186,6 +194,7 @@ impl Paper {
             ("name", self.name),
             ("dated_from", self.since),
             ("dated_to", self.until),
+            ("due_within_days", self.due_within.map(|d| d.to_string())),
         ]
         .into_iter()
         .filter_map(|(key, value)| Some((key, value?)))

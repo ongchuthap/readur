@@ -27,6 +27,8 @@ export * from './labelLearning';
 export * from './likeness';
 export * from './groups';
 export * from './savedFilters';
+export * from './rules';
+export * from './notifications';
 export * from './knowledge';
 export * from './parties';
 export * from './relations';

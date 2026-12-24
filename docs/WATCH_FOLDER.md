@@ -158,7 +158,7 @@ A file that is refused (its type, an empty or very large file, a damaged PDF) ge
 
 ## Deleted documents
 
-When you delete a document that came from a watch folder, its file stays in the folder but goes on your ignored-files list, so it is not imported again, also not after a restart or from another place in the folder. To have the document again, either:
+When you delete a document that came from a watch folder, its file stays in the folder but goes on your ignored-files list, so it is not imported again, also not after a restart or from another place in the folder. To have the document again, restore it from the [trash](user-guide.md#deleted-documents), which also takes the file off the list. When it is no longer there, either:
 
 - upload the file in the web interface; uploads are never checked against the list, or
 - take the entry off the list with `DELETE /api/ignored/files/{id}` (see [Ignored File Endpoints](api-reference.md#ignored-file-endpoints)). The next scan, at most `WATCH_INTERVAL_SECONDS` later, imports the file.

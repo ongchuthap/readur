@@ -65,6 +65,14 @@ Filtering helps narrow down large document collections. Filter by file type if y
 
 When you need to perform actions on several documents at once, use the checkboxes to select them. Once selected, you can delete multiple documents, add or remove labels in bulk, export a list of the selected documents, or trigger OCR reprocessing if needed. This saves significant time when organizing large numbers of documents.
 
+#### Deleted Documents
+
+A document you delete goes to the **Trash**, at the foot of the list beside your documents and in the menu on a phone. Press **Undo** in the message that follows, or open the trash later and restore it there: it comes back as it was, with its name, labels, groups, people, links, notes, recognised faces and shared links. Until then shared links to it do not work.
+
+After 30 days a document in the trash is deleted for good, with its file. The server's administrator can change the number of days with [`TRASH_DAYS`](configuration-reference.md#trash). You can also delete documents for good yourself, one at a time or by emptying the trash.
+
+Two things can keep a document from coming back whole. A label, a group or a person you deleted meanwhile stays deleted. And when you added the same file again meanwhile, the document in the trash cannot be restored beside it; delete the new one first if you want the old one back.
+
 ### Advanced Search
 
 Readur's search capabilities are designed to help you find documents quickly, even when you can't remember exact details.
@@ -83,13 +91,13 @@ The search syntax gives you powerful control when you need it. Search for `tag:i
 
 ### Sources and Synchronization
 
-Readur can automatically import documents from external storage systems, saving you from manually uploading files. This feature works with WebDAV servers (like Nextcloud or ownCloud), local folders and network mounts, and S3-compatible storage services. The process is non-destructive, meaning your original files stay exactly where they are while Readur maintains its own searchable copies.
+Readur can automatically import documents from external storage systems, saving you from manually uploading files. This feature works with WebDAV servers (like Nextcloud or ownCloud), local folders and network mounts, S3-compatible storage services, and mailboxes. The process is non-destructive, meaning your original files stay exactly where they are while Readur maintains its own searchable copies.
 
 Sources sync on schedules you configure, and Readur monitors the health of these connections to alert you if something goes wrong. The system is smart about avoiding duplicate work - it only processes new or changed files during each sync, and it integrates seamlessly with OCR processing.
 
 #### Source Types You Can Use
 
-WebDAV sources connect to cloud storage services like Nextcloud, ownCloud, or any generic WebDAV server. This is useful when your organization stores documents in a shared cloud system. Local folder sources monitor directories on your server's filesystem or mounted network drives, perfect for traditional file server setups. S3 sources work with Amazon S3 or compatible services like MinIO and DigitalOcean Spaces, giving you cloud-scale document storage.
+WebDAV sources connect to cloud storage services like Nextcloud, ownCloud, or any generic WebDAV server. This is useful when your organization stores documents in a shared cloud system. Local folder sources monitor directories on your server's filesystem or mounted network drives, perfect for traditional file server setups. S3 sources work with Amazon S3 or compatible services like MinIO and DigitalOcean Spaces, giving you cloud-scale document storage. E-mail sources read a mailbox and import the files attached to its messages; see the [e-mail guide](email-guide.md).
 
 #### Setting Up a Source
 
@@ -382,7 +390,7 @@ Large file uploads can temporarily impact performance for other users. Consider 
 ### Explore Advanced Features
 
 - [🔗 Sources Guide](sources-guide.md)  
-  Set up WebDAV, Local Folder, and S3 synchronization
+  Set up WebDAV, Local Folder, S3 and e-mail synchronization
   
 - [🔎 Advanced Search](advanced-search.md)  
   Master search modes, syntax, and optimization

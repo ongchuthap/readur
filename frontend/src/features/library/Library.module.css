@@ -147,7 +147,7 @@
     max-width: none;
   }
 
-  .chips {
+  .chips:not([data-wrap]) {
     flex-wrap: nowrap;
     max-width: calc(100% + 2 * var(--page-gutter));
     margin: 0 calc(-1 * var(--page-gutter));
@@ -156,7 +156,7 @@
     scrollbar-width: none;
   }
 
-  .chips > * {
+  .chips:not([data-wrap]) > * {
     flex: none;
     max-width: 70vw;
   }

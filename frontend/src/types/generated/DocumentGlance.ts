@@ -14,6 +14,10 @@ correspondent: string | null,
  */
 document_date: string | null, 
 /**
+ * By when it wants something done, or the day it runs out
+ */
+due_date: string | null, 
+/**
  * A photograph, not a picture of a paper
  */
 is_photo: boolean, 

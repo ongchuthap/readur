@@ -273,6 +273,7 @@ async fn merge(
     .bind(gone)
     .execute(&mut **tx)
     .await?;
+    super::trash::move_trashed_faces(tx, kept, gone).await?;
     let user_id: Uuid = sqlx::query_scalar(
         "WITH gone AS (DELETE FROM face_groups WHERE id = $2 RETURNING party_id, hidden)
          UPDATE face_groups g SET party_id = COALESCE(g.party_id, gone.party_id),
@@ -297,11 +298,13 @@ async fn merge(
     link(tx, user_id, &documents).await
 }
 
-/// Removes groups without faces.
+/// Removes groups without faces, in the library or in the trash.
 async fn tidy(tx: &mut Transaction<'_, Postgres>, user_id: Uuid) -> Result<()> {
     sqlx::query(
         "DELETE FROM face_groups g WHERE g.user_id = $1
-           AND NOT EXISTS (SELECT 1 FROM faces f WHERE f.group_id = g.id)",
+           AND NOT EXISTS (SELECT 1 FROM faces f WHERE f.group_id = g.id)
+           AND NOT EXISTS (SELECT 1 FROM trashed_rows t
+                           WHERE t.table_name = 'faces' AND t.data->>'group_id' = g.id::text)",
     )
     .bind(user_id)
     .execute(&mut **tx)
@@ -352,7 +355,11 @@ pub(super) async fn relink(
 }
 
 /// Makes the links of these photos say who is in them. What the user linked, or removed, stays.
-async fn link(tx: &mut Transaction<'_, Postgres>, user_id: Uuid, documents: &[Uuid]) -> Result<()> {
+pub(super) async fn link(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: Uuid,
+    documents: &[Uuid],
+) -> Result<()> {
     sqlx::query(
         "DELETE FROM document_parties WHERE user_id = $1 AND document_id = ANY($2) AND origin = 'face'",
     )
@@ -758,6 +765,7 @@ impl Database {
             .bind(user_id)
             .fetch_one(&mut *tx)
             .await?;
+        super::trash::forget_trashed_faces(&mut tx, user_id).await?;
         forget(&mut tx, user_id, &documents).await?;
         tx.commit().await?;
         Ok(count as u64)

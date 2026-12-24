@@ -14,6 +14,8 @@ export interface CleanupResponse {
   message: string;
   /** Missing from an older server: then nothing is known to match, and nothing may be deleted. */
   matched_count?: number;
+  deleted_documents?: string[];
+  in_trash?: boolean;
   deleted_count?: number;
   document_ids?: string[];
   documents?: CleanupDocument[];

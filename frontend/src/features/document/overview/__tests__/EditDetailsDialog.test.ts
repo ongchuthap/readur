@@ -12,6 +12,7 @@ const PROFILE: DocumentProfile = {
   correspondent: null,
   document_number: '1204/QĐ-UBND',
   document_date: null,
+  due_date: null,
   signer: null,
   language: 'vi',
   custom_metadata: { project: 'nhà', year: 2026 },
@@ -28,6 +29,7 @@ const fields = {
   document_number: '1204/QĐ-UBND',
   correspondent: '',
   document_date: '',
+  due_date: '',
   signer: '',
   language: 'vi',
 };

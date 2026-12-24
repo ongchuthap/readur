@@ -2,7 +2,7 @@
 
 mod crud;
 mod glance;
-mod helpers;
+pub(in crate::db) mod helpers;
 mod management;
 mod operations;
 mod paper_filters;

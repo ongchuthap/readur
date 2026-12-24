@@ -454,7 +454,7 @@ Administrators see and manage every user's documents; regular users only their o
 | `POST /api/documents` | user | Upload a document (multipart) and queue it for OCR |
 | `GET /api/documents/upload/options` | user | The file types and the size the caller may [upload](#upload-a-document) |
 | `GET /api/documents/{id}` | user | One document, in the format of a [List Documents](#list-documents) item |
-| `DELETE /api/documents/{id}` | user | Delete a document and its file |
+| `DELETE /api/documents/{id}` | user | Move a document to the [trash](#trash) |
 | `GET /api/documents/{id}/download` | user | The original file, as an attachment |
 | `GET /api/documents/{id}/view` | user | The original file, for display in the browser |
 | `GET /api/documents/{id}/thumbnail` | user | A small JPEG thumbnail; with `size=page` the first page or the picture, 720 pixels on its long side, or 404 when the format has none |
@@ -464,7 +464,7 @@ Administrators see and manage every user's documents; regular users only their o
 | `GET /api/documents/{id}/ocr/retry/history` | user | Earlier OCR retries of a document |
 | `POST /api/documents/{id}/ocr/stop` | user | Cancel a document's queued or running OCR |
 | `GET /api/documents/{id}/debug` | user | Processing details for troubleshooting a document |
-| `GET /api/documents/{id}/validate` | user | Check that the stored file and the database record agree |
+| `GET /api/documents/{id}/validate` | user | Check one document as the [library check](#library-check) does, and that its OCR status and text agree |
 | `GET /api/documents/duplicates` | user | Groups of documents with identical content (`limit`, `offset`) |
 | `GET /api/documents/duplicates/near` | user | Pairs of documents that [may be one paper stored twice](similar-documents.md) and nobody decided on: `pairs` with `first`, `second` and `likeness` (0 to 1), `total`, and how many documents are `pending`. `limit` (1 to 100, default 25) and `offset` |
 | `PUT /api/documents/duplicates/near` | user | Say what a pair is: `{"first_id", "second_id", "decision"}` with `decision` `same` or `different`. It is not listed again, and nothing is deleted |
@@ -472,7 +472,7 @@ Administrators see and manage every user's documents; regular users only their o
 | `GET /api/documents/failed` | user | Documents that failed processing (`limit`, `offset`, `stage`, `reason`) |
 | `GET /api/documents/failed/ocr` | user | Documents whose OCR failed, with failure details (`limit`, `offset`) |
 | `GET /api/documents/failed/{id}/view` | user | The file of a failed document, for display |
-| `POST /api/documents/bulk/delete` | user | Delete several documents (`{"document_ids": [...]}`) |
+| `POST /api/documents/bulk/delete` | user | Move several documents to the [trash](#trash) (`{"document_ids": [...]}`) |
 | `DELETE /api/documents/cleanup/low/confidence` | user | Delete (or with `preview_only`, list) documents whose OCR confidence is at most `max_confidence`. Photos are left alone; the preview gives `matched_count` and all `document_ids` |
 | `DELETE /api/documents/cleanup/failed/ocr` | user | Delete documents whose OCR failed, or with `{"preview_only": true}` only list them |
 | `GET /api/documents/ocr/stats` | user | OCR counts for the user's documents |
@@ -492,7 +492,7 @@ The two cleanup endpoints act on the caller's own documents, administrators incl
 |-----------|------|---------|-------------|
 | `limit` | integer | `25` | Page size, at most 100 (larger values are clamped) |
 | `offset` | integer | `0` | Number of documents to skip (negative reads as 0) |
-| `sort_by` | string | `created_at` | `created_at`, `updated_at`, `filename`, `file_size`, `ocr_status`, `mime_type`, `ocr_confidence` or `document_date` (the date on the paper) |
+| `sort_by` | string | `created_at` | `created_at`, `updated_at`, `filename`, `file_size`, `ocr_status`, `mime_type`, `ocr_confidence`, `document_date` (the date on the paper) or `due_date` (its deadline) |
 | `sort_order` | string | `desc` | `asc` or `desc` |
 | `ocr_status` | string | | `pending`, `processing`, `completed` or `failed` |
 | `mime_types` | comma-separated strings | | Documents of any of these MIME types |
@@ -513,6 +513,7 @@ The two cleanup endpoints act on the caller's own documents, administrators incl
 | `file_types` | comma-separated strings | | Documents of any of these families of formats: `pdf`, `image`, `office`, `text`, `other` |
 | `added_within_days` | integer | | Documents added in the last this many days |
 | `dated_within_days` | integer | | Documents dated in the last this many days, up to today |
+| `due_within_days` | integer | | Documents with a deadline from today to this many days from now |
 
 Filters combine with AND. An unknown `sort_by` or `ocr_status`, `created_from` later than `created_to`, `dated_from` later than `dated_to`, or a `document_number` or `name` without a letter or digit gets `400 Bad Request`.
 
@@ -549,6 +550,7 @@ Authorization: Bearer <token>
         "document_type": null,
         "correspondent": null,
         "document_date": null,
+        "due_date": null,
         "is_photo": false,
         "width": null,
         "height": null,
@@ -706,6 +708,8 @@ DELETE /api/documents/{id}
 Authorization: Bearer <token>
 ```
 
+The document goes to the [trash](#trash), from where it can be restored; on a server with `TRASH_DAYS=0` it is deleted for good with its files.
+
 **Response:** `204 No Content`, or `404 Not Found` when the document does not exist or belongs to another user. A document that a source sync or a watch folder imported is also put on its owner's [ignored list](#ignored-file-endpoints), so the next sync or scan does not import it again.
 
 
@@ -732,7 +736,7 @@ All search endpoints only see the documents the caller may see (their own; admin
 | `offset` | integer | `0` | Number of results to skip |
 | `include_snippets` | boolean | `true` | Return snippets (enhanced search only) |
 | `snippet_length` | integer | `200` | Approximate snippet size in bytes, 1 to 2000; any other value is a `400 Bad Request` (the MCP search tool answers it with a tool error) |
-| `sort_by` | string | relevance | `created_at`, `updated_at`, `filename`, `file_size`, `ocr_status`, `mime_type`, `ocr_confidence` or `document_date` (the date on the paper). Without it, enhanced search orders by relevance and `GET /api/search` newest first |
+| `sort_by` | string | relevance | `created_at`, `updated_at`, `filename`, `file_size`, `ocr_status`, `mime_type`, `ocr_confidence`, `document_date` (the date on the paper) or `due_date` (its deadline). Without it, enhanced search orders by relevance and `GET /api/search` newest first |
 | `sort_order` | string | `desc` | `asc` or `desc` |
 | `tags` | comma-separated strings | | Documents carrying any label with one of these names |
 | `mime_types` | comma-separated strings | | Documents of any of these MIME types |
@@ -753,6 +757,7 @@ All search endpoints only see the documents the caller may see (their own; admin
 | `file_types` | comma-separated strings | | Documents of any of these families of formats: `pdf`, `image`, `office`, `text`, `other` |
 | `added_within_days` | integer | | Documents added in the last this many days |
 | `dated_within_days` | integer | | Documents dated in the last this many days, up to today |
+| `due_within_days` | integer | | Documents with a deadline from today to this many days from now |
 
 Filters combine with AND. A query that is too short or too long, an out-of-range `limit`, `offset` or `snippet_length`, an unknown `search_mode`, `sort_by` or `ocr_status`, `created_from` later than `created_to`, `dated_from` later than `dated_to`, or a `document_number` or `name` without a letter or digit is a `400 Bad Request`. Errors have the usual [error body](#errors). `GET /api/search` gives them specific codes such as `SEARCH_QUERY_TOO_SHORT`.
 
@@ -815,6 +820,7 @@ Search in any mode, ranked by relevance (`search_rank`; in fuzzy mode the pg_trg
         "document_type": null,
         "correspondent": null,
         "document_date": null,
+        "due_date": null,
         "is_photo": false,
         "width": null,
         "height": null,
@@ -1017,6 +1023,64 @@ Filters kept under a name: groups that fill themselves ([guide](advanced-search.
   }
 }
 ```
+
+### Rules
+
+What is done by itself to documents that match a filter ([guide](advanced-search.md#rules)). Every user has their own, at most 100.
+
+| Endpoint | Access | What it does |
+|----------|--------|--------------|
+| `GET /api/rules` | user | Every rule in the order they are applied, with `applied_count`, `last_applied_at` and whether it is `running` through all documents |
+| `POST /api/rules` | user | Make one: `{"name", "query", "actions"}`, and optionally `existing` and `enabled`. A name in use gets `409 Conflict` |
+| `POST /api/rules/preview` | user | Try out a `query` and optionally a name template (`rename`): `document_count` and up to five `examples` with the name each would get. Changes nothing |
+| `PUT /api/rules/{id}` | user | Change any of these; `query` and `actions` are replaced as a whole |
+| `DELETE /api/rules/{id}` | user | Forget it; what it did stays |
+| `POST /api/rules/{id}/run` | user | Go through every document that matches now, in the background. Answers `202 Accepted` |
+
+`query` is that of a [saved filter](#saved-filters). `actions` needs at least one of `label_ids`, `group_ids`, `rename` and `notify`:
+
+```json
+{
+  "name": "Hóa đơn điện",
+  "query": { "text": "tiền điện", "filters": { "document_types": ["Hóa đơn"] } },
+  "actions": {
+    "label_ids": ["6f1b2c34-5d6e-4f70-8a9b-0c1d2e3f4a5b"],
+    "rename": "{date} {type} - {issuer}"
+  },
+  "existing": true
+}
+```
+
+### Trash
+
+Deleted documents, which can be [restored](user-guide.md#deleted-documents) until the server deletes them for good (`TRASH_DAYS`). Bulk deletion and the clean-ups answer with `in_trash`, which tells whether what they deleted can be restored.
+
+| Endpoint | Access | What it does |
+|----------|--------|--------------|
+| `GET /api/trash` | user | The caller's deleted documents, last deleted first: `documents` with `id`, `name`, `file_size`, `deleted_at`, `purge_at` and `reason`, their `total` and `total_size`, and `keep_days`. `limit` (1 to 1000, default 50), `offset` |
+| `POST /api/trash/{id}/restore` | user | Bring a document back as it was. `409 Conflict`, naming the other one, when the same file is in the library |
+| `POST /api/trash/restore` | user | Bring several back: `{"ids": [...]}`, at most 1000. Answers `restored`, and `failed` with the reason for each |
+| `DELETE /api/trash/{id}` | user | Delete one for good, files included |
+| `POST /api/trash/purge` | user | Delete several for good: `{"ids": [...]}`, at most 1000 |
+| `DELETE /api/trash` | user | Empty the trash |
+
+`left_out` in the answer to a restore counts what could not come back because the thing it belongs to is gone, such as a label deleted meanwhile. An administrator lists or empties everyone's trash with `?all_users=true`, and can restore or purge any document by its ID.
+
+### Library Check
+
+Whether every stored file is there and [as it was received](backup-recovery.md#checking-the-stored-files).
+
+| Endpoint | Access | What it does |
+|----------|--------|--------------|
+| `GET /api/library/check` | user | The check that is running or the last one (`run`, with `state`, `files_checked` of `files_total`, `files_skipped`, `bytes_read` and `pictures_made`), and how many files are `missing`, `damaged` and `left_over` now |
+| `POST /api/library/check` | admin | Start a check: `202 Accepted`. `{"read_everything": true}` also reads files in a bucket. `409 Conflict` when one is running |
+| `DELETE /api/library/check` | admin | Stop the check that is running; what it found stays |
+| `GET /api/library/findings` | user | What is wrong now, with the document of each file. `kind` (`missing`, `damaged` or `left_over`), `limit` (1 to 1000, default 50), `offset` |
+| `POST /api/library/findings/{id}/file` | user | Put the same file back, as the multipart field `file`. Another content gets `400 Bad Request` |
+| `POST /api/library/findings/{id}/accept` | user | Take a damaged file as it is from now on |
+| `POST /api/library/left-over/remove` | admin | Delete files left over: `{"ids": [...]}`, at most 1000. Answers how many were `removed`, and `kept` because they are in use or new |
+
+Users see findings about their own documents, administrators everyone's and the files left over.
 
 ### Knowledge and AI Analysis Endpoints
 
@@ -1329,6 +1393,7 @@ Readur notifies users about finished syncs, OCR results and similar events.
 | `POST /api/notifications/{id}/read` | user | Mark one notification read |
 | `POST /api/notifications/read/all` | user | Mark all notifications read |
 | `DELETE /api/notifications/{id}` | user | Delete a notification |
+| `DELETE /api/notifications` | user | Delete all of the user's notifications |
 
 #### Notification Summary
 
@@ -1361,7 +1426,7 @@ Authorization: Bearer <token>
 
 ### Source Endpoints
 
-Sources import documents from a WebDAV server, an S3 bucket or a folder on the server (see the [Sources Guide](sources-guide.md)). Responses never include stored secrets: in the returned `config`, WebDAV sources report `has_password` and S3 sources `has_secret_access_key` instead. When updating a source, omit the password or secret access key, or send an empty string, to keep the stored value. Local folder sources must lie inside `LOCAL_SOURCE_ALLOWED_PATHS` when it is set; when it is not, only administrators may create them.
+Sources import documents from a WebDAV server, an S3 bucket, a mailbox or a folder on the server (see the [Sources Guide](sources-guide.md)). Responses never include stored secrets: in the returned `config`, WebDAV and e-mail sources report `has_password` and S3 sources `has_secret_access_key` instead. When updating a source, omit the password or secret access key, or send an empty string, to keep the stored value. Local folder sources must lie inside `LOCAL_SOURCE_ALLOWED_PATHS` when it is set; when it is not, only administrators may create them.
 
 | Endpoint | Access | What it does |
 |----------|--------|--------------|
@@ -1409,7 +1474,7 @@ Content-Type: application/json
 }
 ```
 
-`source_type` is `webdav`, `s3` or `local_folder`, and `config` takes that type's fields (the OpenAPI schemas `WebDAVSourceConfig`, `S3SourceConfig` and `LocalFolderSourceConfig`).
+`source_type` is `webdav`, `s3`, `local_folder` or `email`, and `config` takes that type's fields (the OpenAPI schemas `WebDAVSourceConfig`, `S3SourceConfig`, `LocalFolderSourceConfig` and `EmailSourceConfig`).
 
 **Response:** `201 Created`
 ```json
@@ -1446,11 +1511,30 @@ Content-Type: application/json
 }
 ```
 
-An invalid configuration gets `400 Bad Request`, and a name the user already uses `409 Conflict`. The name is trimmed and must be 1 to 255 characters. WebDAV sources need `server_url`, `username` and at least one watch folder (`server_type`, when sent, is `nextcloud`, `owncloud` or `generic`); S3 sources need `bucket_name`, `access_key_id`, `secret_access_key` and at least one watch folder. `watch_folders` holds at most 100 entries of at most 1024 characters each, and `file_extensions` at most 100 of at most 32 characters. With `auto_sync` on, `sync_interval_minutes` must be 15 to 1440. Configuration keys the source type does not define are dropped, not stored.
+An invalid configuration gets `400 Bad Request`, and a name the user already uses `409 Conflict`. The name is trimmed and must be 1 to 255 characters. WebDAV sources need `server_url`, `username` and at least one watch folder (`server_type`, when sent, is `nextcloud`, `owncloud` or `generic`); S3 sources need `bucket_name`, `access_key_id`, `secret_access_key` and at least one watch folder; e-mail sources need `host`, `username` and `password`, and everything else has a default (see [E-mail sources](#e-mail-sources)). `watch_folders` holds at most 100 entries of at most 1024 characters each, and `file_extensions` at most 100 of at most 32 characters. With `auto_sync` on, `sync_interval_minutes` must be 15 to 1440. Configuration keys the source type does not define are dropped, not stored.
+
+#### E-mail Sources
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `host`, `port` | -, `993` | The IMAP server |
+| `encryption` | `tls` | `tls`, `starttls` or `none` |
+| `username`, `password` | - | The password is stored encrypted |
+| `watch_folders` | `["INBOX"]` | The mail folders to read, without the folders inside them; names of at most 255 characters |
+| `from_contains`, `subject_contains` | `[]` | One of these must be in the sender (name or address) and the subject; accents and case do not matter |
+| `file_patterns`, `exclude_patterns` | `[]` | Names of files to take and to leave out, with `*` and `?` |
+| `max_age_days` | `30` | How far the first sync looks back, up to 3650 days; `0` for the whole mailbox |
+| `min_image_kb` | `20` | Smaller pictures are left out |
+| `inline_images` | `false` | Also take the pictures shown in the text |
+| `after_import` | `nothing` | `nothing`, `mark_read` or `move`, for messages whose files were taken |
+| `move_to_folder` | `null` | Where `move` moves them |
+| `auto_sync`, `sync_interval_minutes` | `false`, `60` | As for the other types |
+
+Testing the connection of an e-mail source also returns the `folders` of the mailbox and, when it fails, a `code`: `unreachable`, `address_not_allowed`, `timeout`, `certificate`, `tls`, `no_starttls`, `wrong_password`, `app_password`, `passwords_off`, `needs_encryption`, `folder_missing`, `dropped`, `unreadable` or `refused`. See the [e-mail guide](email-guide.md).
 
 ### Source Error and WebDAV Endpoints
 
-Folders and files a source could not read are recorded as scan failures, which back off before being retried automatically. The three `/api/webdav/sync/` endpoints run the WebDAV sync configured in the user's settings, which predates sources.
+Folders, files and messages a source could not read are recorded as scan failures, which back off before being retried automatically. The three `/api/webdav/sync/` endpoints run the WebDAV sync configured in the user's settings, which predates sources.
 
 | Endpoint | Access | What it does |
 |----------|--------|--------------|
@@ -1476,7 +1560,7 @@ Folders and files a source could not read are recorded as scan failures, which b
 
 ### Ignored File Endpoints
 
-The ignored list holds files a user deleted after a source sync or a watch folder imported them (`source_type` is `watch_folder` for the latter). Deleting such a document (one at a time, in bulk, or with the low-confidence and failed-OCR clean-ups) adds an entry with the file's content hash, path, source type, source id (`source_identifier`) and the reason. From then on the user's automatic ingestion (source syncs, watch folders, batch import) skips that content; uploads are never checked. Taking an entry off the list lets the next sync or scan import the file again. Deleting an uploaded document adds nothing.
+The ignored list holds files a user deleted after a source sync or a watch folder imported them (`source_type` is `watch_folder` for the latter). Deleting such a document (one at a time, in bulk, or with the low-confidence and failed-OCR clean-ups) adds an entry with the file's content hash, path, source type, source id (`source_identifier`) and the reason. From then on the user's automatic ingestion (source syncs, watch folders, batch import) skips that content; uploads are never checked. Taking an entry off the list lets the next sync or scan import the file again; restoring the document from the [trash](#trash) takes it off too. Deleting an uploaded document adds nothing.
 
 | Endpoint | Access | What it does |
 |----------|--------|--------------|

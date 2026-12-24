@@ -32,6 +32,7 @@ const Photos = lazy(() => import('../features/photos'));
 const Map = lazy(() => import('../features/map'));
 const Contacts = lazy(() => import('../features/parties/Contacts'));
 const Relations = lazy(() => import('../features/relations/RelationsPage'));
+const Trash = lazy(() => import('../features/trash/TrashPage'));
 const Settings = lazy(() => import('../features/settings'));
 const Login = lazy(() => import('../features/auth/LoginRoute'));
 const Callback = lazy(() => import('../features/auth/CallbackRoute'));
@@ -99,6 +100,7 @@ export function AppRoutes() {
         <Route path="/documents" element={<Library />} />
         <Route path="/documents/:id" element={<DocumentRedirect />} />
         <Route path="/search" element={<SearchEntry />} />
+        <Route path="/trash" element={<Trash />} />
         <Route path="/intake" element={<Intake />} />
         <Route path="/sources" element={<Sources />} />
         <Route path="/photos" element={<Photos />} />

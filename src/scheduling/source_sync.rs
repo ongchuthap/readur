@@ -13,6 +13,8 @@ use crate::{
 
 #[path = "source_sync_backends.rs"]
 mod backends;
+#[path = "source_sync_email.rs"]
+mod email;
 #[path = "source_sync_pipeline.rs"]
 mod pipeline;
 pub use pipeline::PipelineRun;
@@ -59,6 +61,9 @@ pub struct SyncOutcome {
     /// listing failed; their files are missing from this run and the
     /// directory is rescanned next time.
     pub directories_failed: usize,
+    /// E-mail messages whose attachments are stored but that could not be
+    /// marked as read or moved; that is tried again next run.
+    pub not_finished: usize,
     /// The first folder or file error, for the source's `last_error`.
     pub first_error: Option<String>,
     /// Total size of the discovered files.
@@ -70,7 +75,10 @@ pub struct SyncOutcome {
 impl SyncOutcome {
     /// Nothing failed (a cancelled run can still be clean).
     pub fn is_clean(&self) -> bool {
-        self.failed == 0 && self.folders_failed == 0 && self.directories_failed == 0
+        self.failed == 0
+            && self.folders_failed == 0
+            && self.directories_failed == 0
+            && self.not_finished == 0
     }
 
     /// Files discovered this run that were neither ingested nor skipped.
@@ -102,6 +110,12 @@ impl SyncOutcome {
             parts.push(format!(
                 "{} of {} files failed",
                 self.failed, self.discovered
+            ));
+        }
+        if self.not_finished > 0 {
+            parts.push(format!(
+                "{} messages could not be marked as read or moved",
+                self.not_finished
             ));
         }
         let mut summary = parts.join("; ");
@@ -271,6 +285,10 @@ impl SourceSyncService {
             }
             SourceType::S3 => {
                 self.sync_s3_source(source, enable_background_ocr, cancellation_token, progress)
+                    .await
+            }
+            SourceType::Email => {
+                self.sync_email_source(source, enable_background_ocr, cancellation_token, progress)
                     .await
             }
         }

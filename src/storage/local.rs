@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 use tokio::fs;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use tokio::sync::RwLock;
 use tracing::{debug, error, info, warn};
 use uuid::Uuid;
@@ -24,7 +24,7 @@ const WRITING_PREFIX: &str = ".writing-";
 pub struct LocalStorageBackend {
     upload_path: String,
     /// Cache for resolved file paths to reduce filesystem calls
-    path_cache: Arc<RwLock<HashMap<String, Option<String>>>>,
+    path_cache: Arc<RwLock<HashMap<String, String>>>,
 }
 
 impl LocalStorageBackend {
@@ -71,20 +71,12 @@ impl LocalStorageBackend {
         // Check cache first
         {
             let cache = self.path_cache.read().await;
-            if let Some(cached_result) = cache.get(file_path) {
-                return match cached_result {
-                    Some(resolved_path) => {
-                        debug!(
-                            "Cache hit for file path: {} -> {}",
-                            file_path, resolved_path
-                        );
-                        Ok(resolved_path.clone())
-                    }
-                    None => {
-                        debug!("Cache hit for non-existent file: {}", file_path);
-                        Err(anyhow::anyhow!("File not found: {} (cached)", file_path))
-                    }
-                };
+            if let Some(resolved_path) = cache.get(file_path) {
+                debug!(
+                    "Cache hit for file path: {} -> {}",
+                    file_path, resolved_path
+                );
+                return Ok(resolved_path.clone());
             }
         }
 
@@ -109,10 +101,10 @@ impl LocalStorageBackend {
             }
         }
 
-        // Cache the result
-        {
+        // Only what was found: a missing file may be put back any time.
+        if let Some(found) = &found_path {
             let mut cache = self.path_cache.write().await;
-            cache.insert(file_path.to_string(), found_path.clone());
+            cache.insert(file_path.to_string(), found.clone());
 
             // Prevent cache from growing too large
             if cache.len() > 10000 {
@@ -378,6 +370,15 @@ pub(crate) async fn write_durably(path: &Path, data: &[u8]) -> std::io::Result<(
     Ok(())
 }
 
+/// `len` bytes of a file from `offset` on, fewer at its end.
+pub(crate) async fn read_part(path: &str, offset: u64, len: u64) -> std::io::Result<Vec<u8>> {
+    let mut file = fs::File::open(path).await?;
+    file.seek(std::io::SeekFrom::Start(offset)).await?;
+    let mut part = Vec::new();
+    file.take(len).read_to_end(&mut part).await?;
+    Ok(part)
+}
+
 /// Removes what [`write_durably`] left in `folder` when the server was cut off
 /// in the middle. Another process may be writing there now, so only files that
 /// have been lying for a day go.
@@ -592,6 +593,33 @@ impl StorageBackend for LocalStorageBackend {
 
         let file = fs::File::open(&resolved_path).await?;
         Ok(read_limited(file, max_bytes).await?)
+    }
+
+    async fn file_size(&self, path: &str) -> Result<Option<u64>> {
+        let sanitized_path = validate_and_sanitize_path(path)?;
+        let Ok(resolved_path) = self.resolve_file_path(&sanitized_path).await else {
+            return Ok(None);
+        };
+        validate_path_within_base(&resolved_path, &self.upload_path)?;
+        match fs::metadata(&resolved_path).await {
+            Ok(metadata) => Ok(Some(metadata.len())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    async fn read_range(&self, path: &str, offset: u64, len: u64) -> Result<Vec<u8>> {
+        let sanitized_path = validate_and_sanitize_path(path)?;
+        let resolved_path = self.resolve_file_path(&sanitized_path).await?;
+        validate_path_within_base(&resolved_path, &self.upload_path)?;
+        Ok(read_part(&resolved_path, offset, len).await?)
+    }
+
+    async fn overwrite(&self, path: &str, data: &[u8]) -> Result<()> {
+        let sanitized_path = validate_and_sanitize_path(path)?;
+        let resolved_path = self.resolve_file_path(&sanitized_path).await?;
+        validate_path_within_base(&resolved_path, &self.upload_path)?;
+        Ok(write_durably(Path::new(&resolved_path), data).await?)
     }
 
     async fn delete_document_files(

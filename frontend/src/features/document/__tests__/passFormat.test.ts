@@ -30,6 +30,8 @@ describe('sourceLabel', () => {
     ['s3', 'S3'],
     ['local_folder', 'Local folder'],
     ['batch_ingest', 'Batch import'],
+    ['source_sync', 'Connection'],
+    ['watch_folder', 'Watch folder'],
     ['some_new_kind', 'Some new kind'],
   ])('%s -> %s', (type, label) => {
     expect(sourceLabel(type, t)).toBe(label);

@@ -16,6 +16,9 @@ export interface MetadataDisplayProps {
  */
 const UNRELIABLE = new Set(['page_count']);
 
+/** The document tells these itself, right above. */
+const TOLD_ELSEWHERE = new Set(['source_path']);
+
 const DATE_HINTS = ['date', 'time', 'created', 'modified'];
 
 const ACRONYMS = new Set(['pdf', 'id', 'url', 'exif', 'gps', 'dpi', 'iso', 'ocr', 'mime']);
@@ -31,6 +34,16 @@ export function formatKeyName(key: string): string {
   const sentence = words.join(' ');
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }
+
+/** What a document that came by e-mail knows of its message; the server writes these keys. */
+const EMAIL_KEYS: Readonly<Record<string, string>> = {
+  email_sender: 'Sender',
+  email_address: 'Address',
+  email_subject: 'Subject',
+  email_date: 'Sent',
+  email_folder: 'Mail folder',
+  email_message_id: 'Message ID',
+};
 
 function MetadataValue({ name, value }: { name: string; value: unknown }): ReactNode {
   const { t, i18n } = useTranslation();
@@ -66,7 +79,9 @@ function MetadataValue({ name, value }: { name: string; value: unknown }): React
 export function MetadataDisplay({ metadata, title, compact = false }: MetadataDisplayProps) {
   const { t } = useTranslation();
   if (!metadata || typeof metadata !== 'object') return null;
-  const entries = Object.entries(metadata as Record<string, unknown>).filter(([key]) => !UNRELIABLE.has(key));
+  const entries = Object.entries(metadata as Record<string, unknown>).filter(
+    ([key]) => !UNRELIABLE.has(key) && !TOLD_ELSEWHERE.has(key),
+  );
   if (entries.length === 0) return null;
   const heading = title ?? t('document.details.sourceMetadata', 'Source metadata');
 
@@ -74,7 +89,9 @@ export function MetadataDisplay({ metadata, title, compact = false }: MetadataDi
     <dl className={styles.grid}>
       {entries.map(([key, value]) => (
         <div key={key} className={styles.row}>
-          <dt className={styles.term}>{formatKeyName(key)}</dt>
+          <dt className={styles.term}>
+            {EMAIL_KEYS[key] ? t(`emailSource.metadata.${key}`, EMAIL_KEYS[key]) : formatKeyName(key)}
+          </dt>
           <dd className={styles.value}>
             <MetadataValue name={key} value={value} />
           </dd>

@@ -16,7 +16,7 @@ You can check our docs at [readur.app](https://readur.app).
 | 🔍 **Advanced OCR**          | Automatic text extraction using Tesseract, small models for Vietnamese and Office document parsing                                 | [OCR Optimization](https://readur.app/dev/OCR_OPTIMIZATION_GUIDE/)                                                |
 | 🌍 **Multi-Language OCR**    | Process documents in multiple languages simultaneously with automatic language detection                                  | [Multi-Language OCR Guide](https://readur.app/multi-language-ocr-guide/)                                          |
 | 🔎 **Powerful Search**       | PostgreSQL full-text search with multiple modes (simple, phrase, fuzzy, boolean)                                          | [Advanced Search Guide](https://readur.app/advanced-search/)                                                      |
-| 🔗 **Multi-Source Sync**     | WebDAV, Local Folders, and S3-compatible storage integration                                                              | [Sources Guide](https://readur.app/sources-guide/), [S3 Storage Guide](https://readur.app/s3-storage-guide/) |
+| 🔗 **Multi-Source Sync**     | WebDAV, Local Folders, S3-compatible storage and mailboxes                                                                | [Sources Guide](https://readur.app/sources-guide/), [S3 Storage Guide](https://readur.app/s3-storage-guide/), [E-mail](docs/email-guide.md) |
 | 🏷️ **Labels & Organization** | Per-user tagging system with colour-coding                                                                              | [Labels & Organization](https://readur.app/labels-and-organization/)                                              |
 | 👁️ **Folder Monitoring**     | Non-destructive file watching with intelligent sync scheduling                                                            | [Watch Folder Guide](https://readur.app/WATCH_FOLDER/)                                                            |
 | 📊 **Health Monitoring**     | Proactive source validation and system health tracking                                                                    | [Health Monitoring Guide](https://readur.app/health-monitoring-guide/)                                            |
@@ -24,6 +24,9 @@ You can check our docs at [readur.app](https://readur.app).
 | 🧠 **AI Analysis & Groups**   | Names, summarises, labels and links documents with a local or cloud model; nested groups of shortcuts to one original    | [AI Analysis Guide](docs/ai-analysis.md)                                                                               |
 | 👥 **People & Organisations** | A record of everyone your documents concern, from birth to death anniversary, with facts traced to their source document   | [People and Organisations](docs/people-and-organisations.md)                                                           |
 | 📷 **Photos & Map**           | A photo library with faces recognised on your own server, and a map of photos and addresses                               | [Photos and Map](docs/photos-and-map.md)                                                                               |
+| 📜 **Reads Official Papers** | Finds the type, number, issuer, signer, date and deadline of a paper by itself, to filter by, save as a filter and act on with rules | [Advanced Search](docs/advanced-search.md) |
+| 🏷️ **Learns Your Labels**     | A small model on your own server suggests labels from those you gave, and finds similar and doubly scanned papers           | [Labels](docs/labels-and-organization.md#labels-readur-learns), [Similar Documents](docs/similar-documents.md) |
+| 🗑️ **Trash & Library Check**  | Deleted documents come back whole for 30 days, and every stored file is checked for being there and unchanged               | [User Guide](docs/user-guide.md#deleted-documents), [Backup](docs/backup-recovery.md) |
 | 🤖 **AI Assistants (MCP)**   | Built-in Model Context Protocol endpoint so Claude and other assistants can search, read, upload and label your documents | [AI Assistants Guide](https://readur.app/mcp-guide/)                                                              |
 | 🔌 **Swagger UI**            | Built-in interactive API documentation accessible from your profile menu                                                  | [Swagger UI Guide](https://readur.app/swagger-ui-guide/)                                                          |
 | 🎨 **Modern UI**             | React frontend built on React Aria Components, with responsive design                                                     | [User Guide](https://readur.app/user-guide/)                                                                      |
@@ -79,7 +82,7 @@ docker compose exec readur /app/readur reset-admin-password
 
 ### Core Features
 
-- [🔗 Sources Guide](https://readur.app/sources-guide/) - WebDAV, Local Folders, and S3 integration
+- [🔗 Sources Guide](https://readur.app/sources-guide/) - WebDAV, Local Folders, S3 and e-mail integration
 - [☁️ S3 Storage Guide](https://readur.app/s3-storage-guide/) - Complete S3 and S3-compatible storage setup
 - [👥 User Management](https://readur.app/user-management-guide/) - Authentication, roles, and administration
 - [🏷️ Labels & Organization](https://readur.app/labels-and-organization/) - Document tagging and categorization

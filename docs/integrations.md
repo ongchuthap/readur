@@ -8,7 +8,7 @@ This page lists the ways Readur connects to other systems and links to the detai
 | MCP endpoint | AI assistants (Claude Code, Claude Desktop and other MCP clients) | [AI Assistants (MCP)](mcp-guide.md) |
 | OpenID Connect | Single sign-on through your identity provider | [OIDC Setup](oidc-setup.md) |
 | S3 storage | Keeping document files in an S3 or S3-compatible bucket | [S3 Storage Guide](s3-storage-guide.md) |
-| Sources | Importing documents from WebDAV servers, S3 buckets and server folders | [Sources Guide](sources-guide.md) |
+| Sources | Importing documents from WebDAV servers, S3 buckets, mailboxes and server folders | [Sources Guide](sources-guide.md), [E-mail](email-guide.md) |
 | Watch folders | Importing files dropped into a directory | [Watch Folder](WATCH_FOLDER.md) |
 | Prometheus | Metrics scraping at `/metrics` | [Health Monitoring](health-monitoring-guide.md) |
 | Reverse proxies | HTTPS, a public hostname, load balancing | [Reverse Proxy](REVERSE_PROXY.md) |

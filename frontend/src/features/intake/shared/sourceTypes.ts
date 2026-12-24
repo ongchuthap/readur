@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { SourceType } from '../../../types/generated';
 
-export const SOURCE_TYPES: readonly SourceType[] = ['webdav', 'local_folder', 's3'];
+export const SOURCE_TYPES: readonly SourceType[] = ['webdav', 'local_folder', 's3', 'email'];
 
 export function isSourceType(value: unknown): value is SourceType {
   return typeof value === 'string' && (SOURCE_TYPES as readonly string[]).includes(value);
@@ -16,6 +16,8 @@ export function sourceTypeLabel(t: TFunction, type?: string | null): string {
       return t('intake.sourceType.local_folder', 'Local folder');
     case 's3':
       return t('intake.sourceType.s3', 'S3');
+    case 'email':
+      return t('intake.sourceType.email', 'Mailbox');
     default:
       return type || t('intake.sourceType.unknown', 'Unknown');
   }
@@ -33,7 +35,7 @@ export function ignoredFilesHref(source: { id: string; name: string; source_type
 }
 
 /** The kind `sourceHue` expects for a connection's type. */
-export function kindOfSourceType(type?: string | null): 'webdav' | 's3' | 'local' | undefined {
-  if (type === 'webdav' || type === 's3') return type;
+export function kindOfSourceType(type?: string | null): 'webdav' | 's3' | 'email' | 'local' | undefined {
+  if (type === 'webdav' || type === 's3' || type === 'email') return type;
   return type === 'local_folder' ? 'local' : undefined;
 }

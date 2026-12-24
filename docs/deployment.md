@@ -217,7 +217,7 @@ services:
 
 Readur only reads the watch folder, so it can be mounted read-only (`:ro`). See [Watch Folder](WATCH_FOLDER.md) for details.
 
-For WebDAV servers (Nextcloud, ownCloud), S3 buckets or server folders, a [source](sources-guide.md) is usually a better fit than a mounted watch folder. To store documents in S3 instead of `/app/uploads`, see the [S3 Storage Guide](s3-storage-guide.md).
+For WebDAV servers (Nextcloud, ownCloud), S3 buckets, mailboxes or server folders, a [source](sources-guide.md) is usually a better fit than a mounted watch folder. To store documents in S3 instead of `/app/uploads`, see the [S3 Storage Guide](s3-storage-guide.md).
 
 ## SSL/HTTPS Setup
 

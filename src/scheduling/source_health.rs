@@ -88,6 +88,20 @@ impl SourceScheduler {
                     }));
                 }
             }
+            crate::models::SourceType::Email => {
+                if let Err(e) = source_connectivity::check_email(source, state).await {
+                    validation_score -= 25;
+                    if validation_status == "healthy" {
+                        validation_status = "warning";
+                    }
+                    validation_issues.push(serde_json::json!({
+                        "type": "connectivity",
+                        "severity": "warning",
+                        "message": format!("E-mail connectivity issue: {}", e),
+                        "recommendation": "Check the mail server, the password and the folders"
+                    }));
+                }
+            }
         }
 
         // 3. Sync pattern analysis
@@ -195,7 +209,8 @@ impl SourceScheduler {
 
     fn validate_source_config_static(source: &crate::models::Source) -> Result<(), String> {
         use crate::models::{
-            LocalFolderSourceConfig, S3SourceConfig, SourceType, WebDAVSourceConfig,
+            EmailSourceConfig, LocalFolderSourceConfig, S3SourceConfig, SourceType,
+            WebDAVSourceConfig,
         };
 
         match source.source_type {
@@ -227,6 +242,11 @@ impl SourceScheduler {
                     serde_json::from_value(source.config.clone()).map_err(|e| {
                         format!("Failed to parse Local Folder configuration: {}", e)
                     })?;
+                Ok(())
+            }
+            SourceType::Email => {
+                let _config: EmailSourceConfig = serde_json::from_value(source.config.clone())
+                    .map_err(|e| format!("Failed to parse e-mail configuration: {}", e))?;
                 Ok(())
             }
         }

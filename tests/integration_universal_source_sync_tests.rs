@@ -166,6 +166,7 @@ async fn create_test_app_state() -> Arc<AppState> {
         security: Default::default(),
         mcp: Default::default(),
         media: readur::config::MediaConfig::offline(),
+        library: readur::config::LibraryConfig::default(),
     };
 
     let db = Database::new(&config.database_url).await.unwrap();
@@ -615,6 +616,7 @@ fn get_source_priority(source_type: &SourceType) -> u32 {
         SourceType::LocalFolder => 1, // Highest priority
         SourceType::WebDAV => 2,      // Medium priority
         SourceType::S3 => 3,          // Lower priority
+        SourceType::Email => 4,
     }
 }
 

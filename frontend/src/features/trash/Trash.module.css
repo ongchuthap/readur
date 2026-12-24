@@ -1,0 +1,24 @@
+.withRail {
+  display: grid;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  gap: var(--s-6);
+}
+
+/* Where the library's rail goes too: the same lists are in the menu. */
+@media (max-width: 1099px) {
+  .withRail { grid-template-columns: minmax(0, 1fr); }
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  min-width: 0;
+  /* Room so the floating bulk bar never covers the last row. */
+  padding-bottom: var(--s-7);
+}
+
+.actions {
+  display: inline-flex;
+  gap: var(--s-1);
+}

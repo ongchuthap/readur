@@ -34,14 +34,19 @@ export function TypePanel({ value, onChange }: { value: TypeGroup[]; onChange: (
   );
 }
 
+/** Tick any labels, or other things with a name when `find` and `empty` word it for them. */
 export function LabelPanel({
   labels,
   value,
   onChange,
+  find,
+  empty,
 }: {
-  labels: LabelData[];
+  labels: readonly Pick<LabelData, 'id' | 'name'>[];
   value: string[];
   onChange: (v: string[]) => void;
+  find?: string;
+  empty?: string;
 }) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState('');
@@ -50,13 +55,14 @@ export function LabelPanel({
     return q ? labels.filter((l) => l.name.toLocaleLowerCase().includes(q)) : labels;
   }, [labels, filter]);
   if (labels.length === 0) {
-    return <p className={styles.panelEmpty}>{t('library.filters.noLabels', 'No labels yet')}</p>;
+    return <p className={styles.panelEmpty}>{empty ?? t('library.filters.noLabels', 'No labels yet')}</p>;
   }
+  const findLabel = find ?? t('library.filters.findLabel', 'Find a label');
   return (
     <div className={styles.panel}>
       <SearchField
-        aria-label={t('library.filters.findLabel', 'Find a label')}
-        placeholder={t('library.filters.findLabel', 'Find a label')}
+        aria-label={findLabel}
+        placeholder={findLabel}
         value={filter}
         onChange={setFilter}
         autoFocus
@@ -66,7 +72,7 @@ export function LabelPanel({
           <Checkbox key={l.id} label={l.name} isSelected={value.includes(l.id)} onChange={() => onChange(toggle(value, l.id))} />
         ))}
         {shown.length === 0 ? (
-          <p className={styles.panelEmpty}>{t('library.filters.noLabelMatch', 'No matching labels')}</p>
+          <p className={styles.panelEmpty}>{t('library.filters.noMatch', 'Nothing matches')}</p>
         ) : null}
       </div>
     </div>
@@ -178,6 +184,36 @@ export function DaysPanel({ value, onChange }: { value: DayWindow; onChange: (wi
         ))}
       </div>
       <DayRangeFields from={value.from} to={value.to} onChange={(range) => onChange({ ...range, within: null })} />
+    </div>
+  );
+}
+
+export const DUE_PRESETS = [
+  { days: 7, key: 'library.due.7d', fallback: 'Next 7 days' },
+  { days: 30, key: 'library.due.30d', fallback: 'Next 30 days' },
+  { days: 90, key: 'library.due.90d', fallback: 'Next 90 days' },
+] as const;
+
+/** Deadlines ahead: within one of the usual stretches. */
+export function DuePanel({ value, onChange }: { value: number | null; onChange: (days: number) => void }) {
+  const { t } = useTranslation();
+  const close = useClosePopover();
+  return (
+    <div className={styles.presets}>
+      {DUE_PRESETS.map(({ days, key, fallback }) => (
+        <Button
+          key={days}
+          size="sm"
+          variant="secondary"
+          aria-pressed={value === days}
+          onPress={() => {
+            onChange(days);
+            close();
+          }}
+        >
+          {t(key, fallback)}
+        </Button>
+      ))}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Button, Pass, PassCell, SlideOver, StatusMark } from '../../../ui';
 import type { SourceResponse } from '../../../services/api';
 import { formatBytes, formatCount, formatRelative } from '../shared/format';
@@ -15,6 +16,14 @@ import { listOf, nextSyncAt, sourceAuth, sourceLocation, sourceState, syncInterv
 import type { useSourceActions } from './useSourceActions';
 import styles from './Connections.module.css';
 import { useLastDefined } from '../../../lib/useLastDefined';
+
+/** What the last health check found, with its score out of 100. */
+function healthText(source: SourceResponse, t: TFunction): string {
+  const { validation_status: status, validation_score: score } = source;
+  if (!status) return '—';
+  const words = t(`intake.detail.healthState.${status}`, status);
+  return score === null || score === undefined ? words : `${words}, ${score}`;
+}
 
 export interface SourceDetailPanelProps {
   source: SourceResponse | null;
@@ -39,7 +48,7 @@ export function SourceDetailPanel({ source: current, isOpen, onOpenChange, onEdi
   const interval = syncIntervalMinutes(source);
   const next = nextSyncAt(source);
   const folders = listOf(source, 'watch_folders');
-  const extensions = listOf(source, 'file_extensions');
+  const extensions = listOf(source, source.source_type === 'email' ? 'file_patterns' : 'file_extensions');
   const busy = actions.pending !== null;
   const issues = validationIssues(source);
 
@@ -151,11 +160,7 @@ export function SourceDetailPanel({ source: current, isOpen, onOpenChange, onEdi
               {extensions.length > 0 ? extensions.join(' ') : '—'}
             </PassCell>
             <PassCell label={t('intake.detail.healthLabel', 'Health')} mono>
-              {source.validation_status
-                ? source.validation_score !== null && source.validation_score !== undefined
-                  ? `${source.validation_status}, ${source.validation_score}`
-                  : source.validation_status
-                : '—'}
+              {healthText(source, t)}
             </PassCell>
           </Pass>
 

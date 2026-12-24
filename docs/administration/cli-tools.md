@@ -62,15 +62,18 @@ readur-cli party create person "Nguyễn Văn An" --fact birth.date=12/3/1948
 | Command | Purpose |
 |---------|---------|
 | `upload` | Upload files, optionally into a `--group` and with an OCR `--language` |
-| `search`, `list` | Find documents, optionally in a `--group`, of a `--type`, `--from` an issuer, with a `--signer`, `--number` or `--name`, dated `--since` and `--until` a day |
+| `search`, `list` | Find documents, optionally in a `--group`, of a `--type`, `--from` an issuer, with a `--signer`, `--number` or `--name`, dated `--since` and `--until` a day, or `--due-within` some days |
 | `show`, `text` | A document's metadata, links and groups; its extracted text |
 | `download` | Save the original file (`-o`, `-` for standard output) |
-| `set` | Rename a document or change its metadata (`--name`, `--summary`, `--type`, `--number`, `--correspondent`, `--date`, `--signer`, `--language`, `--meta key=value`); an empty value clears a field |
-| `delete` | Delete a document for good, with all its shortcuts |
+| `set` | Rename a document or change its metadata (`--name`, `--summary`, `--type`, `--number`, `--correspondent`, `--date`, `--due`, `--signer`, `--language`, `--meta key=value`); an empty value clears a field |
+| `delete` | Move a document to the trash |
+| `trash` | `list`, `restore`, `purge`, `empty`: [deleted documents](../user-guide.md#deleted-documents) |
+| `check` | `start`, `status`, `stop`, `findings`, `replace`, `accept`, `remove-left-over`: [whether every stored file is there and undamaged](../backup-recovery.md#checking-the-stored-files) |
 | `analyze` | Analyse a document again, or with `--all` every one not analysed yet |
 | `link`, `unlink` | Link two documents, or remove a link |
 | `group` | `list`, `create`, `update`, `delete`, `add`, `remove` ([groups](../ai-analysis.md#groups)) |
 | `filter` | `list`, `open`, `save`, `rename`, `delete`: [saved filters](../advanced-search.md#saved-filters), which fill themselves |
+| `rule` | `list`, `add`, `on`, `off`, `run`, `delete`: [rules](../advanced-search.md#rules), what is done by itself to documents that match |
 | `similar` | The documents most like one |
 | `duplicate` | `list`, `near`, `same`, `different`: exact copies, and [papers that may be stored twice](../similar-documents.md) |
 | `labels` | List labels |

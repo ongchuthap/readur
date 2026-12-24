@@ -37,3 +37,6 @@ docs/superpowers/
 
 # Models for recognising faces (scripts/fetch-models.sh)
 /models/
+
+# Written by ts-rs whenever the Rust tests run; the ones in use are in frontend/src/types/generated
+/bindings/

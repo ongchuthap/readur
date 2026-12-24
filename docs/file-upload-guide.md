@@ -79,7 +79,7 @@ This enhancement ensures files are correctly identified even when extensions are
 ## Troubleshooting
 
 ### Upload Fails
-- Check file size limits: a larger file is refused with the limit in the message (`413`, code `UPLOAD_TOO_LARGE`)
+- Check file size limits: a file larger than `MAX_FILE_SIZE_MB` is refused (`413`, code `UPLOAD_TOO_LARGE`)
 - Verify file format is supported
 - Ensure stable internet connection
 - Try uploading fewer files at once

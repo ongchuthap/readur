@@ -150,9 +150,9 @@ export FORCE_POLLING_WATCH=1
 The watch folder processes these file types for OCR:
 
 - **PDF**: `*.pdf`
-- **Images**: `*.png`, `*.jpg`, `*.jpeg`, `*.tif`, `*.tiff`, `*.gif`, `*.webp`, `*.heic`, `*.heif`; `*.bmp` once it is added to `ALLOWED_FILE_TYPES`
-- **Text**: `*.txt`
-- **Word Documents**: `*.doc`, `*.docx`
+- **Images**: `*.png`, `*.jpg`, `*.jpeg`, `*.tif`, `*.tiff`, `*.gif`, `*.webp`, `*.bmp`, `*.heic`, `*.heif`
+- **Text**: `*.txt`, `*.md`, `*.csv`, `*.html`, `*.htm`
+- **Office documents**: `*.doc`, `*.docx`, `*.xlsx`, `*.pptx`, `*.odt`, `*.ods`, `*.odp`
 
 A file that is refused (its type, an empty or very large file, a damaged PDF) gets one warning in the log with the reason.
 

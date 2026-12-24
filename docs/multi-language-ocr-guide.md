@@ -55,7 +55,7 @@ Readur supports 67+ languages including:
 - **Korean** (`kor`)
 - **Hindi** (`hin`)
 - **Thai** (`tha`)
-- **Vietnamese** (`vie`)
+- **Vietnamese** (`vie`), read by models of its own, see [below](#vietnamese)
 
 ### European Languages
 - **Dutch** (`nld`)
@@ -65,6 +65,23 @@ Readur supports 67+ languages including:
 - **Finnish** (`fin`)
 - **Polish** (`pol`)
 - **Czech** (`ces`)
+
+### Vietnamese
+
+Vietnamese is read by two small models made for it, which run inside Readur on the CPU: one finds the lines of text ([PP-OCRv6 tiny](https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_det_onnx), 1.8 MB), the other reads them ([PP-OCRv5 mobile, trained for Vietnamese](https://huggingface.co/dekthedev/PP-OCRv5-mobile-rec-vi-synth-RK3588), 8.1 MB). Both have the Apache License 2.0. Nothing is sent anywhere.
+
+They are used when `vie` is among your languages and the others are written with Latin letters, such as `vie+eng` or `vie+fra`. With Russian or Chinese beside it, for example, or with a character whitelist or blacklist, Tesseract reads the document. The engine mode, the page segmentation mode and image preprocessing are options of Tesseract; the models take the picture as it is.
+
+How often a letter was wrong, on the same pages:
+
+| Pages | Tesseract | The models |
+|-------|-----------|------------|
+| 42 pages of 18 scanned documents from [chinhphu.vn](https://chinhphu.vn/he-thong-van-ban) | 2.3 % | 0.35 % |
+| 10 made-up household papers: bills, receipts and slips, some of them bad photos | 15.2 % | 1.2 % |
+
+A page takes about four seconds of one core, up to twice as long as with Tesseract. Its lines are shared out among as many cores as [`CONCURRENT_OCR_JOBS`](performance-tuning.md#choosing-concurrent_ocr_jobs) allows, so a page that is read alone is done in two seconds on four cores. Numbers written by hand or stamped are still often misread, and the confidence does not show it: check them.
+
+The Docker image has the models. Elsewhere, `scripts/fetch-models.sh` downloads them, see [Installing the models](photos-and-map.md#installing-the-models). Without them Tesseract reads Vietnamese. Documents read before keep their text until you retry OCR on them.
 
 ### And Many More
 Including Arabic (`ara`), Hebrew (`heb`), Turkish (`tur`), and dozens of other languages.

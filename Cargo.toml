@@ -115,14 +115,16 @@ flate2 = "1"
 unicode-normalization = "0.1"
 aho-corasick = "1"
 encoding_rs = "0.8"
-# Finds and compares faces in photos (src/photos/faces) without a native library.
+# Finds and compares faces in photos (src/photos/faces) and reads Vietnamese (src/ocr/reader)
+# without a native library.
 tract-onnx = { version = "0.23", optional = true }
+rayon = { version = "1", optional = true }
 zip = "9" # Still needed for other archive handling
 rand = "0.10"
 
 [features]
 default = ["ocr", "s3"]
-ocr = ["tesseract", "image", "imageproc", "raw-cpuid", "kamadak-exif", "tract-onnx"]
+ocr = ["tesseract", "image", "imageproc", "raw-cpuid", "kamadak-exif", "tract-onnx", "rayon"]
 s3 = [
   "aws-config",
   "aws-sdk-s3",

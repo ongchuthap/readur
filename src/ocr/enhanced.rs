@@ -13,15 +13,11 @@ use imageproc::{
 };
 use super::text_formats;
 #[cfg(feature = "ocr")]
-use super::tesseract_params::{configure_tesseract, mean_confidence};
-#[cfg(feature = "ocr")]
-use super::{orientation, pdf_pages::PAGE_BREAK, tesseract_params::TesseractParams, tiff_pages};
+use super::{pdf_pages::PAGE_BREAK, tiff_pages};
 use super::user_settings::{ocr_time_limit, with_ocr_timeout};
 
 use std::sync::Arc;
 use crate::models::Settings;
-#[cfg(feature = "ocr")]
-use crate::photos::decode::readable_copy;
 use crate::services::file_service::FileService;
 use super::xml_extractor::XmlOfficeExtractor;
 use crate::utils::temp_files::TempPath;
@@ -116,21 +112,6 @@ impl LocalFile {
     }
 }
 
-/// Reads the text of an image, and Tesseract's confidence in it, with every Tesseract option the
-/// owner's settings select (language, engine and segmentation modes, DPI, character lists).
-#[cfg(feature = "ocr")]
-async fn read_image(image_path: &str, settings: &Settings) -> Result<(String, f32)> {
-    let params = TesseractParams::from_settings(settings);
-    let image_path = image_path.to_string();
-    // CPU-intensive, so on the blocking thread pool
-    tokio::task::spawn_blocking(move || {
-        let mut tesseract = configure_tesseract(&image_path, &params)?;
-        let text = tesseract.get_text()?.trim().to_string();
-        Ok((text, mean_confidence(&mut tesseract)))
-    })
-    .await?
-}
-
 impl EnhancedOcrService {
     pub fn new(temp_dir: String, file_service: FileService, max_pdf_size_mb: u64, max_office_document_size_mb: u64, ocr_timeout_seconds: u64) -> Self {
         // Every extractor writes its scratch files here (TEMP_DIR may name a
@@ -145,76 +126,6 @@ impl EnhancedOcrService {
         }
     }
     
-
-    /// Extract text from image with high-quality OCR settings
-    #[cfg(feature = "ocr")]
-    pub async fn extract_text_from_image(&self, file_path: &str, settings: &Settings) -> Result<OcrResult> {
-        let start_time = std::time::Instant::now();
-        info!("Starting enhanced OCR for image: {}", file_path);
-
-        // Tesseract and the steps below know neither HEIC nor how a camera was held
-        let source = self.resolve_file_path(file_path).await?;
-        let upright = readable_copy(source, &self.temp_dir, settings.auto_rotate_images).await?;
-        let file_path = upright.as_ref().map_or(file_path, TempPath::as_str);
-
-        // Load and preprocess the image; the preprocessed copy is a temp file
-        let (processed_image, preprocessing_applied) = if settings.enable_image_preprocessing {
-            let (processed_path, steps) = self.preprocess_image(file_path, settings).await?;
-            (Some(TempPath::new(processed_path)), steps)
-        } else {
-            (None, Vec::new())
-        };
-        let processed_image_path = processed_image.as_ref().map_or(file_path, TempPath::as_str).to_string();
-        
-        let (text, confidence) = read_image(&processed_image_path, settings).await?;
-        let (text, confidence) = if settings.ocr_detect_orientation && confidence < orientation::UNSURE {
-            self.read_turned(&processed_image_path, settings).await
-                .filter(|(_, turned)| *turned > confidence)
-                .unwrap_or((text, confidence))
-        } else {
-            (text, confidence)
-        };
-
-        let processing_time = start_time.elapsed().as_millis() as u64;
-        let word_count = text.split_whitespace().count();
-        
-        debug!(
-            "OCR completed: {} words, {:.1}% confidence, {}ms",
-            word_count, confidence, processing_time
-        );
-        
-        // The preprocessed image is handed to the caller, who then owns it,
-        // only when it is to be saved for review; otherwise its guard removes
-        // it here and no path to a deleted file is returned
-        let result_processed_image_path = processed_image
-            .filter(|_| settings.save_processed_images)
-            .map(TempPath::keep);
-        
-        Ok(OcrResult {
-            text,
-            confidence,
-            processing_time_ms: processing_time,
-            word_count,
-            preprocessing_applied,
-            processed_image_path: result_processed_image_path,
-        })
-    }
-
-    /// What is read from the picture after turning it the way its letters stand, with the
-    /// confidence; `None` when it is upright as far as can be told.
-    #[cfg(feature = "ocr")]
-    async fn read_turned(&self, image_path: &str, settings: &Settings) -> Option<(String, f32)> {
-        let turned = async {
-            let Some(copy) = orientation::turned_copy(image_path, &self.temp_dir).await? else {
-                return Ok(None);
-            };
-            read_image(copy.as_str(), settings).await.map(Some)
-        };
-        turned.await.unwrap_or_else(|e: anyhow::Error| {
-            debug!("Orientation of {} not corrected: {}", image_path, e);
-            None
-        })
-    }
 
     /// Extract the text of every page of a TIFF file.
     #[cfg(feature = "ocr")]
@@ -258,7 +169,7 @@ impl EnhancedOcrService {
 
     /// Preprocess image for optimal OCR quality, especially for challenging conditions
     #[cfg(feature = "ocr")]
-    async fn preprocess_image(&self, input_path: &str, settings: &Settings) -> Result<(String, Vec<String>)> {
+    pub(super) async fn preprocess_image(&self, input_path: &str, settings: &Settings) -> Result<(String, Vec<String>)> {
         // Resolve the file path first
         let resolved_path = self.resolve_file_path(input_path).await?;
         let img = image::open(&resolved_path)?;
@@ -816,7 +727,7 @@ impl EnhancedOcrService {
     }
     
     /// Resolve file path to actual location, handling both old and new directory structures
-    async fn resolve_file_path(&self, file_path: &str) -> Result<String> {
+    pub(super) async fn resolve_file_path(&self, file_path: &str) -> Result<String> {
         // Use the FileService's resolve_file_path method
         self.file_service.resolve_file_path(file_path).await
     }

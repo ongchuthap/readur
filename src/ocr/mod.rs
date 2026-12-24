@@ -10,8 +10,12 @@ mod orientation;
 mod pdf;
 #[cfg(feature = "ocr")]
 pub mod pdf_pages;
+#[cfg(feature = "ocr")]
+mod pictures;
 pub mod priority;
 pub mod queue;
+#[cfg(feature = "ocr")]
+pub mod reader;
 pub mod tesseract_params;
 pub mod tests;
 pub mod text_formats;

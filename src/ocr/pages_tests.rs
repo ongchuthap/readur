@@ -7,6 +7,7 @@ use std::path::Path;
 use image::{codecs::tiff::TiffEncoder, DynamicImage, GrayImage, ImageEncoder};
 
 use super::*;
+use crate::ocr::tesseract_params::TesseractParams;
 
 /// A4 in points.
 const PAGE: (u32, u32) = (595, 842);

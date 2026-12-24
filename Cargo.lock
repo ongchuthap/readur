@@ -4728,6 +4728,7 @@ dependencies = [
  "quick-xml",
  "rand 0.10.5",
  "raw-cpuid",
+ "rayon",
  "readur",
  "regex",
  "reqwest",

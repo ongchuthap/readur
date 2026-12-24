@@ -7,7 +7,7 @@ All server settings are environment variables, read at startup; restart Readur a
 ## How Processing Works
 
 - Every new document (upload, watch folder, source sync) gets a job in the OCR queue. One worker loop takes jobs in priority order and runs up to `CONCURRENT_OCR_JOBS` of them at the same time.
-- Images are read with Tesseract (linked as a library). The Tesseract call runs on a blocking thread, so each running job can keep one CPU core busy.
+- Images are read with Tesseract (linked as a library), and with [two small models](multi-language-ocr-guide.md#vietnamese) where the owner's languages have Vietnamese among them. Tesseract keeps one core busy for each running job. The models share out the lines of all pages that are being read, and keep at most `CONCURRENT_OCR_JOBS` cores busy together.
 - PDFs are read page by page. A page with usable text of its own keeps exactly that text, which takes no time; only pages without it (scans, text drawn as shapes, damaged text) are rendered and OCRed. Pictures that fill much of a page with text are OCRed too, and lines found only there are added. `ocrmypdf` is the last fallback.
 - A page or image that is read with low confidence is checked for being sideways or upside down, and read again upright if it is. All pages of a TIFF are read. Readur starts `ocrmypdf` without a `--jobs` option, so `ocrmypdf` uses its own default and may use several cores for one document.
 - Office documents and plain text are extracted without OCR.

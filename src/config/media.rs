@@ -10,7 +10,8 @@ const DEFAULT_ATTRIBUTION: &str = "© OpenStreetMap contributors";
 
 #[derive(Clone, Debug)]
 pub struct MediaConfig {
-    /// Where the face models are (`MODELS_PATH`, default `./models`).
+    /// Where the models are that recognise faces and that read Vietnamese (`MODELS_PATH`, default
+    /// `./models`).
     pub models_path: PathBuf,
     /// Where the map's pictures come from, with `{z}`, `{x}` and `{y}` (`MAP_TILE_URL`);
     /// `None` when the variable is set and empty, which turns the background off.

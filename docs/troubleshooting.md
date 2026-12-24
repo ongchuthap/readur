@@ -195,6 +195,8 @@ Common reasons:
 - **Poor scans.** Try enabling or disabling **Enable Image Preprocessing** on the Settings page, or rescan at a higher resolution.
 - **PDF text layer.** `debug_pdf_extraction`, a tool built from source, shows what each extraction method gets from a PDF; see [CLI Tools](administration/cli-tools.md).
 
+- **Vietnamese with many wrong marks.** The [models for Vietnamese](multi-language-ocr-guide.md#vietnamese) are missing or are not used: the log says *Vietnamese is read with the networks* when the first document is read with them. Run `scripts/fetch-models.sh`, and check that the languages of the document have `vie` among them.
+
 `GET /api/ocr/health` checks that Tesseract and its language data work.
 
 ## Upload and Storage Issues

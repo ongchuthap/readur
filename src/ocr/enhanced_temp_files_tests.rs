@@ -5,7 +5,7 @@
 //! tesseract installed.
 
 use super::*;
-use crate::ocr::pdf_pages::PdfPage;
+use crate::ocr::{pdf_pages::PdfPage, tesseract_params::TesseractParams};
 use std::future::Future;
 use std::path::Path;
 use std::time::Duration;

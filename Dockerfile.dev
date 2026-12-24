@@ -33,7 +33,7 @@ WORKDIR /app
 # Create necessary directories
 RUN mkdir -p /app/uploads /app/watch /app/frontend
 
-# Models that recognise faces in photos; checked against their checksums
+# Models that recognise faces in photos and read Vietnamese; checked against their checksums
 COPY scripts/fetch-models.sh /tmp/fetch-models.sh
 RUN sh /tmp/fetch-models.sh /app/models && rm /tmp/fetch-models.sh
 

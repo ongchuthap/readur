@@ -106,7 +106,7 @@ See [Watch Folder](WATCH_FOLDER.md) and [Per-User Watch Directories](per-user-wa
 
 | Variable | Type | Default | Description | Required |
 |----------|------|---------|-------------|----------|
-| `OCR_LANGUAGE` | String | `eng` | Default Tesseract language code(s), e.g. `eng` or `eng+deu`; users can choose their own in Settings | No |
+| `OCR_LANGUAGE` | String | `eng` | Default OCR language code(s), e.g. `eng` or `vie+eng`; users can choose their own in Settings | No |
 | `CONCURRENT_OCR_JOBS` | Integer | `4` | Documents OCRed in parallel, clamped to 1-15 | No |
 | `OCR_TIMEOUT_SECONDS` | Integer | `300` | Time limit for processing one document whose owner has not saved their own OCR timeout in Settings; at most 600 takes effect. Every further 25 pages of a PDF or TIFF get the same time again | No |
 | `MAX_FILE_SIZE_MB` | Integer | `50` | Largest accepted request body, and so the largest upload; a user's own Max File Size can only be lower | No |
@@ -121,7 +121,7 @@ See [Photos and Map](photos-and-map.md).
 
 | Variable | Type | Default | Description | Required |
 |----------|------|---------|-------------|----------|
-| `MODELS_PATH` | String | `./models` | Directory with the models that recognise faces, downloaded by `scripts/fetch-models.sh`. Without them faces are not recognised | No |
+| `MODELS_PATH` | String | `./models` | Directory with the models that recognise faces and those that [read Vietnamese](multi-language-ocr-guide.md#vietnamese), downloaded by `scripts/fetch-models.sh`. Without them faces are not recognised and Tesseract reads Vietnamese | No |
 | `MAP_TILE_URL` | String | OpenStreetMap | Address of the map's background with `{z}`, `{x}` and `{y}`, such as `https://tiles.example.com/{z}/{x}/{y}.png`. Set but empty turns the background off | No |
 | `MAP_ATTRIBUTION` | String | `© OpenStreetMap contributors` | Whom the map names as its maker | No |
 | `GEOCODER_URL` | String | - | A Nominatim server that finds exact addresses. The addresses in the records of people and organisations are sent to it | No |

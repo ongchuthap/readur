@@ -8,6 +8,8 @@ use std::time::{Duration, Instant};
 use anyhow::{bail, ensure, Context, Result};
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageReader};
+#[cfg(feature = "ocr")]
+use image::{Rgb, RgbImage};
 
 use super::exif;
 use crate::utils::temp_files::{TempDir, TempPath};
@@ -71,6 +73,28 @@ fn copy_readable(path: &str, temp_dir: &str, turn_upright: bool) -> Result<Optio
     let copy = TempPath::unique(temp_dir, "upright", "png");
     upright(&data)?.save(copy.as_str())?;
     Ok(Some(copy))
+}
+
+/// The picture in the file at `path`, on white where it is transparent.
+#[cfg(feature = "ocr")]
+pub(crate) fn picture_at(path: &str) -> Result<RgbImage> {
+    let picture = open(&std::fs::read(path).with_context(|| format!("reading {path}"))?)?;
+    if !picture.color().has_alpha() {
+        return Ok(picture.into_rgb8());
+    }
+    let on_white = |colour: u8, alpha: u8| {
+        let (colour, alpha) = (u32::from(colour), u32::from(alpha));
+        ((colour * alpha + 255 * (255 - alpha)) / 255) as u8
+    };
+    let picture = picture.into_rgba8();
+    Ok(RgbImage::from_fn(
+        picture.width(),
+        picture.height(),
+        |x, y| {
+            let [red, green, blue, alpha] = picture.get_pixel(x, y).0;
+            Rgb([red, green, blue].map(|colour| on_white(colour, alpha)))
+        },
+    ))
 }
 
 /// Reads a picture unless it would take too much memory.
@@ -139,6 +163,19 @@ mod tests {
     fn a_small_file_with_too_many_pixels_is_not_opened() {
         let error = upright(&png_header(23_000, 23_000)).unwrap_err();
         assert!(error.to_string().contains("too many"), "{error:#}");
+    }
+
+    #[test]
+    #[cfg(feature = "ocr")]
+    fn what_is_transparent_becomes_white_paper() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sign.png");
+        let mut sign = image::RgbaImage::new(3, 1);
+        sign.put_pixel(1, 0, image::Rgba([0, 0, 0, 255]));
+        sign.put_pixel(2, 0, image::Rgba([0, 0, 0, 51]));
+        sign.save(&path).unwrap();
+        let picture = picture_at(path.to_str().unwrap()).unwrap();
+        assert_eq!(picture.into_raw(), [255, 255, 255, 0, 0, 0, 204, 204, 204]);
     }
 
     /// The start of a grey PNG of this size, up to where the pixels would come.

@@ -146,6 +146,11 @@ async fn main() -> anyhow::Result<()> {
     };
 
     readur::models::settings::set_default_ocr_languages(&config.ocr_language);
+    #[cfg(feature = "ocr")]
+    readur::ocr::reader::use_models(
+        config.media.models_path.clone(),
+        config.concurrent_ocr_jobs,
+    );
 
     // Log critical configuration values that affect startup
     println!("\n🔗 STARTUP CONFIGURATION:");

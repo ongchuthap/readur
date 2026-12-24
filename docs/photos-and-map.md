@@ -37,13 +37,13 @@ These numbers are biometric data. In the menu of **People** you can stop recogni
 
 ### Installing the models
 
-The Docker image has the models. Elsewhere, download them once (39 MB) and start Readur again:
+The Docker image has the models. Elsewhere, download them once (49 MB with those that [read Vietnamese](multi-language-ocr-guide.md#vietnamese)) and start Readur again:
 
 ```bash
 scripts/fetch-models.sh
 ```
 
-They go to `./models`; set [`MODELS_PATH`](configuration-reference.md#photos-and-map) to keep them somewhere else. They take about 110 MB of memory while in use. Without them everything but face recognition works. Photos read before the models were there are looked at afterwards.
+They go to `./models`; set [`MODELS_PATH`](configuration-reference.md#photos-and-map) to keep them somewhere else. Those for faces take about 110 MB of memory while in use. Without them everything but face recognition works. Photos read before the models were there are looked at afterwards.
 
 ## The map
 

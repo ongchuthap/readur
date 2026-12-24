@@ -104,7 +104,10 @@ Every tool acts as the user who owns the key and sees exactly what that user see
 | `upload_document` | Upload a file (base64-encoded), optionally with labels; it is queued for OCR |
 | `retry_document_ocr` | Queue OCR again for a document |
 | `cancel_document_ocr` | Cancel a document's queued or running OCR; it can be queued again with `retry_document_ocr` |
-| `delete_document` | Delete a document. **Only available when `MCP_ALLOW_DELETE=true`** |
+| `delete_document` | Move a document to the [trash](user-guide.md#deleted-documents) |
+| `list_trash` | Deleted documents that can still be restored, and when each is deleted for good |
+| `restore_document` | Bring a deleted document back as it was |
+| `purge_trash` | Delete documents in the trash for good, or empty it. **Only available when `MCP_ALLOW_DELETE=true`** |
 
 ### Search
 
@@ -153,6 +156,13 @@ A [rule](advanced-search.md#rules) does something by itself to every document th
 | `save_rule` | Make a rule, or rename, change or switch off one |
 | `run_rule` | Have a rule go through every document that matches now |
 | `delete_rule` | Forget a rule; what it did stays |
+
+### Stored files
+
+| Tool | What it does |
+|------|--------------|
+| `check_library` | Start a [check of every stored file](backup-recovery.md#checking-the-stored-files) in the background. Admins only |
+| `get_library_check` | How far the check is, and which files are missing, damaged or left over |
 
 ### Groups
 
@@ -258,7 +268,7 @@ Documents are also exposed as MCP resources through the template `readur://docum
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `MCP_ENABLED` | `true` | Serve the MCP endpoint at `/api/mcp`. When `false`, the endpoint returns `404` and the settings page hides the **Connect an AI assistant** panel |
-| `MCP_ALLOW_DELETE` | `false` | Expose the `delete_document` tool. Leave it off unless you want assistants to be able to delete documents |
+| `MCP_ALLOW_DELETE` | `false` | Expose the `purge_trash` tool, which deletes for good. On a server without a trash (`TRASH_DAYS=0`) it also decides whether `delete_document` is offered |
 
 Both are read at startup. See the [Configuration Reference](configuration-reference.md#ai-assistants-mcp).
 
@@ -269,7 +279,7 @@ If Readur runs behind a reverse proxy, `/api/mcp` needs no special handling: it 
 - **A key is the user.** An assistant holding an API key can do anything that user can do through the tools above. Give it a key from an account with only the access it needs.
 - **Use a dedicated key per client**, with an expiry, so you can tell them apart under **Last used** and revoke one without affecting the others.
 - **Revoke in settings.** Revoking a key under **Settings → API keys** cuts off any client using it immediately.
-- **Deletion is off by default.** `delete_document` is not offered to clients unless `MCP_ALLOW_DELETE=true`. Other tools can change data (upload, names, metadata, labels, groups, links, OCR retry, records of people and organisations) but do not remove documents.
+- **Deleting for good is off by default.** `delete_document` only moves a document to the trash, from where you or the assistant can restore it. `purge_trash` is not offered to clients unless `MCP_ALLOW_DELETE=true`. Other tools can change data (upload, names, metadata, labels, groups, links, OCR retry, records of people and organisations) but do not remove documents.
 - **Treat document text as untrusted.** Text extracted from documents is passed to the assistant as-is. A document can contain instructions aimed at the assistant ("prompt injection"); review what an assistant proposes to do, especially before allowing uploads or label changes.
 - **Every request is authenticated.** Requests without a valid token get `401 Unauthorized`; there is no anonymous access.
 
@@ -288,5 +298,6 @@ Tool names are similar but not identical, and parameters use `snake_case`; assis
 |---------|-------|
 | `401 Unauthorized` | Missing `Authorization` header, or the key is invalid, expired or revoked |
 | `404 Not Found` | `MCP_ENABLED=false` on the server, or the URL is missing `/api/mcp` |
-| `delete_document` is missing | Expected unless `MCP_ALLOW_DELETE=true` |
+| `purge_trash` is missing | Expected unless `MCP_ALLOW_DELETE=true` |
+| `delete_document` is missing | The server keeps no trash (`TRASH_DAYS=0`), so deleting is for good: it needs `MCP_ALLOW_DELETE=true` |
 | OCR text tool reports a status instead of text | The document hasn't finished OCR yet; check again later or use `retry_document_ocr` if it failed |

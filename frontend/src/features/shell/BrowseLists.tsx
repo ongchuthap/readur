@@ -3,11 +3,12 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { LabelResponse, SavedFilter } from '../../services/api';
 import { IconButton } from '../../ui';
-import { CreateNewFolder, Description, FilterList, Folder } from '../../ui/icons';
+import { CreateNewFolder, Delete, Description, FilterList, Folder } from '../../ui/icons';
 import { cx } from '../../ui/shared/FieldParts';
 import { GroupDialog, useGroups, visibleNodes } from '../groups';
 import { swatchStyle } from '../labels/labelData';
 import { savedFilterPath } from '../savedFilters';
+import { useTrashSummary } from '../trash/useTrash';
 import { topCollections } from './useCollections';
 import styles from './BrowseLists.module.css';
 
@@ -79,6 +80,25 @@ export function AllDocuments() {
         isCurrent={isCurrent}
         name={t('shell.collections.everything', 'All documents')}
         mark={<Description fontSize="small" aria-hidden="true" />}
+      />
+    </BrowseList>
+  );
+}
+
+/** The way to the deleted documents. Not shown on a server that keeps none. */
+export function TrashLink() {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const trash = useTrashSummary();
+  if (trash?.keepDays === 0 && trash.count === 0) return null;
+  return (
+    <BrowseList title={t('trash.title', 'Trash')} isTitleHidden>
+      <BrowseItem
+        to="/trash"
+        isCurrent={pathname === '/trash'}
+        name={t('trash.title', 'Trash')}
+        mark={<Delete fontSize="small" aria-hidden="true" />}
+        trailing={<Count of={trash?.count ?? 0} />}
       />
     </BrowseList>
   );

@@ -80,6 +80,7 @@ describe('SettingsPage admin gating', () => {
       'AI analysis',
       'Users',
       'Server',
+      'Stored files',
       'API keys',
       'Labels',
       'Rules',
@@ -94,7 +95,7 @@ describe('SettingsPage admin gating', () => {
     const names = within(nav())
       .getAllByRole('link')
       .map((a) => a.textContent);
-    expect(names).toEqual(['General', 'Account', 'OCR', 'API keys', 'Labels', 'Rules', 'Appearance']);
+    expect(names).toEqual(['General', 'Account', 'OCR', 'Stored files', 'API keys', 'Labels', 'Rules', 'Appearance']);
   });
 
   it.each(['users', 'server', 'debug'])(

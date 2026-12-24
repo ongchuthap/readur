@@ -208,6 +208,7 @@ async fn create_test_app_state() -> Arc<AppState> {
         security: Default::default(),
         mcp: Default::default(),
         media: readur::config::MediaConfig::offline(),
+        library: readur::config::LibraryConfig::default(),
     };
 
     // Use smaller connection pool for tests to avoid exhaustion

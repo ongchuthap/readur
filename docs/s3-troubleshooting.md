@@ -89,7 +89,7 @@ The part after `s3://` is the object key in the bucket; check with your provider
 
 ## Objects left in the bucket after deleting documents
 
-Deleting a document deletes the object at the key recorded at upload (its `file_path`), plus its thumbnail and processed image; an object that is already missing counts as deleted. Earlier versions recomputed the document's key from the current month when deleting, so documents deleted in a later month than their upload left their object behind under `documents/{user_id}/{year}/{month}/`. Such leftovers can be found by comparing the keys in the bucket with the `file_path` values in the `documents` table.
+Deleting a document for good (when it leaves the [trash](user-guide.md#deleted-documents)) deletes the object at the key recorded at upload (its `file_path`), plus its thumbnail and processed image; an object that is already missing counts as deleted. Earlier versions recomputed the document's key from the current month when deleting, so documents deleted in a later month than their upload left their object behind under `documents/{user_id}/{year}/{month}/`. Such leftovers can be found by comparing the keys in the bucket with the `file_path` values in the `documents` table.
 
 ## Migration tool problems
 

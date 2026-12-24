@@ -98,7 +98,7 @@ The fuzzy search threshold is not an environment variable: each user sets it und
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `MCP_ENABLED` | `true` | Serve the Model Context Protocol endpoint at `/api/mcp` (requires an API key or session token) |
-| `MCP_ALLOW_DELETE` | `false` | Offer the `delete_document` tool to MCP clients |
+| `MCP_ALLOW_DELETE` | `false` | Offer MCP clients the `purge_trash` tool, which deletes documents for good |
 
 See [AI Assistants (MCP)](mcp-guide.md) for connecting Claude and other clients.
 

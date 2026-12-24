@@ -397,7 +397,7 @@ impl ReadurMcp {
     }
 
     #[tool(
-        description = "Permanently delete a document and its stored files by ID. This cannot be undone.",
+        description = "Delete a document by ID. It goes to the trash, from where restore_document brings it back as it was until the server deletes it for good (30 days, unless configured otherwise).",
         annotations(
             title = "Delete Document",
             read_only_hint = false,
@@ -420,10 +420,17 @@ impl ReadurMcp {
         if !deleted {
             return Ok(not_found(p.id));
         }
-        format::text_and_json(
-            format!("Document {} was deleted.", p.id),
-            &serde_json::json!({ "id": p.id, "deleted": true }),
-        )
+        let in_trash = self.state.config.library.trash_days > 0;
+        let text = if in_trash {
+            format!(
+                "Document {} is in the trash; restore_document brings it back.",
+                p.id
+            )
+        } else {
+            format!("Document {} was deleted for good.", p.id)
+        };
+        let result = serde_json::json!({ "id": p.id, "deleted": true, "in_trash": in_trash });
+        format::text_and_json(text, &result)
     }
 
     #[tool(

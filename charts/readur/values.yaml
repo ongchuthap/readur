@@ -89,7 +89,7 @@ controllers:
 
           # AI assistants (MCP endpoint at /api/mcp; see docs/mcp-guide.md)
           # MCP_ENABLED: "true"
-          # MCP_ALLOW_DELETE: "false"             # expose the delete_document tool
+          # MCP_ALLOW_DELETE: "false"             # let assistants delete for good
 
           # S3 storage for documents instead of the uploads volume (see
           # docs/s3-storage-guide.md). Keep the secrets in a Secret (valueFrom).

@@ -17,6 +17,7 @@ const SECTION_COMPONENTS: Record<SectionId, LazyExoticComponent<ComponentType>> 
   ai: lazy(() => import('./ai/AiSection')),
   users: lazy(() => import('./users/UsersSection')),
   server: lazy(() => import('./server/ServerSection')),
+  library: lazy(() => import('./library/LibraryCheckSection')),
   'api-keys': lazy(() => import('./apiKeys/ApiKeysSection')),
   labels: lazy(() => import('./labels/LabelsSection')),
   rules: lazy(() => import('./rules/RulesSection')),

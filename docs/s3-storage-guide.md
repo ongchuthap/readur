@@ -132,7 +132,7 @@ processed_images/{user_id}/{document_id}_processed.png
 
 The year and month are the UTC date at the time of upload. A document without an extension is stored as `documents/{user_id}/{year}/{month}/{document_id}`. In the database, the document's `file_path` becomes `s3://` followed by the key, for example `s3://documents/550e8400-e29b-41d4-a716-446655440000/2026/03/123e4567-e89b-12d3-a456-426614174000.pdf`.
 
-Existing documents are always read and deleted by the key recorded at upload (`file_path`), not by recomputing it. Deleting a document deletes that object and its thumbnail and processed-image objects; an object that is already missing counts as deleted. Turning `S3_PREFIX` on or changing it does not move existing objects: they stay where they are and keep working (thumbnails and processed images stored without a prefix are still cleaned up), and only new uploads use the new prefix.
+Existing documents are always read and deleted by the key recorded at upload (`file_path`), not by recomputing it. Deleting a document for good, when it leaves the [trash](user-guide.md#deleted-documents), deletes that object and its thumbnail and processed-image objects; an object that is already missing counts as deleted. Turning `S3_PREFIX` on or changing it does not move existing objects: they stay where they are and keep working (thumbnails and processed images stored without a prefix are still cleaned up), and only new uploads use the new prefix.
 
 ## Documents stored before S3 was enabled
 

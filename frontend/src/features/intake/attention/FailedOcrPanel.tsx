@@ -14,6 +14,7 @@ import {
 import { documentService, type BulkOcrRetryResponse, type FailedOcrDocumentRow } from '../../../services/api';
 import { BulkRetryModal } from '../../../components/BulkRetryModal';
 import { acknowledge, useLitCount } from '../../board/litStore';
+import { DeletionNote, useDeletedToast } from '../../trash';
 import { serverMessage } from '../shared/errors';
 import { HumanReason } from '../shared/HumanReason';
 import { formatRelative } from '../shared/format';
@@ -35,6 +36,7 @@ export const FAILED_PAGE_SIZE = 25;
 export function FailedOcrPanel() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
+  const sayDeleted = useDeletedToast();
   useLitCount('attention');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(FAILED_PAGE_SIZE);
@@ -104,12 +106,14 @@ export function FailedOcrPanel() {
       if (outcome === 'none') {
         toast.show({ title: t('intake.attention.deleteNone', 'No documents were deleted'), tone: 'danger' });
       } else {
-        toast.show({
+        sayDeleted({
           title: t('intake.attention.deletedOf', '{{deleted}} of {{requested}} documents deleted', {
             deleted,
             requested: selectedIds.length,
           }),
           tone: toneOf(outcome),
+          ids: [...gone],
+          inTrash: res.data.in_trash,
         });
         ackAll(selectedDocs.filter((d) => gone.has(d.id)));
         setSelected(new Set(selectedIds.filter((id) => !gone.has(id))));
@@ -196,7 +200,7 @@ export function FailedOcrPanel() {
         isPending={deleting}
         onConfirm={deleteSelected}
       >
-        <p>{t('intake.attention.deleteBody', 'This cannot be undone. The documents and their files are deleted permanently.')}</p>
+        <p><DeletionNote /></p>
       </ConfirmDialog>
     </div>
   );

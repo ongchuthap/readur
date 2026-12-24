@@ -65,6 +65,14 @@ Filtering helps narrow down large document collections. Filter by file type if y
 
 When you need to perform actions on several documents at once, use the checkboxes to select them. Once selected, you can delete multiple documents, add or remove labels in bulk, export a list of the selected documents, or trigger OCR reprocessing if needed. This saves significant time when organizing large numbers of documents.
 
+#### Deleted Documents
+
+A document you delete goes to the **Trash**, at the foot of the list beside your documents and in the menu on a phone. Press **Undo** in the message that follows, or open the trash later and restore it there: it comes back as it was, with its name, labels, groups, people, links, notes, recognised faces and shared links. Until then shared links to it do not work.
+
+After 30 days a document in the trash is deleted for good, with its file. The server's administrator can change the number of days with [`TRASH_DAYS`](configuration-reference.md#trash). You can also delete documents for good yourself, one at a time or by emptying the trash.
+
+Two things can keep a document from coming back whole. A label, a group or a person you deleted meanwhile stays deleted. And when you added the same file again meanwhile, the document in the trash cannot be restored beside it; delete the new one first if you want the old one back.
+
 ### Advanced Search
 
 Readur's search capabilities are designed to help you find documents quickly, even when you can't remember exact details.

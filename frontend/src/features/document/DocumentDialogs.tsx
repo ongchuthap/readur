@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { documentService } from '../../services/api';
 import { Button, Dialog, Skeleton } from '../../ui';
+import { DeletionNote } from '../trash';
 import styles from './DocumentDialogs.module.css';
 
 export interface DeleteDocumentDialogProps {
@@ -12,7 +13,7 @@ export interface DeleteDocumentDialogProps {
   onConfirm: () => void;
 }
 
-/** Destructive confirmation before a document is removed. */
+/** Confirmation before a document goes to the trash. */
 export function DeleteDocumentDialog({ filename, isOpen, isDeleting, onOpenChange, onConfirm }: DeleteDocumentDialogProps) {
   const { t } = useTranslation();
   return (
@@ -34,12 +35,10 @@ export function DeleteDocumentDialog({ filename, isOpen, isDeleting, onOpenChang
       }
     >
       <p className={styles.dialogText}>
-        <Trans
-          i18nKey="document.delete.message"
-          values={{ filename }}
-          defaults="<0>{{filename}}</0> and its extracted text, labels, comments and share links will be removed. This can't be undone."
-          components={[<strong key="name" />]}
-        />
+        <strong>{filename}</strong>
+      </p>
+      <p className={styles.dialogText}>
+        <DeletionNote />
       </p>
     </Dialog>
   );

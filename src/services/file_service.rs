@@ -463,6 +463,69 @@ impl FileService {
         }
     }
 
+    /// Whether a recorded path names something in remote storage.
+    pub fn is_remote(&self, file_path: &str) -> bool {
+        self.storage.storage_type() != "local" && file_path.starts_with("s3://")
+    }
+
+    /// Where a file that is not in remote storage is on this disk, in any layout there has been.
+    /// `None` when it is not there. Looks each time: a file may have come or gone.
+    async fn on_disk(&self, file_path: &str) -> Option<String> {
+        let recorded = file_path.strip_prefix("s3://").unwrap_or(file_path);
+        let local = LocalStorageBackend::new(self.upload_path.clone());
+        match local.resolve_file_path(recorded).await {
+            Ok(path) => Some(path),
+            Err(_) => self.resolve_file_path(recorded).await.ok(),
+        }
+    }
+
+    /// How long a document's stored file is, or `None` when it is not there. An error means that
+    /// the storage gave no answer.
+    pub async fn stored_size(&self, file_path: &str) -> Result<Option<u64>> {
+        if self.is_remote(file_path) {
+            return self.storage.file_size(file_path).await;
+        }
+        let Some(path) = self.on_disk(file_path).await else {
+            return Ok(None);
+        };
+        Ok(Some(fs::metadata(path).await?.len()))
+    }
+
+    /// Part of a document's stored file; see [`StorageBackend::read_range`].
+    pub async fn read_stored_range(
+        &self,
+        file_path: &str,
+        offset: u64,
+        len: u64,
+    ) -> Result<Vec<u8>> {
+        if self.is_remote(file_path) {
+            return self.storage.read_range(file_path, offset, len).await;
+        }
+        let path = self.on_disk(file_path).await;
+        let path = path.ok_or_else(|| anyhow::anyhow!("File not found: {}", file_path))?;
+        Ok(crate::storage::local::read_part(&path, offset, len).await?)
+    }
+
+    /// Puts the file of a document back where it was, or where a new one would go when nothing is
+    /// left there. Returns the path to record.
+    pub async fn put_back(&self, document: &Document, data: &[u8]) -> Result<String> {
+        let recorded = &document.file_path;
+        if self.is_remote(recorded) {
+            self.storage.overwrite(recorded, data).await?;
+            return Ok(recorded.clone());
+        }
+        let local = LocalStorageBackend::new(self.upload_path.clone());
+        let key = recorded.strip_prefix("s3://").unwrap_or(recorded);
+        if local.overwrite(key, data).await.is_ok() {
+            return Ok(recorded.clone());
+        }
+        // The name only tells the ending.
+        let name = Path::new(key).file_name().and_then(|name| name.to_str());
+        let name = name.unwrap_or(&document.filename);
+        self.save_document_file(document.user_id, document.id, name, data)
+            .await
+    }
+
     #[cfg(feature = "ocr")]
     pub async fn get_or_generate_thumbnail(
         &self,

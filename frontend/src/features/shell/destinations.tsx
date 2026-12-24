@@ -32,7 +32,7 @@ export const DESTINATIONS: readonly Destination[] = [
     fallback: 'Documents',
     path: '/documents',
     icon: <LibraryIcon fontSize="inherit" />,
-    matches: ['/documents', '/search'],
+    matches: ['/documents', '/search', '/trash'],
   },
   {
     id: 'photos',

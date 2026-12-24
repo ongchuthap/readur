@@ -1,5 +1,6 @@
 import api from './client';
 import type {
+  BulkDeleteResponse,
   DocumentOcrResponse,
   DocumentPaginationInfo,
   DocumentResponse,
@@ -250,7 +251,7 @@ export const documentService = {
   },
 
   bulkDelete: (documentIds: string[]) => {
-    return api.post('/documents/bulk/delete', {
+    return api.post<BulkDeleteResponse>('/documents/bulk/delete', {
       document_ids: documentIds,
     });
   },

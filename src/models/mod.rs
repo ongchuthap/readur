@@ -7,6 +7,7 @@ pub mod document;
 pub mod knowledge;
 pub mod label;
 pub mod label_learning;
+pub mod library_check;
 pub mod likeness;
 pub mod linking;
 pub mod ocr;
@@ -22,6 +23,7 @@ pub mod settings;
 pub mod shared_link;
 pub mod source;
 pub mod source_error;
+pub mod trash;
 pub mod user;
 
 // Re-export commonly used types

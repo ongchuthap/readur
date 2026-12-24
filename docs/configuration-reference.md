@@ -88,6 +88,22 @@ See the [S3 Storage Guide](s3-storage-guide.md). The S3 backend is used only whe
 | `S3_PATH_STYLE` | Boolean | auto | Alias of `S3_FORCE_PATH_STYLE`, used when that is not set | No |
 | `S3_PREFIX` | String | - | Prefix for every object key the storage backend writes (documents, thumbnails, processed images). Surrounding slashes and spaces are trimmed (`/tenant/a/` is `tenant/a`); empty or `/` means no prefix. Changing it does not move existing objects, which stay readable and deletable under the keys recorded at upload. S3 sources have their own prefix, set per source | No |
 
+### Trash
+
+See [Deleted Documents](user-guide.md#deleted-documents).
+
+| Variable | Type | Default | Description | Required |
+|----------|------|---------|-------------|----------|
+| `TRASH_DAYS` | Integer | `30` | Days a deleted document stays in the trash before it is deleted for good with its files. `0` deletes at once, and empties the trash | No |
+
+### Library Check
+
+See [Checking the stored files](backup-recovery.md#checking-the-stored-files).
+
+| Variable | Type | Default | Description | Required |
+|----------|------|---------|-------------|----------|
+| `LIBRARY_CHECK_DAYS` | Integer | `30` | Days between checks that every stored file is there and undamaged. `0` checks only when an admin asks for it | No |
+
 ### Watch Folders
 
 See [Watch Folder](WATCH_FOLDER.md) and [Per-User Watch Directories](per-user-watch-directories.md).
@@ -131,7 +147,7 @@ See [Photos and Map](photos-and-map.md).
 | Variable | Type | Default | Description | Required |
 |----------|------|---------|-------------|----------|
 | `MCP_ENABLED` | Boolean | `true` | Serve the Model Context Protocol endpoint at `/api/mcp`. Every request still needs an API key or session token. When `false`, the endpoint returns `404`. See [AI Assistants (MCP)](mcp-guide.md) | No |
-| `MCP_ALLOW_DELETE` | Boolean | `false` | Offer the `delete_document` tool to MCP clients | No |
+| `MCP_ALLOW_DELETE` | Boolean | `false` | Offer MCP clients the `purge_trash` tool, which deletes documents for good; without a trash (`TRASH_DAYS=0`) also `delete_document` | No |
 
 AI analysis of documents has no variables: administrators [set up providers](ai-analysis.md#set-up-a-provider) in the web interface.
 

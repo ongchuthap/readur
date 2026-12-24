@@ -9,6 +9,7 @@ import { BookmarkBorder, Delete, Download, Folder, RemoveCircle, Label as LabelI
 import { AddToGroupDialog, notifyGroupsChanged } from '../groups';
 import { LabelSelector, notifyLabelsChanged, toLabelData, type LabelData, type LabelDraft } from '../labels';
 import { bulkDeleteResult, toneOf } from '../intake/attention/outcome';
+import { DeletionNote, useDeletedToast } from '../trash';
 import { displayName, type LibraryRow } from './data';
 import styles from './Library.module.css';
 
@@ -33,6 +34,7 @@ type Open = 'label' | 'group' | 'retry' | 'delete' | null;
 export function BulkActions({ selected, onClear, availableLabels, onLabelCreated, onChanged, onDeleted, onSaveCollection, group }: BulkActionsProps) {
   const { t } = useTranslation();
   const toast = useToast();
+  const sayDeleted = useDeletedToast();
   const [open, setOpen] = useState<Open>(null);
   const [pickedLabels, setPickedLabels] = useState<LabelData[]>([]);
   const [busy, setBusy] = useState(false);
@@ -86,12 +88,14 @@ export function BulkActions({ selected, onClear, availableLabels, onLabelCreated
         toast.show({ title: t('library.bulk.deleteNone', 'No documents were deleted'), tone: 'danger' });
         return;
       }
-      toast.show({
+      sayDeleted({
         title:
           outcome === 'all'
             ? t('library.bulk.deleted', { count, defaultValue: '{{count}} documents deleted', defaultValue_one: '1 document deleted' })
             : t('library.bulk.deletedSome', '{{deleted}} of {{requested}} documents deleted', { deleted, requested: count }),
         tone: toneOf(outcome),
+        ids: [...gone],
+        inTrash: res.data.in_trash,
       });
       setOpen(null);
       onDeleted?.(ids.filter((id) => gone.has(id)));
@@ -212,7 +216,7 @@ export function BulkActions({ selected, onClear, availableLabels, onLabelCreated
           </>
         }
       >
-        {t('library.bulk.deleteBody', 'The documents and their text will be removed. This cannot be undone.')}
+        <DeletionNote />
       </Dialog>
 
       {open === 'retry' ? (

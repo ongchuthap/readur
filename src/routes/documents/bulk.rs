@@ -4,14 +4,14 @@ use axum::{
     response::Json,
 };
 use std::sync::Arc;
-use tracing::{debug, error, info, warn};
+use tracing::{error, info};
 
 use serde::Deserialize;
 
 use super::types::{
     BulkDeleteRequest, BulkDeleteResponse, DeleteLowConfidenceRequest, FailedOcrCleanupRequest,
 };
-use crate::{auth::AuthUser, models::UserRole, AppState};
+use crate::{auth::AuthUser, models::UserRole, services::trash, AppState};
 
 #[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
 pub struct CleanupScopeQuery {
@@ -61,68 +61,28 @@ pub async fn bulk_delete_documents(
 
     info!("Bulk deleting {} documents", request.document_ids.len());
 
-    // Get documents first to check access and collect file paths
-    let mut documents_to_delete = Vec::new();
-    let mut accessible_ids = Vec::new();
-
-    for document_id in &request.document_ids {
-        match state
-            .db
-            .get_document_by_id(*document_id, auth_user.user.id, auth_user.user.role)
-            .await
-        {
-            Ok(Some(document)) => {
-                documents_to_delete.push(document);
-                accessible_ids.push(*document_id);
-            }
-            Ok(None) => {
-                debug!("Document {} not found or access denied", document_id);
-            }
-            Err(e) => {
-                error!("Error checking document {}: {}", document_id, e);
-            }
-        }
-    }
-
-    // Perform bulk delete from database
-    let (deleted_ids, failed_ids) = state
-        .db
-        .bulk_delete_documents(
-            &accessible_ids,
-            auth_user.user.id,
-            auth_user.user.role,
-            crate::db::ignored_files::REASON_DELETED_BY_USER,
-        )
-        .await
-        .map_err(|e| {
-            error!("Database error during bulk delete: {}", e);
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
-
-    // Delete associated files
-    let file_service = &state.file_service;
-    let mut files_deleted = 0;
-    let mut files_failed = 0;
-
-    for document in documents_to_delete {
-        if deleted_ids.contains(&document.id) {
-            match file_service.delete_document_files(&document).await {
-                Ok(_) => files_deleted += 1,
-                Err(e) => {
-                    warn!("Failed to delete files for document {}: {}", document.id, e);
-                    files_failed += 1;
-                }
-            }
-        }
-    }
+    let deletion = trash::delete(
+        &state,
+        auth_user.user.id,
+        auth_user.user.role,
+        &request.document_ids,
+        crate::db::ignored_files::REASON_DELETED_BY_USER,
+    )
+    .await
+    .map_err(|e| {
+        error!("Database error during bulk delete: {}", e);
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
 
     let response = BulkDeleteResponse {
-        deleted_count: deleted_ids.len() as i64,
-        failed_count: failed_ids.len() as i64,
-        deleted_documents: deleted_ids,
-        failed_documents: failed_ids,
-        total_files_deleted: files_deleted,
-        total_files_failed: files_failed,
+        deleted_count: deletion.deleted.len() as i64,
+        // IDs the caller has no document for are passed over without a word.
+        failed_count: 0,
+        in_trash: deletion.in_trash,
+        deleted_documents: deletion.deleted,
+        failed_documents: Vec::new(),
+        total_files_deleted: deletion.files.deleted,
+        total_files_failed: deletion.files.failed,
     };
 
     info!(
@@ -220,52 +180,35 @@ pub async fn delete_low_confidence_documents(
         })));
     }
 
-    let (deleted_ids, failed_ids) = state
-        .db
-        .bulk_delete_documents(
-            &document_ids,
-            auth_user.user.id,
-            scope_role,
-            crate::db::ignored_files::REASON_LOW_CONFIDENCE_CLEANUP,
-        )
-        .await
-        .map_err(|e| {
-            error!("Database error during low confidence bulk delete: {}", e);
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
-
-    // Delete associated files
-    let file_service = &state.file_service;
-    let mut files_deleted = 0;
-    let mut files_failed = 0;
-
-    for document in low_confidence_docs {
-        if deleted_ids.contains(&document.id) {
-            match file_service.delete_document_files(&document).await {
-                Ok(_) => files_deleted += 1,
-                Err(e) => {
-                    warn!("Failed to delete files for document {}: {}", document.id, e);
-                    files_failed += 1;
-                }
-            }
-        }
-    }
+    let deletion = trash::delete(
+        &state,
+        auth_user.user.id,
+        scope_role,
+        &document_ids,
+        crate::db::ignored_files::REASON_LOW_CONFIDENCE_CLEANUP,
+    )
+    .await
+    .map_err(|e| {
+        error!("Database error during low confidence bulk delete: {}", e);
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
 
     info!(
         "Low confidence delete completed: {} deleted, {} failed",
-        deleted_ids.len(),
-        failed_ids.len()
+        deletion.deleted.len(),
+        deletion.failed.len()
     );
 
     Ok(Json(serde_json::json!({
-        "deleted_count": deleted_ids.len(),
-        "failed_count": failed_ids.len(),
-        "files_deleted": files_deleted,
-        "files_failed": files_failed,
-        "deleted_documents": deleted_ids,
-        "failed_documents": failed_ids,
+        "deleted_count": deletion.deleted.len(),
+        "failed_count": deletion.failed.len(),
+        "in_trash": deletion.in_trash,
+        "files_deleted": deletion.files.deleted,
+        "files_failed": deletion.files.failed,
+        "deleted_documents": deletion.deleted,
+        "failed_documents": deletion.failed,
         "message": format!("Deleted {} documents with OCR confidence <= {}",
-            deleted_ids.len(), request.max_confidence)
+            deletion.deleted.len(), request.max_confidence)
     })))
 }
 
@@ -354,51 +297,34 @@ pub async fn delete_failed_ocr_documents(
     // Perform deletion
     let document_ids: Vec<uuid::Uuid> = failed_ocr_docs.iter().map(|d| d.id).collect();
 
-    let (deleted_ids, failed_ids) = state
-        .db
-        .bulk_delete_documents(
-            &document_ids,
-            auth_user.user.id,
-            scope_role,
-            crate::db::ignored_files::REASON_FAILED_OCR_CLEANUP,
-        )
-        .await
-        .map_err(|e| {
-            error!("Database error during failed OCR bulk delete: {}", e);
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
-
-    // Delete associated files
-    let file_service = &state.file_service;
-    let mut files_deleted = 0;
-    let mut files_failed = 0;
-
-    for document in failed_ocr_docs {
-        if deleted_ids.contains(&document.id) {
-            match file_service.delete_document_files(&document).await {
-                Ok(_) => files_deleted += 1,
-                Err(e) => {
-                    warn!("Failed to delete files for document {}: {}", document.id, e);
-                    files_failed += 1;
-                }
-            }
-        }
-    }
+    let deletion = trash::delete(
+        &state,
+        auth_user.user.id,
+        scope_role,
+        &document_ids,
+        crate::db::ignored_files::REASON_FAILED_OCR_CLEANUP,
+    )
+    .await
+    .map_err(|e| {
+        error!("Database error during failed OCR bulk delete: {}", e);
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
 
     info!(
         "Failed OCR delete completed: {} deleted, {} failed",
-        deleted_ids.len(),
-        failed_ids.len()
+        deletion.deleted.len(),
+        deletion.failed.len()
     );
 
     Ok(Json(serde_json::json!({
-        "deleted_count": deleted_ids.len(),
-        "failed_count": failed_ids.len(),
-        "files_deleted": files_deleted,
-        "files_failed": files_failed,
-        "deleted_documents": deleted_ids,
-        "failed_documents": failed_ids,
-        "message": format!("Deleted {} documents with failed OCR", deleted_ids.len())
+        "deleted_count": deletion.deleted.len(),
+        "failed_count": deletion.failed.len(),
+        "in_trash": deletion.in_trash,
+        "files_deleted": deletion.files.deleted,
+        "files_failed": deletion.files.failed,
+        "deleted_documents": deletion.deleted,
+        "failed_documents": deletion.failed,
+        "message": format!("Deleted {} documents with failed OCR", deletion.deleted.len())
     })))
 }
 

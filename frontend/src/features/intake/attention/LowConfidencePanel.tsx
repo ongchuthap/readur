@@ -8,6 +8,7 @@ import { formatBytes, formatDate } from '../shared/format';
 import { ConfirmDialog, Notice, sharedStyles } from '../shared/parts';
 import { confidenceText } from './failureLabels';
 import { PREVIEW_ROWS, matchedCount, type CleanupDocument, type CleanupResponse } from './cleanupTypes';
+import { DeletionNote, useDeletedToast } from '../../trash';
 import styles from './Attention.module.css';
 
 export const DEFAULT_THRESHOLD = 30;
@@ -20,6 +21,7 @@ export const DEFAULT_THRESHOLD = 30;
 export function LowConfidencePanel() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
+  const sayDeleted = useDeletedToast();
   const [threshold, setThreshold] = useState(DEFAULT_THRESHOLD);
   const [preview, setPreview] = useState<(CleanupResponse & { threshold: number }) | null>(null);
   const [loading, setLoading] = useState(false);
@@ -43,9 +45,13 @@ export function LowConfidencePanel() {
     if (!preview || matched === 0) return;
     setLoading(true);
     try {
-      const res = await documentService.deleteLowConfidence(preview.threshold, false);
-      const count = (res.data as CleanupResponse).deleted_count ?? matched;
-      toast.show({ title: t('intake.lowConfidence.deletedCount', '{{count}} documents deleted', { count }), tone: 'success' });
+      const res = (await documentService.deleteLowConfidence(preview.threshold, false)).data as CleanupResponse;
+      const count = res.deleted_count ?? matched;
+      sayDeleted({
+        title: t('intake.lowConfidence.deletedCount', '{{count}} documents deleted', { count }),
+        ids: res.deleted_documents ?? [],
+        inTrash: res.in_trash ?? false,
+      });
       setPreview(null);
       setConfirm(false);
     } catch {
@@ -81,7 +87,7 @@ export function LowConfidencePanel() {
       <p className={sharedStyles.lead}>
         {t(
           'intake.lowConfidence.lead',
-          'Find documents whose text recognition confidence is below a threshold. Photos are left out. Deleting is permanent, so preview the matches first.',
+          'Find documents whose text recognition confidence is below a threshold. Photos are left out. Preview the matches first.',
         )}
       </p>
       <div className={styles.thresholdRow}>
@@ -164,7 +170,7 @@ export function LowConfidencePanel() {
         isPending={loading}
         onConfirm={remove}
       >
-        <p>{t('intake.attention.deleteBody', 'This cannot be undone. The documents and their files are deleted permanently.')}</p>
+        <p><DeletionNote /></p>
         <p>{t('intake.lowConfidence.photosKept', 'Photos are never part of this.')}</p>
       </ConfirmDialog>
     </div>

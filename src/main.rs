@@ -586,6 +586,10 @@ async fn main() -> anyhow::Result<()> {
         config.media.models_path.clone(),
     );
     background_runtime.spawn(photo_worker.run());
+    background_runtime.spawn(readur::services::trash::run(background_state.clone()));
+    background_runtime.spawn(readur::services::library_check::run(
+        background_state.clone(),
+    ));
     let tiles = background_state
         .file_service
         .get_subdirectory_path("map_tiles");

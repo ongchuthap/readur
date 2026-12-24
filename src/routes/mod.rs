@@ -7,6 +7,7 @@ pub mod faces;
 pub mod groups;
 pub mod ignored_files;
 pub mod knowledge;
+pub mod label_learning;
 pub mod labels;
 pub mod linking;
 pub mod map;

@@ -615,7 +615,12 @@ async fn attach_labels(
 ) -> Option<String> {
     let result = state
         .db
-        .add_labels_to_document(document_id, label_ids, user.id)
+        .add_labels_to_document(
+            document_id,
+            label_ids,
+            user.id,
+            crate::db::labels::LabelOrigin::User,
+        )
         .await;
     result.err().map(|e| {
         error!("Failed to label document {}: {}", document_id, e);

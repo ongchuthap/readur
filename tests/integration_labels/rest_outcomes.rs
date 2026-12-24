@@ -3,7 +3,7 @@
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use readur::db::labels::{is_label_name_taken, LabelAssignOutcome};
+use readur::db::labels::{is_label_name_taken, LabelAssignOutcome, LabelOrigin};
 use readur::test_utils::{document_helpers, TestContext, TestUser};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -283,7 +283,7 @@ async fn concurrent_assignments_add_exactly_once() {
             let barrier = barrier.clone();
             tokio::spawn(async move {
                 barrier.wait().await;
-                db.add_document_label_for_user(document_id, label_id, user_id)
+                db.add_document_label_for_user(document_id, label_id, user_id, LabelOrigin::User)
                     .await
             })
         })

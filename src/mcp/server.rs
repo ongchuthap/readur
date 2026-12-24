@@ -16,7 +16,8 @@ use crate::{models::User, AppState};
 
 const INSTRUCTIONS: &str = "Readur is a document management system with OCR. Use search_documents \
 or enhanced_search to find documents by content, get_document_ocr_text to read a document's \
-extracted text, and labels to organise documents. Groups are nested folders of shortcuts: one \
+extracted text, and labels to organise documents. suggest_labels tells which labels the user \
+would give a document, learned from the labels they gave others. Groups are nested folders of shortcuts: one \
 document can be in many groups without being copied, so file documents with \
 add_documents_to_group instead of uploading them again. get_document_knowledge returns a \
 document's summary, metadata, entities and links to related documents. People and organisations have \
@@ -62,6 +63,7 @@ impl ReadurMcp {
                     + Self::documents_router()
                     + Self::search_router()
                     + Self::labels_router()
+                    + Self::label_learning_router()
                     + Self::groups_router()
                     + Self::saved_filters_router()
                     + Self::knowledge_router()

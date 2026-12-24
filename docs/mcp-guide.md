@@ -222,6 +222,11 @@ See [Photos and Map](photos-and-map.md). A photo is a document as well, so the t
 | `get_document_labels` | The labels on a document |
 | `add_document_label` | Add a label to a document |
 | `remove_document_label` | Remove a label from a document |
+| `suggest_labels` | Labels you would probably give a document, [learned from yours](labels-and-organization.md#labels-readur-learns), and why |
+| `get_label_learning` | What was learned from your labels, and how sure it is of each |
+| `learn_labels` | Learn your labels again, or switch suggestions off, on, or to act by themselves |
+
+A label an assistant adds counts as given by AI: nothing is learned from it until you confirm it.
 
 ### Sources
 

@@ -73,6 +73,11 @@ use crate::{
         crate::routes::labels::add_document_label,
         crate::routes::labels::remove_document_label,
         crate::routes::labels::bulk_update_document_labels,
+        crate::routes::label_learning::get_label_learning,
+        crate::routes::label_learning::set_label_learning,
+        crate::routes::label_learning::learn_labels_again,
+        crate::routes::label_learning::get_label_suggestions,
+        crate::routes::label_learning::refuse_label_suggestion,
         // Group and knowledge endpoints
         crate::routes::groups::list_groups,
         crate::routes::groups::create_group,

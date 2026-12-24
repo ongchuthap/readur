@@ -5,6 +5,7 @@ pub mod accounts;
 pub mod documents;
 pub mod groups;
 pub mod knowledge;
+pub mod label_learning;
 pub mod labels;
 pub mod linking;
 pub mod parties;

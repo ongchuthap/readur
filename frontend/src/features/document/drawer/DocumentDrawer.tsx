@@ -354,6 +354,8 @@ function DocumentBody({
     <>
       <DrawerHead document={doc} ocr={ocr} sourceName={sourceName} />
       <DrawerLabels
+        documentId={doc.id}
+        version={`${doc.ocr_status}:${knowledge.knowledge?.profile.analyzed_at ?? ''}`}
         labels={labels}
         tags={doc.tags ?? []}
         onSave={(next) => void saveLabels(next)}

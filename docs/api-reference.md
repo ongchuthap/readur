@@ -898,6 +898,11 @@ Labels belong to the user who creates them. Every new account starts with a few 
 | `POST /api/labels/documents/{document_id}/labels/{label_id}` | user | Add one label to a document |
 | `DELETE /api/labels/documents/{document_id}/labels/{label_id}` | user | Remove one label from a document |
 | `POST /api/labels/bulk/documents` | user | Add, remove or replace labels on many documents: `{"document_ids": [...], "label_ids": [...], "mode": "add"}`, with `mode` `add`, `remove` or `replace` |
+| `GET /api/labels/learning` | user | What was [learned from the user's labels](labels-and-organization.md#labels-readur-learns): `mode`, whether it is `learning` now, `trained_at`, and for each label its `examples`, its `trust` (`too_few`, `silent`, `suggests` or `sure`) and its `precision` and `recall` when tested, 0 to 1 |
+| `PUT /api/labels/learning` | user | Set the `mode`: `off`, `suggest` or `apply` |
+| `POST /api/labels/learning/train` | user | Learn again in the background; `409 Conflict` when the mode is `off` |
+| `GET /api/labels/documents/{document_id}/suggestions` | user | Labels the user has not decided on: suggested ones (`given_by` is null) and those `ai` or the `model` already gave, each with the words that spoke for it in `because`. To accept one, add it to the document |
+| `DELETE /api/labels/documents/{document_id}/suggestions/{label_id}` | user | Refuse one: it is taken off the document and never suggested for it again |
 
 #### Create a Label
 

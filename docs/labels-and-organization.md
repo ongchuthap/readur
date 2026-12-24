@@ -8,6 +8,7 @@ Readur's labeling system provides powerful document organization and categorizat
 - [Your Labels](#your-labels)
 - [Creating and Managing Labels](#creating-and-managing-labels)
 - [Assigning Labels to Documents](#assigning-labels-to-documents)
+- [Labels Readur Learns](#labels-readur-learns)
 - [Label-Based Search and Filtering](#label-based-search-and-filtering)
 - [Label Organization Strategies](#label-organization-strategies)
 - [Advanced Label Features](#advanced-label-features)
@@ -174,6 +175,39 @@ Every new account starts with five labels: **Important**, **To Review**, **Archi
 - **Pre-configured Areas**: Drag files to labeled drop zones
 - **Automatic Tagging**: Labels applied based on drop location
 - **Batch Processing**: Assign labels to multiple files simultaneously
+
+## Labels Readur Learns
+
+Readur learns which labels you give to which documents, and suggests them for others. It does this by itself, on your server, without a language model: nothing leaves the machine.
+
+### Suggestions
+
+A document shows the labels you would probably give it under those it has, with the words that say so: "because of: tiền điện, EVN, hoá đơn". One press accepts a label, another refuses it. A refused label is never suggested for that document again, and neither is one you took off.
+
+Labels that [AI analysis](ai-analysis.md) gave a document are in the same list until you confirm them or take them off.
+
+### What it learns from
+
+- Only from labels **you** gave or confirmed. A label given by AI, by an assistant over [MCP](mcp-guide.md) or by Readur itself says nothing until you confirm it.
+- Labels you took off or refused count as examples of what a label is not.
+- A label needs at least 6 documents before it is suggested, and at least 6 others.
+- It reads the name of a document, who issued it, what kind of paper it is and its text, the first page above all. Accents and capitals make no difference.
+
+It learns again some minutes after you changed at least five labels, and within the hour after fewer, from at most 5,000 documents: those you labelled first, then the newest.
+
+### Three ways to use it
+
+Under **Settings > Labels**:
+
+| Mode | What happens |
+|------|--------------|
+| Off | Nothing is learned or suggested |
+| Suggest | Labels are suggested, you decide. This is how it starts |
+| Add by itself | A new document gets the labels Readur is sure of as soon as its text has been read. The others are suggested |
+
+Readur is sure of a label only when it was right at least 9 times in 10 on documents it had not learned from. That takes at least 8 documents with the label. Each label tells there how it did, and **Learn again now** starts over at once. Documents without any label of yours count as documents that do not have it, so a label you have only begun to give is suggested but not added by itself until most of the documents that should have it do.
+
+Documents you already have are not labelled by themselves when you switch to "Add by itself", only new ones and those whose text is read again.
 
 ## Label-Based Search and Filtering
 

@@ -520,3 +520,37 @@ async fn api_key_name_rejects_control_chars() {
         );
     }
 }
+
+#[tokio::test]
+async fn an_api_key_manages_neither_keys_nor_users() {
+    let ctx = Ctx::new().await;
+    let (jwt, admin) = admin_jwt(&ctx).await;
+    let created = create_key(&ctx, &jwt, "agent", None).await;
+    let key = created["plaintext"].as_str().unwrap();
+    let key_id = created["api_key"]["id"].as_str().unwrap();
+    let (_, other) = user_jwt(&ctx).await;
+
+    let user =
+        json!({ "username": "made_by_key", "email": "k@example.com", "password": "Long-Enough-1" });
+    let password = json!({ "password": "Long-Enough-2" });
+    for (method, uri, body) in [
+        (
+            "POST",
+            "/api/auth/keys".to_string(),
+            Some(json!({ "name": "second" })),
+        ),
+        ("DELETE", format!("/api/auth/keys/{key_id}"), None),
+        ("POST", "/api/users".to_string(), Some(user)),
+        ("PUT", format!("/api/users/{admin}"), Some(password)),
+        ("DELETE", format!("/api/users/{other}"), None),
+    ] {
+        let (status, body) = ctx.send(method, &uri, Some(key), body).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{method} {uri}: {body}");
+    }
+    // Everything else it may do as its owner.
+    let (status, _) = ctx.send("GET", "/api/users", Some(key), None).await;
+    assert_eq!(status, StatusCode::OK);
+    let uri = format!("/api/auth/keys/{key_id}");
+    let (status, _) = ctx.send("DELETE", &uri, Some(&jwt), None).await;
+    assert!(status.is_success(), "{status}");
+}

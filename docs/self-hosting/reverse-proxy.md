@@ -15,7 +15,7 @@ Whatever proxy you use, it needs to:
 
 | Variable | Purpose |
 |----------|---------|
-| `PUBLIC_URL` | The public base URL, e.g. `https://readur.example.com`. Used for the OIDC post-login redirect and shared-link URLs (request headers such as `Host` are not used for this). When it starts with `https://`, Readur also sends `Strict-Transport-Security: max-age=31536000` |
+| `PUBLIC_URL` | The public base URL, e.g. `https://readur.example.com`. Used for the OIDC post-login redirect and shared-link URLs. Without it a shared link starts with the address the browser used (`Host` and `X-Forwarded-Proto`). When it starts with `https://`, Readur also sends `Strict-Transport-Security: max-age=31536000` |
 | `TRUSTED_PROXIES` | IPs or CIDRs of your proxies, comma-separated. `X-Forwarded-For` is only used for requests that arrive from these addresses. When unset, loopback and private networks are trusted, which covers a proxy on the same host or Docker network; `none` trusts no proxy |
 | `SERVER_HOST`, `SERVER_PORT` | Where Readur listens (default `0.0.0.0:8000`). Set `SERVER_HOST=127.0.0.1` to accept connections from a proxy on the same host only |
 | `CORS_ALLOWED_ORIGINS` | Not needed: the web interface is served from the same origin. Only set it when a different origin must call the API |

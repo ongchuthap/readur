@@ -248,3 +248,32 @@ async fn create_link_rejects_degenerate_values() {
     assert_eq!(status, StatusCode::CREATED, "{response}");
     let _ = ctx.cleanup_and_close().await;
 }
+
+#[tokio::test]
+async fn a_link_starts_with_the_address_it_was_made_at() {
+    let ctx = TestContext::new().await;
+    let dir = tempfile::tempdir().unwrap();
+    let (jwt, document) = user_with_document(&ctx, &dir).await;
+    let body = json!({ "document_id": document.id }).to_string();
+    for (scheme, address) in [
+        (None, "http://nas.local:8000/shared/"),
+        (Some("https"), "https://nas.local:8000/shared/"),
+    ] {
+        let mut request = Request::builder()
+            .method("POST")
+            .uri("/api/shared/links")
+            .header("Host", "nas.local:8000")
+            .header("Content-Type", "application/json")
+            .header("Authorization", format!("Bearer {jwt}"));
+        if let Some(scheme) = scheme {
+            request = request.header("X-Forwarded-Proto", scheme);
+        }
+        let request = request.body(Body::from(body.clone())).unwrap();
+        let response = ctx.app().clone().oneshot(request).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX);
+        let link: Value = serde_json::from_slice(&bytes.await.unwrap()).unwrap();
+        let expected = format!("{address}{}", link["token"].as_str().unwrap());
+        assert_eq!(link["url"], expected, "{link}");
+    }
+    let _ = ctx.cleanup_and_close().await;
+}

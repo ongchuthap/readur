@@ -12,7 +12,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    auth::{AdminUser, AuthUser},
+    auth::{AdminUser, AuthUser, SignedIn},
     db::unique_violation::{
         violated_unique_constraint_in, USERS_EMAIL_UNIQUE, USERS_USERNAME_UNIQUE,
     },
@@ -189,6 +189,7 @@ async fn get_user(
 )]
 async fn create_user(
     _admin: AdminUser,
+    _: SignedIn,
     State(state): State<Arc<AppState>>,
     Json(user_data): Json<CreateUser>,
 ) -> Result<(StatusCode, Json<UserResponse>), UserError> {
@@ -229,6 +230,7 @@ async fn create_user(
 )]
 async fn update_user(
     admin: AdminUser,
+    _: SignedIn,
     State(state): State<Arc<AppState>>,
     Path(id): Path<Uuid>,
     Json(update_data): Json<UpdateUser>,
@@ -307,6 +309,7 @@ async fn update_user(
 )]
 async fn delete_user(
     admin: AdminUser,
+    _: SignedIn,
     State(state): State<Arc<AppState>>,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, UserError> {
@@ -320,10 +323,9 @@ async fn delete_user(
 
     // Like every other DELETE in the API, deleting something that does not
     // exist is a 404 rather than a silent 204.
-    let deleted =
-        state.db.delete_user(id).await.map_err(|e| {
-            UserError::internal_server_error(format!("Failed to delete user: {}", e))
-        })?;
+    let deleted = crate::services::users::delete(&state, id)
+        .await
+        .map_err(|e| UserError::internal_server_error(format!("Failed to delete user: {}", e)))?;
 
     if deleted {
         Ok(StatusCode::NO_CONTENT)

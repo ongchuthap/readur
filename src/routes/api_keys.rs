@@ -13,7 +13,7 @@ use tracing::{debug, error, warn};
 use uuid::Uuid;
 
 use crate::{
-    auth::{sha256_hex, AuthUser, API_KEY_DISPLAY_PREFIX_LEN, API_KEY_PREFIX},
+    auth::{sha256_hex, AuthUser, SignedIn, API_KEY_DISPLAY_PREFIX_LEN, API_KEY_PREFIX},
     errors::api_key::ApiKeyError,
     models::{
         api_key::{ApiKey, ApiKeyResponse, CreateApiKeyRequest, CreateApiKeyResponse},
@@ -85,6 +85,7 @@ pub struct ListQuery {
 pub async fn create_api_key(
     State(state): State<Arc<AppState>>,
     auth_user: AuthUser,
+    _: SignedIn,
     Json(payload): Json<CreateApiKeyRequest>,
 ) -> Result<(StatusCode, Json<CreateApiKeyResponse>), ApiKeyError> {
     let user_id = auth_user.user.id;
@@ -206,6 +207,7 @@ pub async fn list_api_keys(
 pub async fn revoke_api_key(
     State(state): State<Arc<AppState>>,
     auth_user: AuthUser,
+    _: SignedIn,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiKeyError> {
     let revoked = if auth_user.user.role == UserRole::Admin {

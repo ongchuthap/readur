@@ -101,6 +101,7 @@ Personal API keys (see [API Key Authentication](api-reference.md#api-key-authent
 - **At-rest storage**: Only the SHA-256 hash of the key is stored. The plaintext is returned exactly once, in the `POST /api/auth/keys` response. The stored `key_prefix` holds only the first 12 characters, so the interface can identify a key without revealing it.
 - **Hashing choice**: SHA-256 rather than bcrypt is deliberate. Slow password hashes compensate for low-entropy, human-chosen passwords; guessing a 256-bit random token is already infeasible.
 - **Uniform failures**: An unknown, revoked or expired key, or a key of a deactivated user, all get the same `401 Unauthorized`.
+- **Limits**: A key cannot create or revoke keys, nor create, change or delete users. It cannot outlive its own revocation.
 - **Revocation**: Revoke a key in **Settings → API keys** or with `DELETE /api/auth/keys/{id}`; it stops working on the next request. Revoked keys are kept (marked with `revoked_at`) so their `last_used_at` history survives.
 - **Role changes**: Each request re-reads the owner's role and status, so demoting or deactivating the user takes effect immediately on all of their keys.
 - **Expiration**: Optional, at most 365 days. The interface suggests 90 days.
@@ -131,7 +132,7 @@ Personal API keys (see [API Key Authentication](api-reference.md#api-key-authent
 
 ## Personal Data
 
-Records of [people and organisations](people-and-organisations.md) and the text of documents hold ID numbers, health records and bank accounts. Readur masks such numbers in the interface, the API and MCP until they are asked for, and does not send papers it recognises as identity, health or bank papers to an AI provider outside your network. It does not encrypt them: encrypt the disk of the server and its backups, and give an API key that can read them only to clients you trust.
+Records of [people and organisations](people-and-organisations.md) and the text of documents hold ID numbers, health records and bank accounts. Readur masks such numbers in the interface, the API and MCP until they are asked for, and does not send papers it recognises as identity, health or bank papers to an AI provider outside your network. A model that Ollama runs in its cloud (its name ends in `cloud`) counts as outside. It does not encrypt them: encrypt the disk of the server and its backups, and give an API key that can read them only to clients you trust.
 
 [Faces in photos](photos-and-map.md#face-data-stays-on-your-server) are recognised on the server itself. The numbers it keeps for each face are biometric data: they are in the database and its backups until the user deletes them, and are never given out over the API. The map gets its background through the server, so the map provider sees the server's address and the areas looked at, not the users.
 

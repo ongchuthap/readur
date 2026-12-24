@@ -97,6 +97,29 @@ impl From<AdminUser> for AuthUser {
     }
 }
 
+/// Lets a signed-in session through and refuses an API key, with 403: a key that could make keys
+/// or change passwords would outlive its own revocation. Checks only what kind of credential was
+/// sent; [`AuthUser`] or [`AdminUser`] checks the credential itself.
+pub struct SignedIn;
+
+impl FromRequestParts<Arc<AppState>> for SignedIn {
+    type Rejection = Response;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        _state: &Arc<AppState>,
+    ) -> Result<Self, Self::Rejection> {
+        let token = extract_token_from_headers(&parts.headers);
+        if token.is_some_and(|t| t.starts_with(API_KEY_PREFIX)) {
+            return Err(auth_error(
+                StatusCode::FORBIDDEN,
+                "API keys cannot manage API keys or users; sign in instead",
+            ));
+        }
+        Ok(Self)
+    }
+}
+
 /// Authenticate a bearer credential (session JWT or `readur_pat_` API key)
 /// and return the user it belongs to. Every failure mode maps to the same 401
 /// so callers cannot distinguish them.

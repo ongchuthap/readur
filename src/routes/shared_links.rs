@@ -1,13 +1,13 @@
 use axum::{
     body::Body,
-    extract::{Path, State},
-    http::StatusCode,
+    extract::{FromRequestParts, Path, State},
+    http::{request::Parts, StatusCode},
     response::{Json, Response},
     routing::{delete, get, post},
     Router,
 };
 use serde::Deserialize;
-use std::sync::Arc;
+use std::{convert::Infallible, sync::Arc};
 use tracing::{debug, error, warn};
 use uuid::Uuid;
 
@@ -51,13 +51,34 @@ fn generate_token() -> String {
     base64ct::Base64UrlUnpadded::encode_string(&bytes)
 }
 
-fn get_base_url(state: &AppState) -> String {
-    // Use the configured public URL or fall back to server address
-    state
-        .config
-        .public_url
-        .clone()
-        .unwrap_or_else(|| format!("http://{}", state.config.server_address))
+/// What the address of a link starts with: the configured public URL, else the address this
+/// request came to, which is one that reaches the server.
+struct BaseUrl(String);
+
+impl FromRequestParts<Arc<AppState>> for BaseUrl {
+    type Rejection = Infallible;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &Arc<AppState>,
+    ) -> Result<Self, Self::Rejection> {
+        let configured = state.config.public_url.clone();
+        Ok(Self(configured.unwrap_or_else(|| {
+            requested_address(parts, &state.config.server_address)
+        })))
+    }
+}
+
+fn requested_address(parts: &Parts, server_address: &str) -> String {
+    let header = |name: &str| parts.headers.get(name)?.to_str().ok();
+    let host = header("host")
+        .or(parts.uri.authority().map(|a| a.as_str()))
+        .unwrap_or(server_address);
+    let scheme = match header("x-forwarded-proto") {
+        Some(proto) if proto.trim().eq_ignore_ascii_case("https") => "https",
+        _ => "http",
+    };
+    format!("{scheme}://{host}")
 }
 
 /// Validate that a shared link is currently accessible (not expired, not revoked, views remaining)
@@ -111,6 +132,7 @@ fn validate_create_request(payload: &CreateSharedLinkRequest) -> Result<(), Shar
 pub async fn create_shared_link(
     State(state): State<Arc<AppState>>,
     auth_user: AuthUser,
+    BaseUrl(base_url): BaseUrl,
     Json(payload): Json<CreateSharedLinkRequest>,
 ) -> Result<(StatusCode, Json<SharedLinkResponse>), SharedLinkError> {
     let user_id = auth_user.user.id;
@@ -176,7 +198,6 @@ pub async fn create_shared_link(
             }
         })?;
 
-    let base_url = get_base_url(&state);
     debug!(
         "Created shared link {} for document {}",
         link.id, document.id
@@ -191,6 +212,7 @@ pub async fn create_shared_link(
 pub async fn list_shared_links(
     State(state): State<Arc<AppState>>,
     auth_user: AuthUser,
+    BaseUrl(base_url): BaseUrl,
 ) -> Result<Json<Vec<SharedLinkResponse>>, SharedLinkError> {
     // Admins can see all shared links; regular users see only their own
     let links = if auth_user.user.role == UserRole::Admin {
@@ -205,7 +227,6 @@ pub async fn list_shared_links(
         }
     })?;
 
-    let base_url = get_base_url(&state);
     let responses: Vec<SharedLinkResponse> = links
         .into_iter()
         .map(|l| SharedLinkResponse::from_shared_link(l, &base_url))
@@ -217,6 +238,7 @@ pub async fn list_shared_links(
 pub async fn list_shared_links_for_document(
     State(state): State<Arc<AppState>>,
     auth_user: AuthUser,
+    BaseUrl(base_url): BaseUrl,
     Path(document_id): Path<Uuid>,
 ) -> Result<Json<Vec<SharedLinkResponse>>, SharedLinkError> {
     // Verify document access
@@ -248,7 +270,6 @@ pub async fn list_shared_links_for_document(
         }
     })?;
 
-    let base_url = get_base_url(&state);
     let responses: Vec<SharedLinkResponse> = links
         .into_iter()
         .map(|l| SharedLinkResponse::from_shared_link(l, &base_url))
@@ -545,4 +566,30 @@ fn verify_password_if_required(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_link_starts_with_the_address_the_request_came_to() {
+        let address = |headers: &[(&str, &str)]| {
+            let mut request = axum::http::Request::builder().uri("/api/shared-links");
+            for (name, value) in headers {
+                request = request.header(*name, *value);
+            }
+            let (parts, ()) = request.body(()).unwrap().into_parts();
+            requested_address(&parts, "0.0.0.0:8000")
+        };
+        assert_eq!(
+            address(&[("host", "192.168.1.5:8000")]),
+            "http://192.168.1.5:8000"
+        );
+        assert_eq!(
+            address(&[("host", "docs.example.com"), ("x-forwarded-proto", "https")]),
+            "https://docs.example.com"
+        );
+        assert_eq!(address(&[]), "http://0.0.0.0:8000");
+    }
 }

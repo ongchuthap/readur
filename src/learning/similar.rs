@@ -8,7 +8,7 @@ const KEPT: usize = 400;
 const STEP: f32 = 1.0 / 256.0;
 /// How many documents the words looked up may bring together, more or less. Rare words come
 /// first, so the likeliest documents are among them however large the library is.
-const MOST_FOUND: u32 = 4_000;
+const MOST_FOUND: u32 = 1_200;
 const MOST_LOOKED_UP: usize = 40;
 
 /// What is kept of a document: places in the vocabulary, ascending, and how much there is of each.

@@ -18,8 +18,10 @@ pub const LIKENESS_VERSION: i32 = 1;
 const MAX_ATTEMPTS: i32 = 5;
 /// The text looked at. Longer ones are told apart by this much.
 const TEXT_CHARS: i32 = 200_000;
-/// Documents that share a word or a band looked at for one document.
+/// Documents that share a band looked at for one document.
 const MOST_CANDIDATES: i64 = 6_000;
+/// Documents that share a word. Each comes with all its words, and somebody is waiting.
+const MOST_SHARING: i64 = 2_000;
 /// Recognition this unsure of itself is not worth comparing, in percent.
 const LEAST_CONFIDENCE: f32 = 50.0;
 
@@ -335,7 +337,7 @@ impl Database {
         .bind(user_id)
         .bind(document_id)
         .bind(words)
-        .bind(MOST_CANDIDATES)
+        .bind(MOST_SHARING)
         .fetch_all(&self.pool)
         .await?;
         Ok(rows.into_iter().map(TellingRow::telling).collect())

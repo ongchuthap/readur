@@ -21,7 +21,9 @@ const knowledge = (profile: Partial<DocumentProfile> = {}, rest: Partial<Documen
     summary: 'Tiền điện tháng 12.',
     document_type: 'invoice',
     correspondent: 'EVN',
+    document_number: 'HD-2041',
     document_date: '2026-12-05',
+    signer: null,
     language: 'vi',
     custom_metadata: { project: 'nhà' },
     locked_fields: [],
@@ -75,6 +77,35 @@ describe('document overview', () => {
     );
     expect(screen.getByText('Vietnamese')).toBeInTheDocument();
     expect(screen.getByText('nhà')).toBeInTheDocument();
+  });
+
+  it('says of a paper without a model what it is and that this was read from it', async () => {
+    const read = {
+      ai_model: null,
+      analyzed_at: null,
+      document_type: 'Quyết định',
+      document_number: '1204/QĐ-UBND',
+      signer: 'Nguyễn Văn Bưởi',
+    };
+    m.knowledgeService.get.mockResolvedValue({ data: knowledge(read) });
+    await openOverview();
+    expect(await screen.findByText('1204/QĐ-UBND')).toBeInTheDocument();
+    expect(screen.getByText('Signed by')).toBeInTheDocument();
+    expect(screen.getByText('Nguyễn Văn Bưởi')).toBeInTheDocument();
+    expect(screen.getByText(/Read from the document itself/)).toBeInTheDocument();
+  });
+
+  it('does not call read what was entered by hand', async () => {
+    const own = {
+      ai_model: null,
+      analyzed_at: null,
+      document_number: '77/HĐ',
+      locked_fields: ['document_type', 'correspondent', 'document_number', 'document_date'],
+    };
+    m.knowledgeService.get.mockResolvedValue({ data: knowledge(own) });
+    await openOverview();
+    expect(await screen.findByText('77/HĐ')).toBeInTheDocument();
+    expect(screen.queryByText(/Read from the document itself/)).not.toBeInTheDocument();
   });
 
   it('takes over the suggested name', async () => {

@@ -5,7 +5,9 @@ pub mod around;
 pub mod clusters;
 pub mod directory;
 pub mod family;
+mod forms;
 pub mod graph;
+pub mod letterhead;
 pub mod mentions;
 pub mod numbers;
 pub mod orgs;
@@ -15,6 +17,7 @@ pub mod persons;
 pub mod reader;
 pub mod relations;
 pub mod score;
+mod signature;
 pub mod stats;
 pub mod text;
 

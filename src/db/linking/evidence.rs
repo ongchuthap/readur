@@ -200,16 +200,15 @@ impl Database {
                  SELECT document_id, party, COALESCE(ARRAY_AGG(DISTINCT role) FILTER (WHERE role IS NOT NULL), '{{}}') AS roles
                  FROM roles GROUP BY document_id, party
              )
-             SELECT d.id, d.original_filename AS name, COALESCE(k.document_date, r.paper_day, f.taken_at::date) AS date,
+             SELECT d.id, d.original_filename AS name, COALESCE(k.document_date, f.taken_at::date) AS date,
                     f.document_id IS NOT NULL AS is_photo, a.roles AS a_roles, b.roles AS b_roles,
                     COUNT(*) OVER () AS total
              FROM one a JOIN one b ON b.document_id = a.document_id AND b.party = $3
              JOIN documents d ON d.id = a.document_id
-             LEFT JOIN document_profiles k ON k.document_id = d.id
-             LEFT JOIN document_readings r ON r.document_id = d.id
+             JOIN document_details k ON k.document_id = d.id
              LEFT JOIN photos f ON f.document_id = d.id AND f.is_photo
              WHERE a.party = $2
-             ORDER BY COALESCE(k.document_date, r.paper_day, f.taken_at::date, d.created_at::date) DESC, d.id
+             ORDER BY COALESCE(k.document_date, f.taken_at::date, d.created_at::date) DESC, d.id
              LIMIT $4 OFFSET $5"
         );
         let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
@@ -273,12 +272,11 @@ impl Database {
         document_id: Uuid,
     ) -> Result<Vec<LinkedDocument>> {
         Ok(sqlx::query_as(
-            "SELECT o.id, o.original_filename AS name, COALESCE(k.document_date, r.paper_day) AS date,
+            "SELECT o.id, o.original_filename AS name, k.document_date AS date,
                     l.origin, l.reason
              FROM document_links l
              JOIN documents o ON o.id = CASE WHEN l.source_id = $1 THEN l.target_id ELSE l.source_id END
-             LEFT JOIN document_profiles k ON k.document_id = o.id
-             LEFT JOIN document_readings r ON r.document_id = o.id
+             JOIN document_details k ON k.document_id = o.id
              WHERE (l.source_id = $1 OR l.target_id = $1) AND l.user_id = $2 AND NOT l.dismissed
              ORDER BY (l.origin = 'user') DESC, l.score DESC, l.created_at DESC, l.id",
         )
@@ -417,11 +415,10 @@ impl Database {
         let rows: Vec<Row> = sqlx::query_as(
             "SELECT *, COUNT(*) OVER () AS total FROM (
                  SELECT DISTINCT ON (d.id) d.id, d.original_filename::text AS name, e.quote,
-                        COALESCE(k.document_date, r.paper_day) AS date, d.created_at
+                        k.document_date AS date, d.created_at
                  FROM document_entities e JOIN parties p ON p.id = e.party_id
                  JOIN documents d ON d.id = e.document_id
-                 LEFT JOIN document_profiles k ON k.document_id = d.id
-                 LEFT JOIN document_readings r ON r.document_id = d.id
+                 JOIN document_details k ON k.document_id = d.id
                  WHERE e.user_id = $1 AND (p.id = $2 OR p.merged_into = $2)
                  ORDER BY d.id, e.quote IS NULL, e.norm
              ) found ORDER BY COALESCE(date, created_at::date) DESC, id LIMIT $3 OFFSET $4",

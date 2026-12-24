@@ -209,6 +209,8 @@ async fn analyse(
         summary: read.summary,
         document_type: read.document_type,
         correspondent: read.correspondent,
+        document_number: read.document_number,
+        signer: read.signer,
         document_date: read.document_date,
         language: read.language,
         entities: read.entities,

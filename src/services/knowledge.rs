@@ -83,6 +83,12 @@ pub async fn apply_changes(
         ("document_type", &mut changes.document_type, MAX_FIELD_CHARS),
         ("correspondent", &mut changes.correspondent, MAX_FIELD_CHARS),
         ("language", &mut changes.language, MAX_FIELD_CHARS),
+        (
+            "document_number",
+            &mut changes.document_number,
+            MAX_FIELD_CHARS,
+        ),
+        ("signer", &mut changes.signer, MAX_FIELD_CHARS),
     ];
     for (field, change, max) in fields {
         let Some(value) = change else { continue };

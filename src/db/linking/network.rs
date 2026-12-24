@@ -237,13 +237,12 @@ async fn network_nodes(
 
 async fn network_papers(connection: &mut PgConnection, user_id: Uuid) -> Result<Vec<PaperRow>> {
     let sql = format!(
-            "SELECT m.document_id, m.parties, COALESCE(k.document_date, r.paper_day) AS day,
-                    d.created_at::date AS added, r.paper_number
+            "SELECT m.document_id, m.parties, k.document_date AS day,
+                    d.created_at::date AS added, k.document_number AS paper_number
              FROM (SELECT document_id, ARRAY_AGG(party) AS parties FROM ({MEMBERS_OF_PAPERS}) l
                    GROUP BY document_id) m
              JOIN documents d ON d.id = m.document_id
-             LEFT JOIN document_profiles k ON k.document_id = m.document_id
-             LEFT JOIN document_readings r ON r.document_id = m.document_id
+             JOIN document_details k ON k.document_id = m.document_id
              WHERE NOT EXISTS (SELECT 1 FROM photos f WHERE f.document_id = m.document_id AND f.is_photo)
              ORDER BY m.document_id"
         );

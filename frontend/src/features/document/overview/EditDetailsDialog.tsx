@@ -7,7 +7,15 @@ import { Add, Close } from '../../../ui/icons';
 import { WikiField } from '../../parties';
 import styles from './Overview.module.css';
 
-const FIELDS = ['summary', 'document_type', 'correspondent', 'document_date', 'language'] as const;
+const FIELDS = [
+  'summary',
+  'document_type',
+  'document_number',
+  'correspondent',
+  'document_date',
+  'signer',
+  'language',
+] as const;
 type Field = (typeof FIELDS)[number];
 interface CustomRow {
   id: number;
@@ -119,14 +127,16 @@ export function EditDetailsDialog({ isOpen, onClose, profile, onSaved }: EditDet
     >
       <div className={styles.form}>
         <p className={styles.hint}>
-          {t('knowledge.lockedHint', 'Automatic analysis keeps what you enter here. Empty a field to let it be filled in again.')}
+          {t('knowledge.lockedHint', 'What you enter here is kept. Empty an entry of your own to let it be filled in again.')}
         </p>
         <TextField label={t('knowledge.name', 'Name')} value={form.name} onChange={(name) => setForm((f) => ({ ...f, name }))} maxLength={255} />
         <WikiField label={t('knowledge.summary', 'Summary')} value={form.fields.summary} onChange={set('summary')} />
         <div className={styles.pair}>
           <TextField label={t('knowledge.type', 'Type')} value={form.fields.document_type} onChange={set('document_type')} />
+          <TextField label={t('knowledge.number', 'Number')} value={form.fields.document_number} onChange={set('document_number')} />
           <TextField label={t('knowledge.correspondent', 'From')} value={form.fields.correspondent} onChange={set('correspondent')} />
           <TextField label={t('knowledge.date', 'Document date')} type="date" value={form.fields.document_date} onChange={set('document_date')} />
+          <TextField label={t('knowledge.signer', 'Signed by')} value={form.fields.signer} onChange={set('signer')} />
           <TextField label={t('knowledge.language', 'Language')} value={form.fields.language} onChange={set('language')} />
         </div>
         <div className={styles.custom} role="group" aria-label={t('knowledge.custom', 'Your own fields')}>

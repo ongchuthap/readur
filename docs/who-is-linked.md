@@ -6,7 +6,7 @@ The same is available over the [API](api-reference.md#people-and-organisation-en
 
 ## What happens to a document
 
-1. When its text has been read, Readur looks for the names of people and organisations, phone numbers, email addresses and the number of the paper. It goes by the way Vietnamese papers are written: labels such as *Họ và tên*, titles such as *Ông* and *Bà*, family names, words such as *Công ty* and *Trường*. It also looks for every name you have a record of, with or without accents.
+1. When its text has been read, Readur looks for the names of people and organisations, phone numbers, email addresses and the number of the paper, and [what the paper says of itself](ai-analysis.md#what-readur-reads-without-a-model): who issued it and who signed it. It goes by the way Vietnamese papers are written: labels such as *Họ và tên*, titles such as *Ông* and *Bà*, family names, words such as *Công ty* and *Trường*. It also looks for every name you have a record of, with or without accents.
 2. For each name it decides which record it is, or that it cannot tell.
 3. It reads what the paper says about them: *Họ và tên vợ*, *Đại diện: … Chức vụ: Giám đốc*, *Quan hệ với chủ hộ: Con*.
 4. It counts who is in the same papers and photos as whom.
@@ -71,7 +71,7 @@ In the text of a document each known name is a link to its record; **Names as li
 
 ## Switching it off
 
-Turn off **Find people and organisations in documents** under **To decide**, or use `readur-cli diagram off` or `PUT /api/parties/linking`. The names and relations it found and you did not confirm go; everything you entered or confirmed stays, and so do links made by ID number and by AI analysis. Turn it on again and every document is read afresh.
+Turn off **Find people and organisations in documents** under **To decide**, or use `readur-cli diagram off` or `PUT /api/parties/linking`. The names and relations it found and you did not confirm go; everything you entered or confirmed stays, and so do links made by ID number and by AI analysis. Turn it on again and every document is read afresh. The type, number, day, sender and signer of a paper are read all the same.
 
 To keep one person or organisation out of the diagrams, use **Leave out of the diagrams** in the menu of their record.
 

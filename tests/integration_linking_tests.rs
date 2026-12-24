@@ -160,6 +160,24 @@ async fn analysis_and_rules_keep_what_they_found() {
     assert_eq!(sources().await, left);
 }
 
+/// A paper that older rules failed on is tried again with newer ones.
+#[tokio::test]
+async fn newer_rules_get_another_try() {
+    let ctx = TestContext::new().await;
+    let me = Session::new(&ctx).await;
+    let db = &ctx.state().db;
+    let paper = me.document("a.pdf", "Ông Vũ Đức Long").await;
+    let given_up = "UPDATE document_readings SET version = 0, attempts = 5 WHERE document_id = $1";
+    sqlx::query(given_up)
+        .bind(paper)
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(db.readings_due(me.user).await.unwrap(), 0);
+    assert_eq!(db.mark_outdated_readings().await.unwrap(), 1);
+    assert_eq!(db.readings_due(me.user).await.unwrap(), 1);
+}
+
 #[tokio::test]
 async fn one_decision_holds_for_the_whole_archive() {
     let ctx = TestContext::new().await;

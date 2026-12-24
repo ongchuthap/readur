@@ -25,7 +25,7 @@ impl Database {
                     CASE WHEN p.is_photo THEN p.taken_at END AS taken_at,
                     CASE WHEN p.is_photo THEN p.place END AS place
              FROM documents d
-             LEFT JOIN document_profiles a ON a.document_id = d.id
+             JOIN document_details a ON a.document_id = d.id
              LEFT JOIN photos p ON p.document_id = d.id
              WHERE d.id = ANY($1)",
         )

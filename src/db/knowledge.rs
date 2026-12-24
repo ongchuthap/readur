@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use super::linking::{self, Seen};
 use super::Database;
+use crate::knowledge::naming;
 use crate::models::knowledge::{
     DocumentEntity, DocumentKnowledge, DocumentLink, DocumentProfile, UpdateDocumentProfile,
 };
@@ -34,15 +35,22 @@ impl Database {
         document_id: Uuid,
         user_id: Uuid,
     ) -> Result<Option<DocumentKnowledge>> {
-        let profile = sqlx::query_as::<_, DocumentProfile>(
+        #[derive(sqlx::FromRow)]
+        struct Row {
+            #[sqlx(flatten)]
+            profile: DocumentProfile,
+            subject: Option<String>,
+        }
+        let row: Option<Row> = sqlx::query_as(
             "SELECT d.id AS document_id, d.original_filename AS name,
                     NULLIF(p.source_filename, d.original_filename) AS source_filename,
-                    p.suggested_name, p.summary, p.document_type, p.correspondent, p.document_date,
-                    p.language, COALESCE(p.custom_metadata, '{}'::jsonb) AS custom_metadata,
+                    p.suggested_name, s.summary, s.document_type, s.correspondent, s.document_number,
+                    s.document_date, s.signer, s.subject, p.language, COALESCE(p.custom_metadata, '{}'::jsonb) AS custom_metadata,
                     COALESCE(p.locked_fields, '{}') AS locked_fields, p.ai_model,
                     COALESCE(p.ai_input_truncated, FALSE) AS ai_input_truncated, p.analyzed_at,
                     j.status AS analysis_status, j.error AS analysis_error
              FROM documents d
+             JOIN document_details s ON s.document_id = d.id
              LEFT JOIN document_profiles p ON p.document_id = d.id
              LEFT JOIN ai_jobs j ON j.document_id = d.id
              WHERE d.id = $1 AND d.user_id = $2",
@@ -51,9 +59,16 @@ impl Database {
         .bind(user_id)
         .fetch_optional(&self.pool)
         .await?;
-        let Some(profile) = profile else {
+        let Some(Row {
+            mut profile,
+            subject,
+        }) = row
+        else {
             return Ok(None);
         };
+        if profile.suggested_name.is_none() {
+            profile.suggested_name = naming::from_letterhead(&profile, subject.as_deref());
+        }
         let entities = sqlx::query_as::<_, DocumentEntity>(
             "SELECT kind, name, role FROM document_entities
              WHERE document_id = $1 AND kind NOT IN ('phone', 'email') ORDER BY kind, name",
@@ -130,6 +145,11 @@ impl Database {
                 changes.document_date.as_ref().map(Option::is_some),
             ),
             ("language", changes.language.as_ref().map(Option::is_some)),
+            (
+                "document_number",
+                changes.document_number.as_ref().map(Option::is_some),
+            ),
+            ("signer", changes.signer.as_ref().map(Option::is_some)),
         ];
         let pick = |set: bool| -> Vec<&str> {
             touched
@@ -138,7 +158,11 @@ impl Database {
                 .map(|(field, _)| *field)
                 .collect()
         };
-        let (locked, unlocked) = (pick(true), pick(false));
+        let (mut locked, mut unlocked) = (pick(true), pick(false));
+        // What was read in the paper would come straight back, so emptying it keeps it empty.
+        let emptied = emptied_readings(&mut tx, document_id, &unlocked).await?;
+        unlocked.retain(|field| !emptied.iter().any(|e| e == field));
+        locked.extend(emptied.iter().map(String::as_str));
         let custom = serde_json::Value::Object(changes.custom_metadata.clone().unwrap_or_default());
 
         sqlx::query(
@@ -158,6 +182,8 @@ impl Database {
                  locked_fields = ARRAY(
                      SELECT DISTINCT f FROM unnest(locked_fields || $13::text[]) f
                      WHERE f <> ALL($14::text[]) ORDER BY f),
+                 document_number = CASE WHEN $15 THEN $16 ELSE document_number END,
+                 signer = CASE WHEN $17 THEN $18 ELSE signer END,
                  updated_at = NOW()
              WHERE document_id = $1",
         )
@@ -175,6 +201,10 @@ impl Database {
         .bind(custom)
         .bind(locked)
         .bind(unlocked)
+        .bind(changes.document_number.is_some())
+        .bind(changes.document_number.clone().flatten())
+        .bind(changes.signer.is_some())
+        .bind(changes.signer.clone().flatten())
         .execute(&mut *tx)
         .await?;
         tx.commit().await?;
@@ -236,14 +266,16 @@ impl Database {
                  'predicted', p.ai_output,
                  'model', p.ai_model,
                  'final', jsonb_build_object(
-                     'name', d.original_filename, 'summary', p.summary,
-                     'document_type', p.document_type, 'correspondent', p.correspondent,
-                     'document_date', p.document_date, 'language', p.language,
+                     'name', d.original_filename, 'summary', s.summary,
+                     'document_type', s.document_type, 'correspondent', s.correspondent,
+                     'document_number', s.document_number, 'signer', s.signer,
+                     'document_date', s.document_date, 'language', p.language,
                      'tags', COALESCE((SELECT jsonb_agg(l.name ORDER BY l.name) FROM document_labels dl
                                        JOIN labels l ON l.id = dl.label_id
                                        WHERE dl.document_id = d.id), '[]'::jsonb)),
                  'corrected_fields', to_jsonb(p.locked_fields))
              FROM document_profiles p JOIN documents d ON d.id = p.document_id
+             JOIN document_details s ON s.document_id = d.id
              WHERE d.user_id = $1 AND p.ai_output IS NOT NULL
              ORDER BY p.analyzed_at DESC, d.id LIMIT $2 OFFSET $3",
         )
@@ -253,6 +285,28 @@ impl Database {
         .fetch_all(&self.pool)
         .await?)
     }
+}
+
+/// Those of `cleared` that show what was read in the paper, not something entered by hand.
+async fn emptied_readings(
+    tx: &mut sqlx::Transaction<'_, Postgres>,
+    document_id: Uuid,
+    cleared: &[&str],
+) -> Result<Vec<String>> {
+    Ok(sqlx::query_scalar(
+        "SELECT v.field FROM document_readings r
+         CROSS JOIN LATERAL (VALUES
+             ('document_type', r.paper_kind), ('correspondent', r.paper_issuer),
+             ('document_number', r.paper_number), ('document_date', r.paper_day::text),
+             ('signer', r.paper_signer), ('summary', r.paper_subject)) AS v(field, found)
+         WHERE r.document_id = $1 AND v.found IS NOT NULL AND v.field = ANY($2)
+           AND NOT EXISTS (SELECT 1 FROM document_profiles p
+                           WHERE p.document_id = $1 AND v.field = ANY(p.locked_fields))",
+    )
+    .bind(document_id)
+    .bind(cleared)
+    .fetch_all(&mut **tx)
+    .await?)
 }
 
 /// Renames a document, remembering the name it arrived with.

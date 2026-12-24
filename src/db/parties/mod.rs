@@ -536,7 +536,7 @@ impl Database {
                         p.document_type, p.summary, p.document_date, l.roles, l.printed_name, l.origin,
                         l.reason, d.created_at
                  FROM document_parties l JOIN documents d ON d.id = l.document_id
-                 LEFT JOIN document_profiles p ON p.document_id = d.id
+                 JOIN document_details p ON p.document_id = d.id
                  WHERE l.party_id IN {MEMBERS} AND NOT l.dismissed
                  ORDER BY d.id, cardinality(l.roles) DESC
              ) found

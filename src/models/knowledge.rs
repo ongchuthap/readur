@@ -109,7 +109,7 @@ pub struct CreateDocumentLink {
     pub reason: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema, TS)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, FromRow, ToSchema, TS)]
 #[ts(export)]
 pub struct DocumentProfile {
     pub document_id: Uuid,
@@ -123,8 +123,12 @@ pub struct DocumentProfile {
     pub document_type: Option<String>,
     /// Who sent or issued the document.
     pub correspondent: Option<String>,
+    /// The document's own number, such as "2258/QĐ-TTg".
+    pub document_number: Option<String>,
     /// The date the document itself carries.
     pub document_date: Option<NaiveDate>,
+    /// Who signed it.
+    pub signer: Option<String>,
     pub language: Option<String>,
     /// Free-form key/value metadata.
     #[ts(type = "Record<string, unknown>")]
@@ -169,6 +173,14 @@ pub struct UpdateDocumentProfile {
     #[schema(value_type = Option<String>)]
     #[ts(optional = nullable, type = "string")]
     pub correspondent: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
+    #[schema(value_type = Option<String>)]
+    #[ts(optional = nullable, type = "string")]
+    pub document_number: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
+    #[schema(value_type = Option<String>)]
+    #[ts(optional = nullable, type = "string")]
+    pub signer: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
     #[schema(value_type = Option<NaiveDate>)]
     #[ts(optional = nullable, type = "string")]

@@ -87,6 +87,8 @@ pub struct AnalysisResult {
     pub summary: Option<String>,
     pub document_type: Option<String>,
     pub correspondent: Option<String>,
+    pub document_number: Option<String>,
+    pub signer: Option<String>,
     pub document_date: Option<NaiveDate>,
     pub language: Option<String>,
     pub entities: Vec<FoundEntity>,
@@ -293,8 +295,8 @@ impl Database {
         let name_locked: bool = sqlx::query_scalar(
             "INSERT INTO document_profiles AS p (document_id, suggested_name, summary, document_type,
                  correspondent, document_date, language, ai_output, ai_model, ai_input_truncated,
-                 analyzed_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
+                 document_number, signer, analyzed_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW())
              ON CONFLICT (document_id) DO UPDATE SET
                  suggested_name = EXCLUDED.suggested_name,
                  summary = CASE WHEN 'summary' = ANY(p.locked_fields) THEN p.summary ELSE EXCLUDED.summary END,
@@ -302,6 +304,8 @@ impl Database {
                  correspondent = CASE WHEN 'correspondent' = ANY(p.locked_fields) THEN p.correspondent ELSE EXCLUDED.correspondent END,
                  document_date = CASE WHEN 'document_date' = ANY(p.locked_fields) THEN p.document_date ELSE EXCLUDED.document_date END,
                  language = CASE WHEN 'language' = ANY(p.locked_fields) THEN p.language ELSE EXCLUDED.language END,
+                 document_number = CASE WHEN 'document_number' = ANY(p.locked_fields) THEN p.document_number ELSE EXCLUDED.document_number END,
+                 signer = CASE WHEN 'signer' = ANY(p.locked_fields) THEN p.signer ELSE EXCLUDED.signer END,
                  ai_output = EXCLUDED.ai_output, ai_model = EXCLUDED.ai_model,
                  ai_input_truncated = EXCLUDED.ai_input_truncated, analyzed_at = NOW(),
                  updated_at = NOW()
@@ -317,6 +321,8 @@ impl Database {
         .bind(&r.raw)
         .bind(&r.model)
         .bind(r.truncated)
+        .bind(&r.document_number)
+        .bind(&r.signer)
         .fetch_one(&mut *tx)
         .await?;
         if let Some(name) = r

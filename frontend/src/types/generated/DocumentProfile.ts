@@ -18,9 +18,17 @@ suggested_name: string | null, summary: string | null, document_type: string | n
  */
 correspondent: string | null, 
 /**
+ * The document's own number, such as "2258/QĐ-TTg".
+ */
+document_number: string | null, 
+/**
  * The date the document itself carries.
  */
-document_date: string | null, language: string | null, 
+document_date: string | null, 
+/**
+ * Who signed it.
+ */
+signer: string | null, language: string | null, 
 /**
  * Free-form key/value metadata.
  */

@@ -8,7 +8,7 @@ export type UpdateDocumentProfile = {
 /**
  * The new name. The file's extension is added when missing.
  */
-name?: string, summary?: string, document_type?: string, correspondent?: string, document_date?: string, language?: string, 
+name?: string, summary?: string, document_type?: string, correspondent?: string, document_number?: string, signer?: string, document_date?: string, language?: string, 
 /**
  * Keys to set; a null value removes the key. Other keys are kept.
  */

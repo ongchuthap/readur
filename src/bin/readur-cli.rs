@@ -150,6 +150,12 @@ struct SetArgs {
     document_type: Option<String>,
     #[arg(long)]
     correspondent: Option<String>,
+    /// The document's own number, such as "2258/QĐ-TTg"
+    #[arg(long)]
+    number: Option<String>,
+    /// Who signed it
+    #[arg(long)]
+    signer: Option<String>,
     /// YYYY-MM-DD
     #[arg(long)]
     date: Option<String>,
@@ -224,6 +230,8 @@ impl SetArgs {
             ("summary", self.summary),
             ("document_type", self.document_type),
             ("correspondent", self.correspondent),
+            ("document_number", self.number),
+            ("signer", self.signer),
             ("document_date", self.date),
             ("language", self.language),
         ];

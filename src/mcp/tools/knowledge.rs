@@ -38,6 +38,10 @@ pub struct UpdateMetadataParams {
     pub document_type: Option<String>,
     /// Person or organisation that issued the document.
     pub correspondent: Option<String>,
+    /// The document's own number, e.g. "2258/QĐ-TTg" or an invoice number.
+    pub document_number: Option<String>,
+    /// Person who signed the document.
+    pub signer: Option<String>,
     /// The date the document carries, as YYYY-MM-DD.
     #[serde(default, deserialize_with = "when::day")]
     #[schemars(with = "Option<String>")]
@@ -93,7 +97,9 @@ fn describe(k: &DocumentKnowledge) -> String {
     );
     line("Type", p.document_type.clone());
     line("From", p.correspondent.clone());
+    line("Number", p.document_number.clone());
     line("Date", p.document_date.map(|d| d.to_string()));
+    line("Signed by", p.signer.clone());
     line("Language", p.language.clone());
     line("Summary", p.summary.clone());
     let has_custom = p.custom_metadata.as_object().is_some_and(|m| !m.is_empty());
@@ -128,7 +134,7 @@ fn describe(k: &DocumentKnowledge) -> String {
 #[tool_router(router = knowledge_router, vis = "pub(crate)")]
 impl ReadurMcp {
     #[tool(
-        description = "Get what is known about one of your documents beyond its text: name, summary, type, issuer, date, language, custom metadata, the people, organisations and reference numbers it mentions, the documents linked to it, and the groups it is in.",
+        description = "Get what is known about one of your documents beyond its text: name, summary, type, issuer, number, date, signer, language, custom metadata, the people, organisations and reference numbers it mentions, the documents linked to it, and the groups it is in.",
         annotations(
             title = "Get Document Knowledge",
             read_only_hint = true,
@@ -168,6 +174,8 @@ impl ReadurMcp {
             summary: p.summary.map(Some),
             document_type: p.document_type.map(Some),
             correspondent: p.correspondent.map(Some),
+            document_number: p.document_number.map(Some),
+            signer: p.signer.map(Some),
             document_date: p.document_date.map(Some),
             language: p.language.map(Some),
             custom_metadata: p.custom_metadata,

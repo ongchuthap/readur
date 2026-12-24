@@ -148,7 +148,7 @@ See [AI Analysis, Groups and Links](ai-analysis.md). An assistant can do the ana
 
 | Tool | What it does |
 |------|--------------|
-| `get_document_knowledge` | Name, summary, type, sender, date, custom metadata, mentions, linked documents, groups and analysis status |
+| `get_document_knowledge` | Name, summary, type, number, sender, date, signer, custom metadata, mentions, linked documents, groups and analysis status |
 | `update_document_metadata` | Rename a document or change its metadata; automatic analysis keeps the values |
 | `analyze_document` | Queue a document for analysis by the server's AI provider |
 | `link_documents` | Link two documents, with a reason |

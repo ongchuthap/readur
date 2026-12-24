@@ -13,6 +13,7 @@ use uuid::Uuid;
 use super::super::{parties, Database};
 use super::decisions::rules_trusted;
 use crate::linking::directory::{Directory, KnownName};
+use crate::linking::letterhead::{self, Letterhead};
 use crate::linking::numbers::NumberKind;
 use crate::linking::reader::{self, Reading};
 use crate::linking::score::Frequencies;
@@ -21,7 +22,7 @@ use crate::linking::text::Text;
 use crate::parties::catalogue::PartyKind;
 
 /// Raise it when the rules read more than before: every document is then read once more.
-pub const READER_VERSION: i32 = 1;
+pub const READER_VERSION: i32 = 2;
 /// Times a document is tried that cannot be read.
 const MAX_ATTEMPTS: i32 = 5;
 const QUOTE_CHARS: usize = 200;
@@ -231,6 +232,41 @@ pub(in crate::db) async fn relink(
     Ok(())
 }
 
+/// Stores what the paper says of itself and that it has been read.
+async fn store_letterhead(
+    tx: &mut Transaction<'_, Postgres>,
+    document_id: Uuid,
+    user_id: Uuid,
+    head: &Letterhead,
+    day: Option<NaiveDate>,
+) -> Result<()> {
+    let name = |n: &Option<letterhead::Named>| n.as_ref().map(|n| n.name.clone());
+    sqlx::query(
+        "INSERT INTO document_readings (document_id, user_id, version, paper_number, paper_day,
+             paper_kind, paper_issuer, paper_signer, paper_subject, paper_official)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         ON CONFLICT (document_id) DO UPDATE
+         SET due = NULL, attempts = 0, version = EXCLUDED.version,
+             paper_number = EXCLUDED.paper_number, paper_day = EXCLUDED.paper_day,
+             paper_kind = EXCLUDED.paper_kind, paper_issuer = EXCLUDED.paper_issuer,
+             paper_signer = EXCLUDED.paper_signer, paper_subject = EXCLUDED.paper_subject,
+             paper_official = EXCLUDED.paper_official",
+    )
+    .bind(document_id)
+    .bind(user_id)
+    .bind(READER_VERSION)
+    .bind(name(&head.number))
+    .bind(day)
+    .bind(&head.kind)
+    .bind(name(&head.issuer))
+    .bind(name(&head.signer))
+    .bind(&head.subject)
+    .bind(head.official)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
 /// What the rules found, as [`replace_source`] takes it: names by rule, and names of records.
 fn found(text: &str, reading: &Reading) -> (Vec<Value>, Vec<Value>) {
     let units = Text::new(text);
@@ -272,7 +308,20 @@ fn found(text: &str, reading: &Reading) -> (Vec<Value>, Vec<Value>) {
             by_rule.push(entry);
         }
     }
-    for number in &reading.numbers {
+    // The number of the paper itself first: others name it by that.
+    if let Some(own) = &reading.head.number {
+        let (quote, text_start, text_end) = quoted(&own.span);
+        by_rule.push(json!({
+            "kind": "identifier", "name": own.name, "quote": quote,
+            "text_start": text_start, "text_end": text_end,
+        }));
+    }
+    let own = reading.head.number.as_ref().map(|n| &n.span);
+    let others = reading
+        .numbers
+        .iter()
+        .filter(|n| own.is_none_or(|own| n.span.end <= own.start || own.end <= n.span.start));
+    for number in others {
         let kind = match number.kind {
             NumberKind::Phone => "phone",
             NumberKind::Email => "email",
@@ -440,31 +489,18 @@ impl Database {
             replace_source(&mut tx, document_id, user_id, "known", listed).await?;
             let trust = rules_trusted(&mut tx, user_id).await?;
             replace_stated(&mut tx, document_id, user_id, &text, &reading, &trust).await?;
-            sqlx::query(
-                "INSERT INTO document_readings (document_id, user_id, version, paper_number, paper_day)
-                 VALUES ($1, $2, $3, $4, $5)
-                 ON CONFLICT (document_id) DO UPDATE
-                 SET due = NULL, attempts = 0, version = EXCLUDED.version,
-                     paper_number = EXCLUDED.paper_number, paper_day = EXCLUDED.paper_day",
-            )
-            .bind(document_id)
-            .bind(user_id)
-            .bind(READER_VERSION)
-            .bind(reading.paper_number())
-            .bind(reading.day)
-            .execute(&mut *tx)
-            .await?;
+            store_letterhead(&mut tx, document_id, user_id, &reading.head, reading.day).await?;
             parties::settle_document_with(&mut tx, document_id, user_id, &text, Some(&*known))
                 .await?;
         } else {
-            parties::settle_document(&mut tx, document_id, user_id, &text).await?;
-            sqlx::query(
-                "UPDATE document_readings SET due = NULL, attempts = 0, version = $2 WHERE document_id = $1",
-            )
-            .bind(document_id)
-            .bind(READER_VERSION)
-            .execute(&mut *tx)
+            // What the paper is says nothing of who has to do with whom, so it is read all the same.
+            let (head, day, text) = tokio::task::spawn_blocking(move || {
+                let (head, day) = reader::read_head(&text);
+                (head, day, text)
+            })
             .await?;
+            store_letterhead(&mut tx, document_id, user_id, &head, day).await?;
+            parties::settle_document(&mut tx, document_id, user_id, &text).await?;
         }
         relink(&mut tx, document_id, user_id, Some(&*known)).await?;
         tx.commit().await?;
@@ -504,13 +540,14 @@ impl Database {
         Known::load(&mut tx, user_id).await
     }
 
-    /// Has documents read again that were read with older rules.
+    /// Has documents read again that were read with older rules, or that those failed on.
     pub async fn mark_outdated_readings(&self) -> Result<u64> {
         let marked = sqlx::query(
             "UPDATE document_readings SET due = 'read', due_since = NOW() - INTERVAL '1 day', attempts = 0
-             WHERE version < $1 AND due IS NULL",
+             WHERE version < $1 AND (due IS NULL OR attempts >= $2)",
         )
         .bind(READER_VERSION)
+        .bind(MAX_ATTEMPTS)
         .execute(&self.pool)
         .await?;
         Ok(marked.rows_affected())

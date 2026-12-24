@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { apiErrorMessage, groupService, knowledgeService } from '../../../services/api';
-import type { DocumentKnowledge, DocumentLink } from '../../../types/generated';
+import type { DocumentKnowledge, DocumentLink, DocumentProfile } from '../../../types/generated';
 import { Button, Card, Facts, IconButton, Notice, Skeleton, StatusMark, TruncatedText, useToast } from '../../../ui';
 import { AutoFixHigh, Close, CreateNewFolder, Edit, Add } from '../../../ui/icons';
 import { AddToGroupDialog, flattenGroups, notifyGroupsChanged, useGroups } from '../../groups';
@@ -66,9 +66,19 @@ function Loaded({ knowledge, state, onRenamed }: DocumentOverviewProps & { knowl
           {t('knowledge.filledBy', { model: profile.ai_model, defaultValue: 'Filled in by {{model}}. Check important details against the document.' })}
           {profile.ai_input_truncated ? ` ${t('knowledge.truncated', 'It read only the start and the end of this long document.')}` : ''}
         </p>
+      ) : readByRules(profile) ? (
+        <p className={styles.hint}>
+          {t('knowledge.readByRules', 'Read from the document itself. Check a number or date written by hand: it can be misread.')}
+        </p>
       ) : null}
     </div>
   );
+}
+
+/** Whether something was read in the head or at the foot of the paper and not entered by hand. */
+function readByRules(profile: DocumentProfile): boolean {
+  const read = ['document_type', 'correspondent', 'document_number', 'document_date', 'signer'] as const;
+  return read.some((field) => profile[field] && !profile.locked_fields.includes(field));
 }
 
 function groupByKind(entities: DocumentKnowledge['entities']): [string, string[]][] {
@@ -132,8 +142,10 @@ function About({ knowledge, state, onRenamed }: DocumentOverviewProps & { knowle
   const language = profile.language ? languageName(profile.language, i18n.language) : null;
   const facts = [
     { label: t('knowledge.type', 'Type'), value: profile.document_type },
+    { label: t('knowledge.number', 'Number'), value: profile.document_number, mono: true },
     { label: t('knowledge.correspondent', 'From'), value: profile.correspondent },
     { label: t('knowledge.date', 'Document date'), value: profile.document_date, mono: true },
+    { label: t('knowledge.signer', 'Signed by'), value: profile.signer },
     { label: t('knowledge.language', 'Language'), value: language },
     { label: t('knowledge.sourceName', 'Original file name'), value: profile.source_filename },
     ...Object.entries(profile.custom_metadata).map(([label, value]) => ({

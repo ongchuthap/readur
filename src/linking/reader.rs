@@ -9,7 +9,8 @@ use regex::Regex;
 use uuid::Uuid;
 
 use super::directory::{Directory, KnownName};
-use super::numbers::{self, Details, Number, NumberKind};
+use super::letterhead::{self, Letterhead, Named};
+use super::numbers::{self, Details, Number};
 use super::relations::{self, Stated};
 use super::text::{norm, title_case, Text};
 use super::{orgs, persons};
@@ -56,16 +57,15 @@ pub struct Reading {
     pub places: Vec<Place>,
     pub numbers: Vec<Number>,
     pub stated: Vec<Stated>,
+    /// What the paper says of itself.
+    pub head: Letterhead,
     pub day: Option<NaiveDate>,
 }
 
 impl Reading {
-    /// The number that tells this paper from others: the first with a label near the top.
+    /// The number that tells this paper from others.
     pub fn paper_number(&self) -> Option<&str> {
-        self.numbers
-            .iter()
-            .find(|n| n.kind == NumberKind::Paper)
-            .map(|n| n.value.as_str())
+        self.head.number.as_ref().map(|n| n.name.as_str())
     }
 }
 
@@ -144,9 +144,21 @@ fn display(kind: PartyKind, printed: &str) -> String {
     }
 }
 
+/// Only what the paper says of itself, and its day.
+pub fn read_head(raw: &str) -> (Letterhead, Option<NaiveDate>) {
+    let text = Text::new(cut(raw));
+    let head = letterhead::read(&text);
+    let day = paper_day(&text, &head);
+    (head, day)
+}
+
+fn cut(raw: &str) -> &str {
+    let end = raw.char_indices().nth(MAX_CHARS).map_or(raw.len(), |c| c.0);
+    &raw[..end]
+}
+
 pub fn read(raw: &str, known: &Directory) -> Reading {
-    let cut = raw.char_indices().nth(MAX_CHARS).map_or(raw.len(), |c| c.0);
-    let text = Text::new(&raw[..cut]);
+    let text = Text::new(cut(raw));
     let places = places(&text, known);
     let numbers = numbers::find(&text);
     let mut names: Vec<Name> = Vec::new();
@@ -191,14 +203,57 @@ pub fn read(raw: &str, known: &Directory) -> Reading {
     }
     tax_code_of_the_registered(&text, &mut names);
     let stated = relations::find(&text, &places);
-    let day = numbers::paper_day(&text);
+    let head = letterhead::read(&text);
+    let named = [
+        (PartyKind::Organization, &head.issuer, "issuer"),
+        (PartyKind::Person, &head.signer, "signer"),
+    ];
+    for (kind, found, role) in named {
+        if let Some(found) = found {
+            name_with_role(&mut names, kind, found, role);
+        }
+    }
+    let day = paper_day(&text, &head);
     Reading {
         names,
         places,
         numbers,
         stated,
+        head,
         day,
     }
+}
+
+/// The day of the paper. One in the head that nobody can read is left open: the next date in
+/// the text would be that of something else.
+pub fn paper_day(text: &Text, head: &Letterhead) -> Option<NaiveDate> {
+    let elsewhere = || numbers::paper_day(text).filter(|_| !head.day_unreadable && !head.official);
+    head.day.or_else(elsewhere)
+}
+
+/// Gives a name from the head or foot of the paper its role, and adds it when it was not found
+/// in the text.
+fn name_with_role(names: &mut Vec<Name>, kind: PartyKind, found: &Named, role: &'static str) {
+    let norm = norm(&found.name);
+    let same = |n: &&mut Name| n.kind == kind && n.norm == norm;
+    if let Some(name) = names.iter_mut().find(same) {
+        name.role = stronger(name.role, Some(role));
+        name.ruled = true;
+        return;
+    }
+    names.push(Name {
+        kind,
+        name: found.name.clone(),
+        norm,
+        span: found.span.clone(),
+        score: 5.0,
+        ruled: true,
+        known: false,
+        role: Some(role),
+        female: None,
+        details: Details::default(),
+        several: false,
+    });
 }
 
 /// On a certificate of registration the code stands between the office that issues it and the
@@ -310,7 +365,9 @@ fn role(text: &Text, places: &[Place], place: &Place) -> Option<&'static str> {
         .map(|(p, role)| (Regex::new(p).expect("valid regex"), role))
         .collect()
     });
-    let (start, end) = text.line(place.span.start);
+    let start = text.line(place.span.start).0;
+    // A long name can go on in the next line.
+    let end = text.line(place.span.end).1;
     let before = &text.plain[start..place.span.start];
     if let Some((_, role)) = LABELS.iter().find(|(label, _)| label.is_match(before)) {
         return Some(role);
@@ -342,6 +399,36 @@ fn role(text: &Text, places: &[Place], place: &Place) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const LETTER: &str = "SAO Y; Ngân hàng Hoa Mai Việt Nam\nNGÂN HÀNG HOA MAI VIỆT NAM\n\
+        CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n\
+        Số: 12/2025/TT-NHHM Hà Nội, ngày 21 tháng 3 năm 2025\nTHÔNG TƯ\nVề việc mở tài khoản\n\
+        Kính gửi: Ông Trần Văn Mít và Bà Lê Thị Na, số CCCD 001190000123, điện thoại 0912 345 678\n\
+        Bên A: Công ty TNHH Sao Mai, đại diện: Ông Phạm Văn Ổi, Chức vụ: Giám đốc\n\
+        Nơi nhận:\n- Lưu: VT.\nTHỐNG ĐỐC\nNguyễn Văn Bưởi";
+
+    #[test]
+    fn a_text_can_break_off_anywhere() {
+        let none = Directory::default();
+        for (at, _) in LETTER.match_indices(' ') {
+            let broken = format!("{}\n{}", &LETTER[..at], &LETTER[at + 1..]);
+            assert!(!read(&broken, &none).names.is_empty());
+            read(&LETTER[..at], &none);
+        }
+    }
+
+    #[test]
+    fn the_head_and_the_foot_say_who_issued_it_and_who_signed_it() {
+        let read = read(LETTER, &Directory::default());
+        assert_eq!(read.paper_number(), Some("12/2025/TT-NHHM"));
+        assert_eq!(read.day, NaiveDate::from_ymd_opt(2025, 3, 21));
+        let of = |role| {
+            let named = read.names.iter().filter(|n| n.role == Some(role));
+            named.map(|n| n.name.as_str()).collect::<Vec<_>>()
+        };
+        assert_eq!(of("issuer"), ["Ngân hàng Hoa Mai Việt Nam"]);
+        assert_eq!(of("signer"), ["Nguyễn Văn Bưởi"]);
+    }
 
     #[test]
     fn the_code_of_a_registration_is_the_companys() {

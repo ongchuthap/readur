@@ -71,7 +71,7 @@ pub(super) async fn evidence(
          WHERE f.user_id = $1 AND f.status = 'accepted'
            AND (f.field = ANY($2) AND f.norm = ANY($4)
                 OR f.field = ANY($3) AND (f.norm = ANY($4) OR f.number = ANY($4))
-                   AND NOT EXISTS (SELECT 1 FROM document_profiles d
+                   AND NOT EXISTS (SELECT 1 FROM document_details d
                                    WHERE d.document_id = $5 AND d.document_date > f.end_max))
          ORDER BY r.id, f.service, f.norm, f.created_at",
     )

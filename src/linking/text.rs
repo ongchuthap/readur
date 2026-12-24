@@ -86,7 +86,10 @@ impl<'a> Text<'a> {
     fn join_wrapped_lines(&mut self) {
         let mut joined = Vec::new();
         let lines: Vec<&str> = self.plain.split('\n').collect();
-        let widest = lines.iter().map(|l| l.trim_end().len()).max().unwrap_or(0);
+        // One line in twenty may be wider than the page is written: a stamp over its edge.
+        let mut widths: Vec<usize> = lines.iter().map(|l| l.trim_end().len()).collect();
+        widths.sort_unstable_by(|a, b| b.cmp(a));
+        let widest = widths[widths.len() / 20];
         let mut start = 0;
         for pair in lines.windows(2) {
             let (line, next) = (pair[0], pair[1]);
@@ -158,6 +161,22 @@ impl<'a> Text<'a> {
         let start = self.plain[..at].rfind('\n').map_or(0, |i| i + 1);
         let end = self.plain[at..].find('\n').map_or(self.len(), |i| at + i);
         (start, end)
+    }
+
+    /// The lines as they were printed, those that were read on included; empty ones left out.
+    pub fn printed_lines(&self) -> Vec<std::ops::Range<usize>> {
+        let ends = (0..self.len())
+            .filter(|i| self.raw.as_bytes()[self.units[*i].byte as usize] == b'\n')
+            .chain([self.len()]);
+        let mut start = 0;
+        let mut lines = Vec::new();
+        for end in ends {
+            if !self.plain[start..end].trim().is_empty() {
+                lines.push(start..end);
+            }
+            start = end + 1;
+        }
+        lines
     }
 
     /// The letters of a span with single spaces, composed.

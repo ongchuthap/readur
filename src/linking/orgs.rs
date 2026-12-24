@@ -6,6 +6,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use super::forms::OFFICES;
 use super::persons::is_syllable;
 use super::text::{norm, title_case, Text};
 
@@ -286,12 +287,16 @@ pub fn display(name: &str) -> String {
     if name.chars().any(char::is_lowercase) {
         return name.to_string();
     }
+    let known = |(_, office): &&(&str, &str)| norm(office) == norm(name);
+    if let Some((_, office)) = OFFICES.iter().find(known) {
+        return (*office).to_string();
+    }
     const KEPT: [&str; 14] = [
         "TNHH", "MTV", "CP", "TMCP", "UBND", "HTX", "THPT", "THCS", "DNTN", "TP", "TM", "DV", "XD",
         "CTCP",
     ];
     // Of a common word only the first syllable has a capital: "Công ty", "Cổ phần", "Cơ khí".
-    const PHRASES: [&str; 48] = [
+    const PHRASES: [&str; 64] = [
         "tong cong ty",
         "cong ty",
         "co phan",
@@ -340,6 +345,22 @@ pub fn display(name: &str) -> String {
         "vat lieu",
         "thiet bi",
         "nuoc sach",
+        "chinh phu",
+        "thu tuong",
+        "quoc hoi",
+        "uy ban",
+        "thuong vu",
+        "nha nuoc",
+        "noi vu",
+        "y te",
+        "van hoa",
+        "the thao",
+        "du lich",
+        "quoc phong",
+        "ngoai giao",
+        "khoa hoc",
+        "cong nghe",
+        "moi truong",
     ];
     // What a place is, and "và", are written small.
     const SMALL: [&str; 8] = [
@@ -452,5 +473,11 @@ mod tests {
             "Công ty TNHH Cơ khí Thịnh Phát"
         );
         assert_eq!(display("Công ty ABC"), "Công ty ABC");
+        assert_eq!(display("BỘ CÔNG THƯƠNG"), "Bộ Công Thương");
+        assert_eq!(display("SỞ VĂN HÓA VÀ THỂ THAO"), "Sở Văn hóa và Thể thao");
+        assert_eq!(
+            display("ỦY BAN THƯỜNG VỤ QUỐC HỘI"),
+            "Ủy ban Thường vụ Quốc hội"
+        );
     }
 }

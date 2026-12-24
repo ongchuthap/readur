@@ -47,6 +47,23 @@ const ADDRESS: [&str; 25] = [
     "ba", "chi", "co", "chu", "bac", "thay", "cu", "cau", "kính", "gửi", "hộ",
 ];
 
+/// Words of offices that are family names but for their tone: "Vụ" is not "Vũ".
+const OF_AN_OFFICE: [&str; 13] = [
+    "bộ",
+    "tổ",
+    "vụ",
+    "sở",
+    "tổng",
+    "trưởng",
+    "trường",
+    "phòng",
+    "phó",
+    "phố",
+    "kế",
+    "đội",
+    "hộ",
+];
+
 fn regex(pattern: &str) -> Regex {
     Regex::new(pattern).expect("valid regex")
 }
@@ -89,6 +106,13 @@ static AFTER_LABEL: LazyLock<Regex> = LazyLock::new(|| {
       )\s*(?:\([^)\n]{1,30}\)\s*)?[:,\-]?\s*(?:ong|ba|anh|chi|co|em)?\s*:?\s*$",
     )
 });
+/// An office before the name of who holds it: "Phó Thủ tướng Chính phủ Lê Văn Thành", "PCN Lê
+/// Mạnh Hà". Up to eight words say of what.
+static AFTER_OFFICE: LazyLock<Regex> = LazyLock::new(|| {
+    regex(
+        r"(?:^|[^a-z])(?:(?:thu tuong|bo truong|thu truong|chu tich|chu nhiem|tong bi thu|bi thu|thong doc|cuc truong|vu truong|vien truong|chanh an|giam doc|hieu truong|truong ban|dai bieu|(?:dai|thuong|trung|thieu) tuong)(?: [a-z]+){0,8}|b?tcn|pcn|p?ttgtt|p?ttg|dong chi|d/c)\s+$",
+    )
+});
 /// What makes the next words a place, a street or a school rather than a person.
 static AFTER_PLACE: LazyLock<Regex> = LazyLock::new(|| {
     regex(
@@ -97,7 +121,7 @@ static AFTER_PLACE: LazyLock<Regex> = LazyLock::new(|| {
 });
 static NOT_A_NAME: LazyLock<Regex> = LazyLock::new(|| {
     regex(
-        r"(?:^| )(?:chu tri|viet nam|ha noi|da nang|hai phong|can tho|ho chi minh|hoa ky|binh duong|kinh te|chu tich|giam doc|trieu dong|lam dong|quan ly|thuong mai|van phong|truong phong|ke toan|thu ky|hop dong|bien ban|quyet dinh|can cuoc|cho vay|cho thue|ho khau|tu van vien|thu truong|ho ten|dan toc|quoc tich|thuong tru|tam tru|dieu tri|thanh toan|cong hoa|doc lap|tu do|hanh phuc|bao hiem|dai dien|vo chong|chuc vu|chuc danh|van chuyen|phuong tien|thong bao|to khai|to trinh|bao cao|ho so|bang ke|phieu thu|phieu chi|phu luc|tong cong|thanh tien|dia chi|dien thoai|ma so|so tien|noi dung|ngay sinh|gioi tinh|nghe nghiep|ly do|kinh gui|kinh moi|kinh thu|tran trong|cong ty|khai sinh|ket hon|chung nhan|dang ky|xac nhan|uy quyen|chung minh|nhan dan|to quoc|phap luat|cong chung|bo phan|phong ban|noi o|noi cap|ghi chu|so du|khach hang|nguoi [a-z]+|ben (?:[ab]|vay|thue|mua|ban|giao|nhan|cho))(?: |$)",
+        r"(?:^| )(?:chu tri|tieu chuan|ban chi|ban chap|bo chinh|ra soat|ca nhan|to chuc|phu tho|van ban|hop nhat|su co|hat nhan|thiet hai|boi thuong|thu tuong|chinh phu|bo truong|chu nhiem|thong doc|cuc truong|vu truong|vien truong|ke hoach|dieu khoan|thi hanh|tong lien|thong tin|dien tu|noi nhan|nghi quyet|nghi dinh|thong tu|chi thi|quoc hoi|viet nam|ha noi|da nang|hai phong|can tho|ho chi minh|hoa ky|binh duong|kinh te|chu tich|giam doc|trieu dong|lam dong|quan ly|thuong mai|van phong|truong phong|ke toan|thu ky|hop dong|bien ban|quyet dinh|can cuoc|cho vay|cho thue|ho khau|tu van vien|thu truong|ho ten|dan toc|quoc tich|thuong tru|tam tru|dieu tri|thanh toan|cong hoa|doc lap|tu do|hanh phuc|bao hiem|dai dien|vo chong|chuc vu|chuc danh|van chuyen|phuong tien|thong bao|to khai|to trinh|bao cao|ho so|bang ke|phieu thu|phieu chi|phu luc|tong cong|thanh tien|dia chi|dien thoai|ma so|so tien|noi dung|ngay sinh|gioi tinh|nghe nghiep|ly do|kinh gui|kinh moi|kinh thu|tran trong|cong ty|khai sinh|ket hon|chung nhan|dang ky|xac nhan|uy quyen|chung minh|nhan dan|to quoc|phap luat|cong chung|bo phan|phong ban|noi o|noi cap|ghi chu|so du|khach hang|nguoi [a-z]+|ben (?:[ab]|vay|thue|mua|ban|giao|nhan|cho))(?: |$)",
     )
 });
 /// What follows a person's name on the same line.
@@ -122,6 +146,10 @@ pub(super) fn is_syllable(word: &str) -> bool {
 /// Whether a word is one of the family names.
 pub fn is_family_name(word: &str) -> bool {
     FAMILY.contains(word)
+}
+
+pub(super) fn is_common_family_name(word: &str) -> bool {
+    COMMON.contains(word)
 }
 
 struct Word {
@@ -300,6 +328,9 @@ fn score(text: &Text, words: &[Range<usize>]) -> f32 {
     if BEFORE_DETAILS.is_match(after) {
         score += 2.0;
     }
+    if (3..=4).contains(&words.len()) && is_family_name(family) && AFTER_OFFICE.is_match(before) {
+        score += 2.0;
+    }
     let nothing = |s: &str| !s.bytes().any(|b| b.is_ascii_alphanumeric());
     let alone = nothing(before) || before.ends_with("   ");
     if alone && (nothing(after) || after.starts_with("   ")) {
@@ -315,7 +346,8 @@ fn score(text: &Text, words: &[Range<usize>]) -> f32 {
     if AFTER_PLACE.is_match(before) && !ROW_NUMBER.is_match(before) {
         score -= 4.0;
     }
-    if NOT_A_NAME.is_match(plain) {
+    let first = text.words(words[0].start, words[0].end).to_lowercase();
+    if NOT_A_NAME.is_match(plain) || OF_AN_OFFICE.contains(&first.as_str()) {
         score -= 4.0;
     }
     if after.trim_start().starts_with(':') {

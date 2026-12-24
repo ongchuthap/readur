@@ -226,6 +226,76 @@ async fn analysis_fills_metadata_tags_and_links() {
     assert_eq!(linked["links"][0]["origin"], "user", "{linked}");
 }
 
+const DECISION: &str = "ỦY BAN NHÂN DÂN TỈNH SAO MAI   CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
+Số: 1204/QĐ-UBND   Độc lập - Tự do - Hạnh phúc
+Sao Mai, ngày 07 tháng 5 năm 2025
+QUYẾT ĐỊNH
+Về việc trồng cây xanh tại các trường học
+Căn cứ Nghị định số 63/2010/NĐ-CP ngày 08 tháng 6 năm 2010 của Chính phủ;
+Nơi nhận:
+- Lưu: VT.
+TM. ỦY BAN NHÂN DÂN
+CHỦ TỊCH
+Nguyễn Văn Bưởi
+";
+
+/// What a decision says of itself is shown without a model, is not overruled by one, and gives
+/// way to what is entered by hand.
+#[tokio::test]
+async fn a_paper_says_what_it_is_without_a_model() {
+    let ctx = TestContext::new().await;
+    let me = Session::admin(&ctx).await;
+    let id = me.document("scan.pdf", DECISION).await;
+    let uri = format!("/api/knowledge/documents/{id}");
+    let state = ctx.state();
+    let read = || async { state.db.read_document_names(id, None).await.unwrap() };
+    read().await;
+    let k = me.knowledge(id).await;
+    let of_itself = json!({
+        "document_type": "Quyết định", "document_number": "1204/QĐ-UBND",
+        "correspondent": "Ủy ban nhân dân tỉnh Sao Mai", "document_date": "2025-05-07",
+        "signer": "Nguyễn Văn Bưởi", "summary": "Về việc trồng cây xanh tại các trường học",
+        "suggested_name": "Quyết định 1204-QĐ-UBND - Về việc trồng cây xanh tại các trường học.pdf",
+        "locked_fields": [],
+    });
+    for (field, value) in of_itself.as_object().unwrap() {
+        assert_eq!(&k["profile"][field], value, "{field}: {k}");
+    }
+    let named = |kind: &str, name: &str| {
+        let entities = k["entities"].as_array().unwrap();
+        entities
+            .iter()
+            .any(|e| e["kind"] == kind && e["name"] == name)
+    };
+    assert!(named("person", "Nguyễn Văn Bưởi"), "{k}");
+    assert!(named("identifier", "1204/QĐ-UBND"), "{k}");
+
+    // A model that takes the day of a cited paper is not believed; what it adds is.
+    let server = MockServer::start().await;
+    model(&server, "SAO MAI", answer("Trồng cây", &[])).await;
+    me.provider(json!({ "base_url": format!("{}/v1", server.uri()) }))
+        .await;
+    me.analyse(id).await;
+    let k = me.knowledge(id).await;
+    assert_eq!(k["profile"]["document_date"], "2025-05-07", "{k}");
+    assert_eq!(k["profile"]["summary"], "Tóm tắt.");
+
+    // Emptying what was read keeps it empty; emptying one's own entry brings it back.
+    let change = |body: Value| me.call("PATCH", &uri, body);
+    let (_, k) = change(json!({ "signer": null, "document_number": "7/QĐ" })).await;
+    assert_eq!(k["profile"]["signer"], Value::Null, "{k}");
+    assert_eq!(k["profile"]["document_number"], "7/QĐ");
+    read().await;
+    me.analyse(id).await;
+    let k = me.knowledge(id).await;
+    assert_eq!(k["profile"]["signer"], Value::Null, "{k}");
+    assert_eq!(k["profile"]["document_number"], "7/QĐ");
+    let (_, k) = change(json!({ "signer": null, "document_number": null })).await;
+    assert_eq!(k["profile"]["signer"], "Nguyễn Văn Bưởi", "{k}");
+    assert_eq!(k["profile"]["document_number"], "1204/QĐ-UBND");
+    assert_eq!(k["profile"]["locked_fields"], json!([]));
+}
+
 #[tokio::test]
 async fn a_number_on_every_monthly_bill_still_links_them() {
     let ctx = TestContext::new().await;
@@ -568,13 +638,19 @@ async fn an_agent_can_describe_and_link_documents() {
     let me = Session::user(&ctx).await;
     let a = me.document("a.pdf", "x").await;
     let b = me.document("b.pdf", "x").await;
-    let set = json!({ "document_id": a, "name": "Hợp đồng thuê nhà", "document_type": "contract", "document_date": "2026-01-02" });
+    let set = json!({ "document_id": a, "name": "Hợp đồng thuê nhà", "document_type": "contract", "document_date": "2026-01-02",
+                      "document_number": "12/HĐ", "signer": "Lê Thị Na" });
     let updated = ctx
         .mcp_call_tool(&me.token, "update_document_metadata", set)
         .await;
     assert_eq!(
         updated["structuredContent"]["profile"]["name"], "Hợp đồng thuê nhà.pdf",
         "{updated}"
+    );
+    let told = updated["content"][0]["text"].as_str().unwrap();
+    assert!(
+        told.contains("Number: 12/HĐ") && told.contains("Signed by: Lê Thị Na"),
+        "{told}"
     );
     ctx.mcp_call_tool(
         &me.token,

@@ -2,7 +2,7 @@
 
 Once a document's text is extracted, Readur can have a language model read it and fill in what you would otherwise type yourself: a proper name, a summary, the type, who it is from, its date, its language, labels, and links to related documents. The model can run on your own hardware or at a cloud provider.
 
-Analysis is optional. Without a provider, documents are stored, read and searchable as before, and everything on this page can be filled in by hand, over the [API](swagger-ui-guide.md), over [MCP](mcp-guide.md) or with [`readur-cli`](administration/cli-tools.md#readur-cli).
+Analysis is optional. Without a provider, documents are stored, read and searchable as before, Readur still reads [what a paper says of itself](#what-readur-reads-without-a-model), and everything on this page can be filled in by hand, over the [API](swagger-ui-guide.md), over [MCP](mcp-guide.md) or with [`readur-cli`](administration/cli-tools.md#readur-cli).
 
 ## What happens to a new document
 
@@ -10,12 +10,31 @@ Analysis is optional. Without a provider, documents are stored, read and searcha
 2. **Text.** The text is extracted, with OCR where needed, in the [languages you chose](multi-language-ocr-guide.md).
 3. **Analysis.** The text goes to the active provider, which answers in a fixed form that is checked before anything is saved:
     - **Name**: suggested, or applied if you allow automatic renaming. The name of the uploaded file is kept as *Original file name*.
-    - **Summary, type, sender, date, language**.
+    - **Summary, type, number, sender, date, signer, language**.
     - **Labels**: yours first; new ones only if you allow it.
     - **Mentions**: people, organisations, places, topics, and reference numbers such as invoice or contract numbers. [People and organisations](people-and-organisations.md) get a record, and what the document states about them is proposed for it.
 4. **Links.** Readur, not the model, links documents that mention the same reference number or several of the same uncommon names. Each link says what the two have in common, so a model cannot invent one.
 
 The **Overview** tab of a document shows the result.
+
+## What Readur reads without a model
+
+Vietnamese offices write their papers in one form, and contracts, certificates and bills follow it in part. Readur reads the head and the foot of a paper by that form, on your own server, in a moment, with or without a provider:
+
+| Field | Read from |
+|-------|-----------|
+| Type | The heading, such as *QUYẾT ĐỊNH* or *GIẤY CHỨNG NHẬN KẾT HÔN*, or the letters in the number |
+| Number | *Số: 2258/QĐ-TTg* |
+| From | The office named in capitals above the number, or the one its letters stand for |
+| Document date | *Hà Nội, ngày 21 tháng 12 năm 2026* |
+| Signed by | The name under the office at the foot |
+| Summary | What the paper is about: the lines under the heading, or after *V/v* |
+
+A name is suggested from these, such as *Quyết định 2258-QĐ-TTg - Ban hành Kế hoạch …*. The people and organisations in the paper are found too, see [Who is linked to whom](who-is-linked.md).
+
+- What cannot be read is left empty. In particular, dates and numbers of other papers that the text cites are not taken for its own.
+- Offices often write the number and the day by hand. These are misread now and then, so check them when they matter. Where they are repeated in type over an annex, that is used.
+- Of a paper in the form of an office, this reading goes before that of a model; of any other paper, the model goes first.
 
 ## Set up a provider
 
@@ -63,7 +82,7 @@ API keys are stored in the database as they are, so protect its backups. They ar
 
 ## Your corrections win
 
-Whatever you enter yourself, analysis leaves alone from then on. Empty a field to let it be filled in again. A link or a label you remove is not made again. Your own key/value fields are never touched.
+Whatever you enter yourself, analysis leaves alone from then on. Empty an entry of your own to let it be filled in again. A field that was read in the paper stays empty when you empty it. A link or a label you remove is not made again. Your own key/value fields are never touched.
 
 ### Train a model on your documents
 

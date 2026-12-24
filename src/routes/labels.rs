@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::{
     auth::AuthUser,
     db::labels::{
-        is_label_name_taken, BulkLabelMode, BulkLabelOutcome, LabelAssignOutcome,
+        is_label_name_taken, BulkLabelMode, BulkLabelOutcome, LabelAssignOutcome, LabelOrigin,
         LabelRemoveOutcome, LabelReplaceOutcome,
     },
     errors::label::LabelError,
@@ -43,6 +43,7 @@ pub fn router() -> Router<Arc<AppState>> {
             delete(remove_document_label),
         )
         .route("/bulk/documents", post(bulk_update_document_labels))
+        .merge(super::label_learning::router())
 }
 
 #[utoipa::path(
@@ -302,7 +303,7 @@ pub async fn add_document_label(
 ) -> Result<StatusCode, StatusCode> {
     let outcome = state
         .db
-        .add_document_label_for_user(document_id, label_id, auth_user.user.id)
+        .add_document_label_for_user(document_id, label_id, auth_user.user.id, LabelOrigin::User)
         .await
         .map_err(|e| {
             tracing::error!("Failed to add document label: {}", e);

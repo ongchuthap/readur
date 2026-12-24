@@ -7,6 +7,7 @@ use chrono::NaiveDate;
 use uuid::Uuid;
 
 use super::knowledge::{self, FoundEntity};
+use super::labels::LabelOrigin;
 use super::linking;
 use super::{parties, Database};
 use crate::models::knowledge::{AiProvider, AnalysisStatus, SaveAiProvider};
@@ -352,7 +353,7 @@ impl Database {
         .bind(&r.label_ids)
         .fetch_all(&self.pool)
         .await?;
-        self.add_labels_to_document(job.document_id, &label_ids, job.user_id)
+        self.add_labels_to_document(job.document_id, &label_ids, job.user_id, LabelOrigin::Ai)
             .await?;
         Ok(true)
     }

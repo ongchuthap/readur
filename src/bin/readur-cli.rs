@@ -11,6 +11,10 @@ use clap::{Args, Parser, Subcommand};
 use reqwest::{multipart, Client, Method, RequestBuilder};
 use serde_json::{json, Map, Value};
 
+#[path = "readur-cli/labels.rs"]
+mod labels;
+#[path = "readur-cli/likeness.rs"]
+mod likeness;
 #[path = "readur-cli/linking.rs"]
 mod linking;
 #[path = "readur-cli/parties.rs"]
@@ -113,8 +117,16 @@ enum Command {
     /// Where photos were taken, and the addresses of people and organisations are
     #[command(subcommand)]
     Map(photos::MapCommand),
+    /// The documents most like one
+    Similar { id: String },
+    /// Papers that may be stored twice
+    #[command(subcommand)]
+    Duplicate(likeness::DuplicateCommand),
     /// List labels
     Labels,
+    /// Labels suggested from those you gave
+    #[command(subcommand)]
+    Label(labels::LabelCommand),
     /// Export analysed documents with their corrections as JSON lines, for fine-tuning a model
     TrainingData,
     /// Call any endpoint: readur-cli api GET /api/settings
@@ -496,7 +508,10 @@ async fn run(api: &Api, command: Command) -> Result<Value> {
         Command::Diagram(command) => api.diagram(command).await,
         Command::Photo(command) => api.photo(command).await,
         Command::Map(command) => api.map(command).await,
+        Command::Similar { id } => api.get(&format!("/api/documents/{id}/similar")).await,
+        Command::Duplicate(command) => api.duplicate(command).await,
         Command::Labels => api.get("/api/labels?include_counts=true").await,
+        Command::Label(command) => api.label(command).await,
         Command::TrainingData => training_data(api).await.map(|()| Value::Null),
         Command::Api { method, path, data } => {
             let mut request = api.request(method, &path);

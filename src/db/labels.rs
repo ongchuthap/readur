@@ -47,6 +47,28 @@ pub fn is_label_name_taken(error: &sqlx::Error) -> bool {
     violates_unique_constraint(error, LABEL_NAME_UNIQUE_CONSTRAINT)
 }
 
+/// Who puts a label on a document. Only what the user gave or confirmed is learned from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LabelOrigin {
+    User,
+    /// A language model: analysis, or an agent over MCP.
+    Ai,
+}
+
+impl LabelOrigin {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::User => "user",
+            Self::Ai => "ai",
+        }
+    }
+}
+
+/// What a second giving of a label changes: the user's word confirms one that a machine gave.
+const CONFIRM: &str = "ON CONFLICT (document_id, label_id) DO UPDATE
+     SET origin = 'user', because = NULL, assigned_by = EXCLUDED.assigned_by, created_at = NOW()
+     WHERE EXCLUDED.origin = 'user' AND document_labels.origin <> 'user'";
+
 /// Outcome of assigning a label to a document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LabelAssignOutcome {
@@ -326,11 +348,12 @@ impl Database {
         document_id: Uuid,
         label_ids: &[Uuid],
         user_id: Uuid,
+        origin: LabelOrigin,
     ) -> Result<()> {
         if label_ids.is_empty() {
             return Ok(());
         }
-        sqlx::query(
+        let sql = format!(
             r#"
             WITH doc AS (
                 SELECT id FROM documents WHERE id = $1 AND user_id = $3 FOR KEY SHARE
@@ -338,16 +361,18 @@ impl Database {
             lbl AS (
                 SELECT id FROM labels WHERE id = ANY($2) AND user_id = $3 ORDER BY id FOR KEY SHARE
             )
-            INSERT INTO document_labels (document_id, label_id, assigned_by)
-            SELECT doc.id, lbl.id, $3 FROM doc CROSS JOIN lbl
-            ON CONFLICT (document_id, label_id) DO NOTHING
-            "#,
-        )
-        .bind(document_id)
-        .bind(label_ids)
-        .bind(user_id)
-        .execute(&self.pool)
-        .await?;
+            INSERT INTO document_labels (document_id, label_id, assigned_by, origin)
+            SELECT doc.id, lbl.id, $3, $4 FROM doc CROSS JOIN lbl
+            {CONFIRM}
+            "#
+        );
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .bind(document_id)
+            .bind(label_ids)
+            .bind(user_id)
+            .bind(origin.as_str())
+            .execute(&self.pool)
+            .await?;
         Ok(())
     }
 
@@ -377,8 +402,9 @@ impl Database {
         document_id: Uuid,
         label_id: Uuid,
         user_id: Uuid,
+        origin: LabelOrigin,
     ) -> Result<LabelAssignOutcome> {
-        let (owns_document, owns_label, inserted) = sqlx::query_as::<_, (bool, bool, bool)>(
+        let sql = format!(
             r#"
             WITH doc AS (
                 SELECT id FROM documents WHERE id = $1 AND user_id = $3 FOR KEY SHARE
@@ -387,22 +413,26 @@ impl Database {
                 SELECT id FROM labels WHERE id = $2 AND user_id = $3 FOR KEY SHARE
             ),
             ins AS (
-                INSERT INTO document_labels (document_id, label_id, assigned_by)
-                SELECT doc.id, lbl.id, $3 FROM doc CROSS JOIN lbl
-                ON CONFLICT (document_id, label_id) DO NOTHING
-                RETURNING 1
+                INSERT INTO document_labels (document_id, label_id, assigned_by, origin)
+                SELECT doc.id, lbl.id, $3, $4 FROM doc CROSS JOIN lbl
+                {CONFIRM}
+                -- A new row, not one that was only confirmed.
+                RETURNING xmax = 0 AS added
             )
             SELECT
                 EXISTS(SELECT 1 FROM doc),
                 EXISTS(SELECT 1 FROM lbl),
-                EXISTS(SELECT 1 FROM ins)
-            "#,
-        )
-        .bind(document_id)
-        .bind(label_id)
-        .bind(user_id)
-        .fetch_one(&self.pool)
-        .await?;
+                EXISTS(SELECT 1 FROM ins WHERE added)
+            "#
+        );
+        let (owns_document, owns_label, inserted) =
+            sqlx::query_as::<_, (bool, bool, bool)>(sqlx::AssertSqlSafe(sql))
+                .bind(document_id)
+                .bind(label_id)
+                .bind(user_id)
+                .bind(origin.as_str())
+                .fetch_one(&self.pool)
+                .await?;
         Ok(assign_outcome(owns_document, owns_label, inserted))
     }
 
@@ -437,6 +467,7 @@ impl Database {
     }
 
     /// Replaces the labels on one of the user's documents with `label_ids`, all or nothing.
+    /// Those it already has stay as they are: keeping a set is not a word on each of them.
     ///
     /// Runs in one transaction that locks the document row (`FOR UPDATE`, so concurrent
     /// replacements of the same document run one after the other) and the requested label rows
@@ -478,10 +509,12 @@ impl Database {
 
         sqlx::query(
             "DELETE FROM document_labels dl USING documents d
-             WHERE dl.document_id = $1 AND d.id = dl.document_id AND d.user_id = $2",
+             WHERE dl.document_id = $1 AND d.id = dl.document_id AND d.user_id = $2
+               AND dl.label_id <> ALL($3)",
         )
         .bind(document_id)
         .bind(user_id)
+        .bind(label_ids)
         .execute(&mut *tx)
         .await?;
 
@@ -489,7 +522,8 @@ impl Database {
             "INSERT INTO document_labels (document_id, label_id, assigned_by)
              SELECT d.id, l.id, $2
              FROM documents d JOIN labels l ON l.user_id = d.user_id
-             WHERE d.id = $1 AND d.user_id = $2 AND l.id = ANY($3)",
+             WHERE d.id = $1 AND d.user_id = $2 AND l.id = ANY($3)
+             ON CONFLICT (document_id, label_id) DO NOTHING",
         )
         .bind(document_id)
         .bind(user_id)
@@ -547,10 +581,12 @@ impl Database {
         if mode == BulkLabelMode::Replace {
             sqlx::query(
                 "DELETE FROM document_labels dl USING documents d
-                 WHERE dl.document_id = ANY($1) AND d.id = dl.document_id AND d.user_id = $2",
+                 WHERE dl.document_id = ANY($1) AND d.id = dl.document_id AND d.user_id = $2
+                   AND dl.label_id <> ALL($3)",
             )
             .bind(document_ids)
             .bind(user_id)
+            .bind(label_ids)
             .execute(&mut *tx)
             .await?;
         }
@@ -567,18 +603,23 @@ impl Database {
             .execute(&mut *tx)
             .await?;
         } else {
-            sqlx::query(
+            let again = match mode {
+                BulkLabelMode::Add => CONFIRM,
+                _ => "ON CONFLICT (document_id, label_id) DO NOTHING",
+            };
+            let sql = format!(
                 "INSERT INTO document_labels (document_id, label_id, assigned_by)
                  SELECT d.id, l.id, $3
                  FROM documents d JOIN labels l ON l.user_id = d.user_id
                  WHERE d.id = ANY($1) AND d.user_id = $3 AND l.id = ANY($2)
-                 ON CONFLICT (document_id, label_id) DO NOTHING",
-            )
-            .bind(document_ids)
-            .bind(label_ids)
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?;
+                 {again}"
+            );
+            sqlx::query(sqlx::AssertSqlSafe(sql))
+                .bind(document_ids)
+                .bind(label_ids)
+                .bind(user_id)
+                .execute(&mut *tx)
+                .await?;
         }
 
         tx.commit().await?;

@@ -5,6 +5,7 @@ import { documentService } from '../../../services/api';
 import { formatBytes, formatDateTime, shortHash } from '../shared/format';
 import { Notice, sharedStyles } from '../shared/parts';
 import { useLoader } from '../shared/useLoader';
+import { NearDuplicatesList } from '../../likeness';
 import { useDocumentDrawer } from '../../document/drawer/DocumentDrawerContext';
 import { DOCUMENTS_CHANGED_EVENT } from '../../shell/documentEvents';
 
@@ -123,16 +124,19 @@ export function DuplicatesPanel() {
 
   return (
     <div className={sharedStyles.section}>
-      <p className={sharedStyles.lead}>
-        {t(
-          'intake.duplicates.lead',
-          'These files have identical content under different names. Open each one to decide which to keep; the first upload of a group is listed first.',
-        )}
-      </p>
-      {result.data ? (
-        <p className={sharedStyles.meta}>
-          {t('intake.duplicates.count', '{{count}} groups of identical files', { count: totalGroups })}
-        </p>
+      <NearDuplicatesList />
+      {totalGroups > 0 ? (
+        <>
+          <p className={sharedStyles.lead}>
+            {t(
+              'intake.duplicates.lead',
+              'These files have identical content under different names. Open each one to decide which to keep; the first upload of a group is listed first.',
+            )}
+          </p>
+          <p className={sharedStyles.meta}>
+            {t('intake.duplicates.count', '{{count}} groups of identical files', { count: totalGroups })}
+          </p>
+        </>
       ) : null}
       {result.error && !result.data ? (
         <Notice tone="danger" live="alert" title={t('intake.duplicates.loadFailed', 'Could not load duplicates.')}>

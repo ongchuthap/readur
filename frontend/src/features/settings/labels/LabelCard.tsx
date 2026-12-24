@@ -6,11 +6,13 @@ import styles from './Labels.module.css';
 
 export interface LabelCardProps {
   label: LabelData;
+  /** How well the label is known from the documents that have it. */
+  known?: string;
   onEdit?: (label: LabelData) => void;
   onDelete?: (label: LabelData) => void;
 }
 
-export function LabelCard({ label, onEdit, onDelete }: LabelCardProps) {
+export function LabelCard({ label, known, onEdit, onDelete }: LabelCardProps) {
   const { t } = useTranslation();
   return (
     <li className={styles.card}>
@@ -41,6 +43,7 @@ export function LabelCard({ label, onEdit, onDelete }: LabelCardProps) {
         <span>{t('labels.stats.documents', { count: label.document_count || 0 })}</span>
         {label.source_count ? <span>{t('labels.stats.sources', { count: label.source_count })}</span> : null}
       </p>
+      {known ? <p className={styles.description}>{known}</p> : null}
     </li>
   );
 }

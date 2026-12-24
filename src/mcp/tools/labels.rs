@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
-    db::labels::{is_label_name_taken, LabelAssignOutcome, LabelRemoveOutcome},
+    db::labels::{is_label_name_taken, LabelAssignOutcome, LabelOrigin, LabelRemoveOutcome},
     errors::{label::LabelError, AppError},
     mcp::{format, ReadurMcp},
     models::label::{CreateLabel, Label, UpdateLabel, DEFAULT_LABEL_COLOR},
@@ -299,7 +299,7 @@ impl ReadurMcp {
         let outcome = self
             .state
             .db
-            .add_document_label_for_user(p.document_id, p.label_id, user.id)
+            .add_document_label_for_user(p.document_id, p.label_id, user.id, LabelOrigin::Ai)
             .await
             .map_err(|e| format::internal("add document label", e))?;
 

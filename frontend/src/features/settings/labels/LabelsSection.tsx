@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, EmptyState, SearchField } from '../../../ui';
 import { Add } from '../../../ui/icons';
+import { howSure, LearningPanel, useLabelLearning } from '../../labelLearning';
 import LabelCreateDialog from '../../labels/LabelCreateDialog';
 import type { LabelData } from '../../labels/Label';
 import { Notice } from '../shared/Notice';
@@ -14,6 +15,7 @@ import { useLabels } from './useLabels';
 export default function LabelsSection() {
   const { t } = useTranslation();
   const { labels, isLoading, error, setError, createLabel, updateLabel, deleteLabel } = useLabels();
+  const learning = useLabelLearning();
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<LabelData | null>(null);
@@ -31,6 +33,12 @@ export default function LabelsSection() {
     const done = await deleteLabel(toDelete.id);
     setDeleting(false);
     if (done) setToDelete(null);
+  };
+
+  const known = (label: LabelData) => {
+    if (!learning.state || learning.state.mode === 'off') return undefined;
+    const learned = learning.state.labels.find((l) => l.label_id === label.id);
+    return learned && howSure(t, learned, learning.state.least_examples);
   };
 
   if (isLoading && labels.length === 0 && !error) {
@@ -65,6 +73,8 @@ export default function LabelsSection() {
         </Notice>
       ) : null}
 
+      {labels.length > 0 ? <LearningPanel learning={learning} /> : null}
+
       <div className={styles.filters}>
         <SearchField
           aria-label={t('labels.search.placeholder')}
@@ -78,7 +88,7 @@ export default function LabelsSection() {
       {filtered.length > 0 ? (
         <ul className={styles.grid} aria-label={t('settings.labels.list', 'Labels')}>
           {filtered.map((label) => (
-            <LabelCard key={label.id} label={label} onEdit={setEditing} onDelete={setToDelete} />
+            <LabelCard key={label.id} label={label} known={known(label)} onEdit={setEditing} onDelete={setToDelete} />
           ))}
         </ul>
       ) : null}

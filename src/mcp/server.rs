@@ -16,7 +16,8 @@ use crate::{models::User, AppState};
 
 const INSTRUCTIONS: &str = "Readur is a document management system with OCR. Use search_documents \
 or enhanced_search to find documents by content, get_document_ocr_text to read a document's \
-extracted text, and labels to organise documents. Groups are nested folders of shortcuts: one \
+extracted text, and labels to organise documents. suggest_labels tells which labels the user \
+would give a document, learned from the labels they gave others. Groups are nested folders of shortcuts: one \
 document can be in many groups without being copied, so file documents with \
 add_documents_to_group instead of uploading them again. get_document_knowledge returns a \
 document's summary, metadata, entities and links to related documents. People and organisations have \
@@ -27,7 +28,8 @@ facts with a service from find_account_services; never record a password, PIN or
 get_party_links tells who has to do with whom, \
 find_party_connection how two are linked and get_link_evidence why. Image documents are photos unless they show papers: \
 find_photos finds them by date, place and person, view_photo shows one, list_photo_people lists \
-the faces recognised in them, and list_photo_look_alikes who may be one person. All results are limited to what the \
+the faces recognised in them, and list_photo_look_alikes who may be one person. find_similar_documents gives documents like one, and list_near_duplicates \
+papers that may be stored twice. All results are limited to what the \
 authenticated user can access.";
 
 /// One MCP server instance. A fresh instance is built per request (the
@@ -62,6 +64,7 @@ impl ReadurMcp {
                     + Self::documents_router()
                     + Self::search_router()
                     + Self::labels_router()
+                    + Self::label_learning_router()
                     + Self::groups_router()
                     + Self::saved_filters_router()
                     + Self::rules_router()
@@ -69,6 +72,7 @@ impl ReadurMcp {
                     + Self::parties_router()
                     + Self::accounts_router()
                     + Self::linking_router()
+                    + Self::likeness_router()
                     + Self::photos_router()
                     + Self::sources_router();
                 if !allow_delete {
@@ -181,6 +185,7 @@ mod tests {
                 "add_documents_to_group",
                 // A repeat finds nothing to cancel: same end state, success.
                 "cancel_document_ocr",
+                "decide_near_duplicate",
                 "decide_party_facts",
                 "link_document_party",
                 "link_documents",

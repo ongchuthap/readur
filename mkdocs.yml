@@ -257,6 +257,7 @@ nav:
       - Search & Organization:
           - advanced-search.md
           - labels-and-organization.md
+          - similar-documents.md
           - ai-analysis.md
           - people-and-organisations.md
           - who-is-linked.md

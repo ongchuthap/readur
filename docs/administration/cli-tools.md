@@ -72,7 +72,10 @@ readur-cli party create person "Nguyễn Văn An" --fact birth.date=12/3/1948
 | `group` | `list`, `create`, `update`, `delete`, `add`, `remove` ([groups](../ai-analysis.md#groups)) |
 | `filter` | `list`, `open`, `save`, `rename`, `delete`: [saved filters](../advanced-search.md#saved-filters), which fill themselves |
 | `rule` | `list`, `add`, `on`, `off`, `run`, `delete`: [rules](../advanced-search.md#rules), what is done by itself to documents that match |
+| `similar` | The documents most like one |
+| `duplicate` | `list`, `near`, `same`, `different`: exact copies, and [papers that may be stored twice](../similar-documents.md) |
 | `labels` | List labels |
+| `label` | `suggest`, `accept`, `refuse`, `status`, `learn`, `mode`: [labels learned from yours](../labels-and-organization.md#labels-readur-learns) |
 | `party` | [People and organisations](../people-and-organisations.md): `list`, `show`, `create`, `add-fact`, `services`, `recognise` and `accounts` for online accounts, `of` and `link` for documents, `review`, `settle`, `accept`, `reject`, `merge`, `dates`, `import`, `export` and more |
 | `diagram` | [Who has to do with whom](../who-is-linked.md): `around`, `document`, `family`, `connection`, `evidence`, `groups`, `names`, `mentions`, `me`, `hide`, `status`, `on`, `off` and more |
 | `photo` | [Photos and the people in them](../photos-and-map.md): `list`, `months`, `albums`, `status`, `show`, `image`, `set`, `people`, `faces`, `name`, `questions`, `same`, `different`, `move`, `recognize`, `forget-faces` and more |

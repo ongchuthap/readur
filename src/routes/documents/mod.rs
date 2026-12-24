@@ -51,6 +51,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/{id}/processed/image", get(get_processed_image))
         .route("/{id}/validate", get(validate_document_integrity))
         .route("/duplicates", get(get_user_duplicates))
+        .merge(super::likeness::router())
         
         // Failed documents
         .route("/failed", get(get_failed_documents))

@@ -6,6 +6,8 @@ pub mod comment;
 pub mod document;
 pub mod knowledge;
 pub mod label;
+pub mod label_learning;
+pub mod likeness;
 pub mod linking;
 pub mod ocr;
 pub mod parties;

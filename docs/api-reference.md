@@ -466,6 +466,9 @@ Administrators see and manage every user's documents; regular users only their o
 | `GET /api/documents/{id}/debug` | user | Processing details for troubleshooting a document |
 | `GET /api/documents/{id}/validate` | user | Check that the stored file and the database record agree |
 | `GET /api/documents/duplicates` | user | Groups of documents with identical content (`limit`, `offset`) |
+| `GET /api/documents/duplicates/near` | user | Pairs of documents that [may be one paper stored twice](similar-documents.md) and nobody decided on: `pairs` with `first`, `second` and `likeness` (0 to 1), `total`, and how many documents are `pending`. `limit` (1 to 100, default 25) and `offset` |
+| `PUT /api/documents/duplicates/near` | user | Say what a pair is: `{"first_id", "second_id", "decision"}` with `decision` `same` or `different`. It is not listed again, and nothing is deleted |
+| `GET /api/documents/{id}/similar` | user | The ten documents most like it (`similar`), those that may be the same paper (`same_paper`), and whether it has been compared yet (`ready`) |
 | `GET /api/documents/failed` | user | Documents that failed processing (`limit`, `offset`, `stage`, `reason`) |
 | `GET /api/documents/failed/ocr` | user | Documents whose OCR failed, with failure details (`limit`, `offset`) |
 | `GET /api/documents/failed/{id}/view` | user | The file of a failed document, for display |
@@ -902,6 +905,11 @@ Labels belong to the user who creates them. Every new account starts with a few 
 | `POST /api/labels/documents/{document_id}/labels/{label_id}` | user | Add one label to a document |
 | `DELETE /api/labels/documents/{document_id}/labels/{label_id}` | user | Remove one label from a document |
 | `POST /api/labels/bulk/documents` | user | Add, remove or replace labels on many documents: `{"document_ids": [...], "label_ids": [...], "mode": "add"}`, with `mode` `add`, `remove` or `replace` |
+| `GET /api/labels/learning` | user | What was [learned from the user's labels](labels-and-organization.md#labels-readur-learns): `mode`, whether it is `learning` now, `trained_at`, and for each label its `examples`, its `trust` (`too_few`, `silent`, `suggests` or `sure`) and its `precision` and `recall` when tested, 0 to 1 |
+| `PUT /api/labels/learning` | user | Set the `mode`: `off`, `suggest` or `apply` |
+| `POST /api/labels/learning/train` | user | Learn again in the background; `409 Conflict` when the mode is `off` |
+| `GET /api/labels/documents/{document_id}/suggestions` | user | Labels the user has not decided on: suggested ones (`given_by` is null) and those `ai` or the `model` already gave, each with the words that spoke for it in `because`. To accept one, add it to the document |
+| `DELETE /api/labels/documents/{document_id}/suggestions/{label_id}` | user | Refuse one: it is taken off the document and never suggested for it again |
 
 #### Create a Label
 

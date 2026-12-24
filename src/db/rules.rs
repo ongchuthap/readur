@@ -381,8 +381,8 @@ async fn add_labels(
         return Ok(());
     }
     sqlx::query(
-        "INSERT INTO document_labels (document_id, label_id, assigned_by)
-         SELECT d.id, l.id, $3 FROM unnest($1::uuid[]) AS d(id)
+        "INSERT INTO document_labels (document_id, label_id, assigned_by, origin)
+         SELECT d.id, l.id, $3, 'rule' FROM unnest($1::uuid[]) AS d(id)
          CROSS JOIN (SELECT id FROM labels WHERE id = ANY($2) AND user_id = $3
                      ORDER BY id FOR KEY SHARE) l
          WHERE NOT EXISTS (SELECT 1 FROM document_label_removals r

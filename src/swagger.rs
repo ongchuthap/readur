@@ -62,6 +62,9 @@ use crate::{
         crate::routes::documents::bulk::delete_low_confidence_documents,
         crate::routes::documents::bulk::delete_failed_ocr_documents,
         crate::routes::documents::crud::get_user_duplicates,
+        crate::routes::likeness::get_similar_documents,
+        crate::routes::likeness::list_near_duplicates,
+        crate::routes::likeness::decide_near_duplicate,
         // Labels endpoints
         crate::routes::labels::get_labels,
         crate::routes::labels::create_label,
@@ -73,6 +76,11 @@ use crate::{
         crate::routes::labels::add_document_label,
         crate::routes::labels::remove_document_label,
         crate::routes::labels::bulk_update_document_labels,
+        crate::routes::label_learning::get_label_learning,
+        crate::routes::label_learning::set_label_learning,
+        crate::routes::label_learning::learn_labels_again,
+        crate::routes::label_learning::get_label_suggestions,
+        crate::routes::label_learning::refuse_label_suggestion,
         // Group and knowledge endpoints
         crate::routes::groups::list_groups,
         crate::routes::groups::create_group,

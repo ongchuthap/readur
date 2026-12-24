@@ -10,7 +10,7 @@ use super::features::{count, printed, Paper, Rarity, Sparse, BUCKETS};
 
 /// Raise it when words are hashed or weighed in another way. A model of another version is not
 /// read, and learned anew.
-const VERSION: u8 = 1;
+pub const VERSION: u8 = 1;
 /// Words kept for each label; the rest weigh next to nothing.
 const KEPT: usize = 6_000;
 /// Words given as the reason for a label.

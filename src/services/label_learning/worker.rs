@@ -42,8 +42,9 @@ pub async fn run(db: Database) {
 pub async fn look(db: &Database, count_changes: bool) -> anyhow::Result<()> {
     let mut users = db.wanted_label_learning().await?;
     if count_changes {
-        users.extend(db.due_label_learning().await?);
-        users.dedup();
+        let due = db.due_label_learning().await?;
+        let new = due.into_iter().filter(|id| !users.contains(id));
+        users.extend(new.collect::<Vec<_>>());
     }
     for user_id in users {
         learn_for(db, user_id).await?;

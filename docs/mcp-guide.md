@@ -250,7 +250,7 @@ See [Photos and Map](photos-and-map.md). A photo is a document as well, so the t
 | `get_label_learning` | What was learned from your labels, and how sure it is of each |
 | `learn_labels` | Learn your labels again, or switch suggestions off, on, or to act by themselves |
 
-A label an assistant adds counts as given by AI: nothing is learned from it until you confirm it.
+A label an assistant adds counts as given by AI: nothing is learned from it until you confirm it. One it takes off stays off, but is not learned from either.
 
 ### Sources
 

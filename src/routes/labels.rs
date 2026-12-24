@@ -340,7 +340,7 @@ pub async fn remove_document_label(
 ) -> Result<StatusCode, StatusCode> {
     let outcome = state
         .db
-        .remove_document_label_for_user(document_id, label_id, auth_user.user.id)
+        .remove_document_label_for_user(document_id, label_id, auth_user.user.id, LabelOrigin::User)
         .await
         .map_err(|e| {
             tracing::error!("Failed to remove document label: {}", e);

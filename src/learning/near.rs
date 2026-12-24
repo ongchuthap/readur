@@ -30,7 +30,7 @@ pub struct Print {
 /// `None` for a text too short or too badly read to compare.
 pub fn print(words: &[Word]) -> Option<Print> {
     let plain = || words.iter().filter(|w| !w.is_number());
-    let letters = plain().filter(|w| w.plain.chars().count() == 1).count();
+    let letters = plain().filter(|w| w.plain.len() == 1).count();
     if plain().count() < LEAST_WORDS || letters as f32 > MOST_LETTERS * words.len() as f32 {
         return None;
     }
@@ -123,13 +123,8 @@ fn changes(a: &[char], b: &[char], most: usize) -> usize {
 }
 
 /// Whether one word may be the other read wrong.
-fn slip(a: &str, b: &str) -> bool {
-    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
-    let (short, long) = if a.len() <= b.len() {
-        (&a, &b)
-    } else {
-        (&b, &a)
-    };
+fn slip(a: &[char], b: &[char]) -> bool {
+    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
     if short.len() == long.len() {
         let differ = short.iter().zip(long).filter(|(x, y)| x != y);
         let alike = differ.clone().all(|(x, y)| alike(*x, *y));
@@ -137,16 +132,14 @@ fn slip(a: &str, b: &str) -> bool {
             return true;
         }
     }
-    let digits = short.iter().filter(|c| c.is_ascii_digit()).count();
+    let digits = short.iter().filter(|c| c.is_numeric()).count();
     if digits * 2 > short.len() {
         // A digit lost or doubled, or a word grown onto the number; another digit is another
         // number.
         return short.len() >= 4 && short.len() < long.len() && within(short, long);
     }
     // Two words that ran together.
-    if short.len() >= 3
-        && long.len() > short.len()
-        && long.windows(short.len()).any(|w| w == *short)
+    if short.len() >= 3 && long.len() > short.len() && long.windows(short.len()).any(|w| w == short)
     {
         return true;
     }
@@ -176,19 +169,19 @@ struct Compared {
 }
 
 /// More left over than this and the texts are different anyway; matching it would take long.
-const MOST_LEFT: usize = 3_000;
+const MOST_LEFT: usize = 1_500;
 
 fn compare(a: &[String], b: &[String]) -> Compared {
     let mut count: HashMap<&str, i64> = HashMap::new();
     a.iter().for_each(|w| *count.entry(w).or_default() += 1);
     b.iter().for_each(|w| *count.entry(w).or_default() -= 1);
-    let only = |sign: i64| -> Vec<&str> {
+    let only = |sign: i64| -> Vec<Vec<char>> {
         let mut only: Vec<&str> = Vec::new();
         for (word, n) in &count {
             only.extend((0..(n * sign).max(0)).map(|_| *word));
         }
         only.sort_unstable();
-        only
+        only.into_iter().map(|w| w.chars().collect()).collect()
     };
     let (mut left, mut right) = (only(1), only(-1));
     let same = a.len() - left.len();

@@ -163,6 +163,15 @@ async fn new_documents_are_labelled_only_when_asked_for() {
     assert_eq!(found[0]["given_by"], "model");
     assert!(!found[0]["because"].as_array().unwrap().is_empty());
 
+    // Reading an old document again for the names in it is no reason to label it.
+    let pool = &db(&home.library).pool;
+    let again = "UPDATE document_readings SET due = 'read' WHERE document_id = $1";
+    sqlx::query(again).bind(before).execute(pool).await.unwrap();
+    let reread = db(&home.library).read_document_names(before, None).await;
+    reread.unwrap();
+    look(db(&home.library), false).await.unwrap();
+    assert_eq!(origin(&home.library, before, home.bills).await, None);
+
     // Taken off, it stays off when the document is read again.
     let uri = format!("/api/labels/documents/{bill}/labels/{}", home.bills);
     let taken = home.library.status_of("DELETE", &uri, Value::Null).await;
@@ -208,6 +217,52 @@ async fn only_what_the_user_said_is_learned_from() {
     home.learn().await;
     let status = home.library.get("/api/labels/learning").await;
     assert_eq!(named(&status).unwrap()["examples"], 8);
+}
+
+#[tokio::test]
+async fn what_an_assistant_takes_off_is_not_learned_from() {
+    let mut home = Labelled::new().await;
+    let bill = home.new_bill().await;
+    let (db, user) = (db(&home.library), home.library.user);
+    let given = db.add_labels_to_document(bill, &[home.bills], user, LabelOrigin::Ai);
+    given.await.unwrap();
+    let taken = db.remove_document_label_for_user(bill, home.bills, user, LabelOrigin::Ai);
+    taken.await.unwrap();
+    let library = db.label_library(user, 100).await.unwrap();
+    assert!(library.lessons.iter().all(|l| l.refused.is_empty()));
+    home.learn().await;
+    assert!(suggested(&home.library, bill).await.is_empty());
+
+    // The user's no outlasts a machine that puts the label back.
+    let refuse = format!("/api/labels/documents/{bill}/suggestions/{}", home.bills);
+    home.library.ok("DELETE", &refuse, Value::Null).await;
+    let given = db.add_labels_to_document(bill, &[home.bills], user, LabelOrigin::Ai);
+    given.await.unwrap();
+    let library = db.label_library(user, 100).await.unwrap();
+    assert_eq!(
+        library
+            .lessons
+            .iter()
+            .map(|l| l.refused.len())
+            .sum::<usize>(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn a_user_who_took_every_label_off_is_learned_from_anew() {
+    let home = Labelled::new().await;
+    home.learn().await;
+    let db = db(&home.library);
+    for sql in [
+        "DELETE FROM document_labels",
+        "UPDATE label_learning SET trained_at = NOW() - INTERVAL '1 day'",
+    ] {
+        sqlx::query(sql).execute(&db.pool).await.unwrap();
+    }
+    assert_eq!(db.due_label_learning().await.unwrap(), [home.library.user]);
+    home.learn().await;
+    assert!(db.due_label_learning().await.unwrap().is_empty());
 }
 
 #[tokio::test]

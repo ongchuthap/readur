@@ -446,7 +446,7 @@ impl Database {
                  WHERE user_id = $1 AND settled_by IS DISTINCT FROM 'decided'",
                 "DELETE FROM party_facts WHERE user_id = $1 AND origin = 'rule' AND status = 'proposed'",
                 "DELETE FROM parties WHERE user_id = $1 AND tentative",
-                "UPDATE document_readings SET due = 'settle', due_since = NOW(), attempts = 0
+                "UPDATE document_readings SET due = COALESCE(due, 'settle'), due_since = NOW(), attempts = 0
                  WHERE user_id = $1",
             ] {
                 sqlx::query(sql).bind(user_id).execute(&mut *tx).await?;

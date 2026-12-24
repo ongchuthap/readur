@@ -264,7 +264,7 @@ const MODE_EXAMPLES: &[ModeSection] = &[
         &[
             ("budget 2024", Only(&["budget2024"])),
             ("budgets approved", Only(&["budget2024"])),
-            ("the invoice", INVOICES),
+            ("the invoice", Only(&[])),
             ("inv", Only(&[])),
             ("contract -draft", Only(&["contract_draft"])),
         ],

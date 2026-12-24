@@ -29,11 +29,6 @@ pub async fn run_basic_search(
         .await
         .map_err(|e| SearchError::index_unavailable(format!("Count failed: {}", e)))?;
 
-    // Check if too many results
-    if total > 10000 {
-        return Err(SearchError::too_many_results(total, 10000));
-    }
-
     let documents = state
         .db
         .search_documents_with_role(user.id, user.role, search_request)

@@ -3,9 +3,11 @@
 //! web UI converts them), and every slice lands on a char boundary.
 
 use std::borrow::Cow;
+use std::cell::OnceCell;
 
 use super::trigram::{words, FuzzyWordMatcher};
 use crate::models::{FuzzyThreshold, HighlightRange, SearchMode, SearchSnippet};
+use crate::utils::accents::{folded, plain_words};
 
 /// Most snippets taken for one term in one text.
 const MAX_SNIPPETS_PER_TERM: usize = 3;
@@ -19,7 +21,8 @@ pub(crate) const MAX_FUZZY_SCAN_BYTES: usize = 512 * 1024;
 /// How the highlighted stretches of a text are found.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Highlight {
-    /// Case-insensitive occurrences of each term as typed.
+    /// Case-insensitive occurrences of each term as typed; of a term without
+    /// any, the words that differ from it only in their accents.
     Exact,
     /// Whole words whose pg_trgm word similarity to a word of a term
     /// reaches `cutoff`: the words a fuzzy search matched, which can be
@@ -77,11 +80,66 @@ pub(crate) fn build_snippets(
 
 /// `(byte offset, byte length)` of each term's first matches in `text`.
 fn exact_matches(text: &str, terms: &[String]) -> Vec<Vec<(usize, usize)>> {
-    let folded = FoldedText::new(text);
+    let lower = FoldedText::new(text);
+    let plain = OnceCell::new();
     terms
         .iter()
-        .map(|term| folded.matches(term).take(MAX_SNIPPETS_PER_TERM).collect())
+        .map(|term| {
+            let as_typed: Vec<_> = lower.matches(term).take(MAX_SNIPPETS_PER_TERM).collect();
+            if !as_typed.is_empty() {
+                return as_typed;
+            }
+            plain
+                .get_or_init(|| PlainText::new(text))
+                .matches(term)
+                .take(MAX_SNIPPETS_PER_TERM)
+                .collect()
+        })
         .collect()
+}
+
+/// A text without accents and in lower case, and where each of its bytes comes
+/// from: `origins[i]` is the offset in the original of the char behind byte `i`,
+/// and the last entry the original's length.
+struct PlainText {
+    text: String,
+    origins: Vec<usize>,
+}
+
+impl PlainText {
+    fn new(original: &str) -> Self {
+        let mut text = String::with_capacity(original.len());
+        let mut origins = Vec::with_capacity(original.len() + 1);
+        for (at, c) in original.char_indices() {
+            text.extend(folded(c));
+            origins.resize(text.len(), at);
+        }
+        origins.push(original.len());
+        Self { text, origins }
+    }
+
+    /// `(byte offset, byte length)` in the original of each run of whole words
+    /// that reads like `term` without accents.
+    fn matches(&self, term: &str) -> impl Iterator<Item = (usize, usize)> + '_ {
+        let term = plain_words(term);
+        let wanted: Vec<String> = term.split_whitespace().map(String::from).collect();
+        let mut found = words(&self.text);
+        let mut run: std::collections::VecDeque<(usize, &str)> = Default::default();
+        std::iter::from_fn(move || {
+            let last = wanted.len().checked_sub(1)?;
+            loop {
+                if run.len() > last {
+                    run.pop_front();
+                }
+                run.push_back(found.next()?);
+                if run.len() > last && run.iter().zip(&wanted).all(|((_, a), b)| a == b) {
+                    let (start, (end, word)) = (run[0].0, run[last]);
+                    let start = self.origins[start];
+                    return Some((start, self.origins[end + word.len()] - start));
+                }
+            }
+        })
+    }
 }
 
 /// The start of `text` fuzzy highlighting reads: at most
@@ -471,5 +529,37 @@ mod tests {
         for mode in [SearchMode::Simple, SearchMode::Phrase, SearchMode::Boolean] {
             assert_eq!(Highlight::for_mode(&mode, fuzzy), Highlight::Exact);
         }
+    }
+
+    #[test]
+    fn a_term_typed_without_accents_is_highlighted_as_written() {
+        let text = "Cộng hòa… HÓA  ĐƠN tiền điện, Đơn giá; London";
+        let shown = |term: &str| -> Vec<String> {
+            exact(&[text], &terms(&[term]), 200)
+                .iter()
+                .map(|s| {
+                    let range = &s.highlight_ranges[0];
+                    s.text[range.start as usize..range.end as usize].to_string()
+                })
+                .collect()
+        };
+        assert_eq!(shown("hoa don"), ["HÓA  ĐƠN"]);
+        assert_eq!(shown("tien"), ["tiền"]);
+        // What is there as typed comes first, here inside "London".
+        assert_eq!(shown("don"), ["don"]);
+        // The other way to place the tone.
+        assert_eq!(shown("hoá"), ["hòa", "HÓA"]);
+        assert!(shown("giay").is_empty());
+        assert!(shown("...").is_empty());
+    }
+
+    #[test]
+    fn a_highlight_covers_accents_written_as_characters_of_their_own() {
+        // "sổ đỏ" as macOS writes it.
+        let text = "Bản so\u{302}\u{309} đo\u{309} số 5";
+        let found = exact(&[text], &terms(&["sổ đỏ"]), 200);
+        let range = &found[0].highlight_ranges[0];
+        let highlighted = &found[0].text[range.start as usize..range.end as usize];
+        assert_eq!(highlighted, "so\u{302}\u{309} đo\u{309}");
     }
 }

@@ -46,8 +46,8 @@ pub(crate) fn highlight_terms(search_query: &str, mode: &SearchMode) -> Vec<Stri
 
 /// Terms to highlight instead when no snippet contains `highlight_terms`:
 /// in phrase mode the phrase's words, since the phrase matched after
-/// stemming and stop-word removal ("invoices due" matches "invoice is
-/// due") can be nowhere in the text as typed.
+/// stemming ("invoices due" matches "invoice due") can be nowhere in the
+/// text as typed.
 pub(crate) fn fallback_highlight_terms(search_query: &str, mode: &SearchMode) -> Vec<String> {
     match mode {
         SearchMode::Phrase => query_words(search_query),

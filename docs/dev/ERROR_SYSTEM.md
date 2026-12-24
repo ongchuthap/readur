@@ -206,7 +206,6 @@ The complete list, taken from the `error_code` and `status_code` implementations
 | `SEARCH_QUERY_TOO_LONG` | 400 |
 | `SEARCH_INDEX_UNAVAILABLE` | 503 |
 | `SEARCH_INVALID_SYNTAX` | 400 |
-| `SEARCH_TOO_MANY_RESULTS` | 413 |
 | `SEARCH_TIMEOUT` | 408 |
 | `SEARCH_INVALID_MODE` | 400 |
 | `SEARCH_INVALID_MIME_TYPE` | 400 |

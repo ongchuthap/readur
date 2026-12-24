@@ -18,9 +18,6 @@ pub enum SearchError {
     #[error("Invalid search syntax: {details}")]
     InvalidSyntax { details: String },
     
-    #[error("Too many search results: {result_count} (maximum: {max_results})")]
-    TooManyResults { result_count: i64, max_results: i64 },
-    
     #[error("Search timeout after {timeout_seconds} seconds")]
     SearchTimeout { timeout_seconds: u64 },
     
@@ -74,7 +71,6 @@ impl AppError for SearchError {
             SearchError::QueryTooLong { .. } => StatusCode::BAD_REQUEST,
             SearchError::IndexUnavailable { .. } => StatusCode::SERVICE_UNAVAILABLE,
             SearchError::InvalidSyntax { .. } => StatusCode::BAD_REQUEST,
-            SearchError::TooManyResults { .. } => StatusCode::PAYLOAD_TOO_LARGE,
             SearchError::SearchTimeout { .. } => StatusCode::REQUEST_TIMEOUT,
             SearchError::InvalidSearchMode { .. } => StatusCode::BAD_REQUEST,
             SearchError::InvalidMimeType { .. } => StatusCode::BAD_REQUEST,
@@ -99,7 +95,6 @@ impl AppError for SearchError {
             SearchError::QueryTooLong { max_length, .. } => format!("Search query must be less than {} characters", max_length),
             SearchError::IndexUnavailable { .. } => "Search is temporarily unavailable".to_string(),
             SearchError::InvalidSyntax { .. } => "Invalid search syntax".to_string(),
-            SearchError::TooManyResults { max_results, .. } => format!("Too many results. Please refine your search (limit: {})", max_results),
             SearchError::SearchTimeout { .. } => "Search timed out. Please try a more specific query".to_string(),
             SearchError::InvalidSearchMode { .. } => "Invalid search mode. Use: simple, phrase, fuzzy, or boolean".to_string(),
             SearchError::InvalidMimeType { .. } => "Invalid file type filter".to_string(),
@@ -124,7 +119,6 @@ impl AppError for SearchError {
             SearchError::QueryTooLong { .. } => "SEARCH_QUERY_TOO_LONG",
             SearchError::IndexUnavailable { .. } => "SEARCH_INDEX_UNAVAILABLE",
             SearchError::InvalidSyntax { .. } => "SEARCH_INVALID_SYNTAX",
-            SearchError::TooManyResults { .. } => "SEARCH_TOO_MANY_RESULTS",
             SearchError::SearchTimeout { .. } => "SEARCH_TIMEOUT",
             SearchError::InvalidSearchMode { .. } => "SEARCH_INVALID_MODE",
             SearchError::InvalidMimeType { .. } => "SEARCH_INVALID_MIME_TYPE",
@@ -183,7 +177,6 @@ impl AppError for SearchError {
         match self {
             SearchError::QueryTooShort { min_length, .. } => Some(format!("Enter at least {} characters for your search", min_length)),
             SearchError::QueryTooLong { max_length, .. } => Some(format!("Shorten your search to less than {} characters", max_length)),
-            SearchError::TooManyResults { .. } => Some("Use more specific search terms or apply filters".to_string()),
             SearchError::SearchTimeout { .. } => Some("Try a more specific search query".to_string()),
             SearchError::InvalidSearchMode { .. } => Some("Use one of: 'simple', 'phrase', 'fuzzy', or 'boolean'".to_string()),
             SearchError::BooleanSyntaxError { .. } => Some("Check boolean operators (AND, OR, NOT) and parentheses".to_string()),
@@ -216,10 +209,6 @@ impl SearchError {
     
     pub fn invalid_syntax<S: Into<String>>(details: S) -> Self {
         Self::InvalidSyntax { details: details.into() }
-    }
-    
-    pub fn too_many_results(result_count: i64, max_results: i64) -> Self {
-        Self::TooManyResults { result_count, max_results }
     }
     
     pub fn search_timeout(timeout_seconds: u64) -> Self {

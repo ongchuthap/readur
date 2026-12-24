@@ -18,8 +18,7 @@
 //! primary  := "(" or ")" | "\"phrase\"" | word[":*" | "*"]
 //! ```
 //!
-//! `AND`, `OR` and `NOT` are recognised in any case: as search terms they are
-//! English stop words that could never match anyway.
+//! `AND`, `OR` and `NOT` are recognised in any case; in quotes they are words.
 //!
 //! Matching renders the AST as a SQL condition rather than one tsquery (see
 //! [`BooleanQuery::to_sql`]): words are matched against the whole document
@@ -434,15 +433,13 @@ fn push_highlight(terms: &mut Vec<String>, text: &str) {
 
 // -------------------------------------------------------------------- SQL
 
-/// A document's searchable text (content and OCR text) as one tsvector. It
-/// matches the expression of the `idx_documents_content_search` GIN index, so
-/// the planner can use it.
-pub(crate) const DOCUMENT_TSVECTOR: &str =
-    "to_tsvector('public.readur_search', COALESCE(content, '') || ' ' || COALESCE(ocr_text, ''))";
+/// A document's searchable text (content and OCR text) as one tsvector: the
+/// stored column the `idx_documents_content_search` GIN index serves.
+pub(crate) const DOCUMENT_TSVECTOR: &str = "search_words";
 /// Each field's own tsvector. No index serves these, so single-field
 /// matches are prefiltered on `DOCUMENT_TSVECTOR` (see `single_field_match`).
-const CONTENT_TSVECTOR: &str = "to_tsvector('public.readur_search', COALESCE(content, ''))";
-const OCR_TSVECTOR: &str = "to_tsvector('public.readur_search', COALESCE(ocr_text, ''))";
+const CONTENT_TSVECTOR: &str = "public.readur_words(content, NULL)";
+const OCR_TSVECTOR: &str = "public.readur_words(NULL, ocr_text)";
 
 /// The SQL opening a tsquery function call; the bound input and `)` follow.
 pub(crate) const TO_TSQUERY: &str = "to_tsquery('public.readur_search', ";
@@ -451,7 +448,7 @@ pub(crate) const PHRASETO_TSQUERY: &str = "phraseto_tsquery('public.readur_searc
 
 /// Counts the lexemes of each leaf's tsquery (see `BooleanQuery::leaves`),
 /// in order. `numnode` counts operands and operators, so 0 means the leaf
-/// is only stop words and 1 a single lexeme.
+/// has no word (only punctuation) and 1 a single lexeme.
 pub(crate) const LEAF_LEXEMES_SQL: &str =
     "SELECT numnode(to_tsquery('public.readur_search', leaf)) \
      FROM unnest($1::text[]) WITH ORDINALITY AS leaves(leaf, n) ORDER BY n";
@@ -528,9 +525,9 @@ impl BooleanQuery {
     /// `AND`, `OR` and `NOT` become SQL operators over the leaves. A leaf of
     /// one lexeme is matched against the whole document; a longer one (a
     /// phrase, a followed-by chain, or a word Postgres splits like
-    /// `e-mail`) within a single field. A leaf of only stop words is
-    /// dropped the way `to_tsquery` drops it, so `report of sales` still
-    /// means `report & sales`.
+    /// `e-mail`) within a single field. A leaf without a word is dropped the
+    /// way `to_tsquery` drops it, so `report + sales` still means
+    /// `report & sales`.
     pub(crate) fn to_sql(&self, lexemes: &[i32]) -> Option<Vec<SqlPart>> {
         let mut lexemes = lexemes.iter().copied();
         self.root
@@ -565,7 +562,7 @@ fn node_sql(node: &Node, lexemes: &mut impl Iterator<Item = i32>) -> Option<Vec<
     }
 }
 
-/// `nodes` joined by `separator`, without the ones that are only stop words.
+/// `nodes` joined by `separator`, without the ones that hold no word.
 fn join_sql(
     nodes: &[Node],
     separator: &'static str,

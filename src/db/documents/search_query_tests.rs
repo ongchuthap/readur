@@ -396,10 +396,9 @@ fn sql(query: &str, lexemes: &[i32]) -> Option<String> {
     parsed.to_sql(lexemes).map(|parts| sql_shape(&parts).0)
 }
 
-const DOC: &str =
-    "to_tsvector('public.readur_search', COALESCE(content, '') || ' ' || COALESCE(ocr_text, ''))";
-const CONTENT: &str = "to_tsvector('public.readur_search', COALESCE(content, ''))";
-const OCR: &str = "to_tsvector('public.readur_search', COALESCE(ocr_text, ''))";
+const DOC: &str = "search_words";
+const CONTENT: &str = "public.readur_words(content, NULL)";
+const OCR: &str = "public.readur_words(NULL, ocr_text)";
 
 fn doc_match(tsquery: &str) -> String {
     format!("({DOC} @@ to_tsquery('public.readur_search', $<{tsquery}>))")
@@ -495,24 +494,19 @@ fn a_phrase_reduced_to_one_lexeme_matches_the_whole_document() {
 }
 
 #[test]
-fn stop_word_leaves_are_dropped_like_to_tsquery_drops_them() {
+fn leaves_without_a_word_are_dropped_like_to_tsquery_drops_them() {
+    // The database counts the words; "x" stands for text it finds none in.
     assert_eq!(
-        sql("report of sales", &[1, 0, 1]).unwrap(),
+        sql("report x sales", &[1, 0, 1]).unwrap(),
         format!("({} AND {})", doc_match("'report'"), doc_match("'sales'"))
     );
-    assert_eq!(
-        sql("invoice | the", &[1, 0]).unwrap(),
-        doc_match("'invoice'")
-    );
-    assert_eq!(
-        sql("invoice -the", &[1, 0]).unwrap(),
-        doc_match("'invoice'")
-    );
+    assert_eq!(sql("invoice | x", &[1, 0]).unwrap(), doc_match("'invoice'"));
+    assert_eq!(sql("invoice -x", &[1, 0]).unwrap(), doc_match("'invoice'"));
     // Nothing left: the query matches nothing (not, as `NOT` of nothing
     // might suggest, everything).
-    assert_eq!(sql("the", &[0]), None);
-    assert_eq!(sql("-the", &[0]), None);
-    assert_eq!(sql("!(the | a)", &[0, 0]), None);
+    assert_eq!(sql("x", &[0]), None);
+    assert_eq!(sql("-x", &[0]), None);
+    assert_eq!(sql("!(x | y)", &[0, 0]), None);
     assert_eq!(sql("", &[]), None);
     // A missing count counts as no lexeme rather than panicking.
     let short = BooleanQuery::parse("a b").to_sql(&[1]).unwrap();

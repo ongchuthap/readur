@@ -227,20 +227,54 @@ async fn negation_still_applies_to_the_whole_document() {
 }
 
 #[tokio::test]
-async fn stop_words_are_ignored_as_to_tsquery_ignores_them() {
+async fn no_word_is_too_common_to_count() {
     let lib = Library::new().await;
-    let report = lib.seed(None, Some("report on regional sales")).await;
-    let other = lib.seed(None, Some("weather report")).await;
+    let red_book = lib.seed(None, Some("Bản sao sổ đỏ của gia đình")).await;
+    let red = lib.seed(None, Some("mực đỏ, sổ tay")).await;
+    let other = lib.seed(None, Some("hồ sơ xin việc")).await;
 
-    let hits = lib.hits("report of sales", "boolean").await;
-    assert_hits("report of sales", &hits, &[&report], &[&other]);
-    let hits = lib.hits("report -the", "boolean").await;
-    assert_hits("report -the", &hits, &[&report, &other], &[]);
-    let hits = lib.hits("sales | the", "boolean").await;
-    assert_hits("sales | the", &hits, &[&report], &[&other]);
-    // Nothing but stop words matches nothing, negated or not.
-    for query in ["the", "-the", "NOT (the | a)", "\"of the\""] {
+    // Without accents these are the English "so", "do" and "a", which searches usually skip.
+    for (query, mode) in [
+        ("sổ đỏ", "phrase"),
+        ("so do", "phrase"),
+        ("\"sổ đỏ\"", "boolean"),
+    ] {
+        let hits = lib.hits(query, mode).await;
+        assert_hits(query, &hits, &[&red_book], &[&red, &other]);
+    }
+    let hits = lib.hits("sổ đỏ", "simple").await;
+    assert_hits("sổ đỏ", &hits, &[&red_book, &red], &[&other]);
+    let hits = lib.hits("đỏ -mực", "boolean").await;
+    assert_hits("đỏ -mực", &hits, &[&red_book], &[&red, &other]);
+    // Nothing but punctuation matches nothing, negated or not.
+    for query in ["+ +", "!+", "NOT (+ | %)", "\"+ +\""] {
         assert!(lib.hits(query, "boolean").await.is_empty(), "{query:?}");
+    }
+}
+
+#[tokio::test]
+async fn accents_written_as_characters_of_their_own_are_found() {
+    let lib = Library::new().await;
+    // "hóa đơn" as macOS writes it: the accents follow their letters.
+    let mac = lib
+        .seed(Some("ho\u{301}a \u{111}o\u{31b}n tie\u{302}\u{300}n"), None)
+        .await;
+    let other = lib.seed(Some("biên bản"), None).await;
+    for query in ["hóa đơn", "hoa don", "tiền"] {
+        let hits = lib.hits(query, "simple").await;
+        assert_hits(query, &hits, &[&mac], &[&other]);
+    }
+}
+
+#[tokio::test]
+async fn a_text_with_more_words_than_postgres_holds_is_stored_and_found_by_its_start() {
+    let lib = Library::new().await;
+    let numbers: String = (0..200_000)
+        .map(|n| format!("{} ", 70_000_000 + n))
+        .collect();
+    let table = lib.seed(None, Some(&format!("bảng kê {numbers}"))).await;
+    for query in ["bảng kê", "70000001"] {
+        assert_eq!(lib.hits(query, "simple").await, [table.clone()], "{query}");
     }
 }
 

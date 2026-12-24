@@ -96,7 +96,7 @@ test.describe('Library', () => {
     // Only the text documents remain, and the chip shows the value
     await expect(helpers.documentRows()).toHaveCount(2);
     await expect(helpers.documentRows().filter({ hasText: 'test1.png' })).toHaveCount(0);
-    await expect(filters.getByRole('button', { name: /Type.*Text/ })).toBeVisible();
+    await expect(filters.getByRole('button', { name: /File type.*Text/ })).toBeVisible();
 
     // Status chip adds a second param
     await filters.getByRole('button', { name: 'More filters' }).click();

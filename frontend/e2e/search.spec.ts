@@ -79,8 +79,8 @@ test.describe('Search Functionality', () => {
     await search(page, SEARCH_QUERIES.content);
     await expect(results(page)).toHaveCount(2);
 
-    await page.getByRole('search', { name: 'Search and filter' }).getByRole('button', { name: 'Type' }).click();
-    await page.getByRole('dialog', { name: 'Type' }).getByText('PDF', { exact: true }).click();
+    await page.getByRole('search', { name: 'Search and filter' }).getByRole('button', { name: 'File type' }).click();
+    await page.getByRole('dialog', { name: 'File type' }).getByText('PDF', { exact: true }).click();
     await expect(page).toHaveURL(/type=pdf/);
     await expect(page).toHaveURL(/q=/);
     await page.keyboard.press('Escape');

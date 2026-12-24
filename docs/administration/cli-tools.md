@@ -62,15 +62,16 @@ readur-cli party create person "Nguyễn Văn An" --fact birth.date=12/3/1948
 | Command | Purpose |
 |---------|---------|
 | `upload` | Upload files, optionally into a `--group` and with an OCR `--language` |
-| `search`, `list` | Find documents, optionally in a `--group`, of a `--type`, `--from` an issuer, with a `--signer`, `--number` or `--name`, dated `--since` and `--until` a day |
+| `search`, `list` | Find documents, optionally in a `--group`, of a `--type`, `--from` an issuer, with a `--signer`, `--number` or `--name`, dated `--since` and `--until` a day, or `--due-within` some days |
 | `show`, `text` | A document's metadata, links and groups; its extracted text |
 | `download` | Save the original file (`-o`, `-` for standard output) |
-| `set` | Rename a document or change its metadata (`--name`, `--summary`, `--type`, `--number`, `--correspondent`, `--date`, `--signer`, `--language`, `--meta key=value`); an empty value clears a field |
+| `set` | Rename a document or change its metadata (`--name`, `--summary`, `--type`, `--number`, `--correspondent`, `--date`, `--due`, `--signer`, `--language`, `--meta key=value`); an empty value clears a field |
 | `delete` | Delete a document for good, with all its shortcuts |
 | `analyze` | Analyse a document again, or with `--all` every one not analysed yet |
 | `link`, `unlink` | Link two documents, or remove a link |
 | `group` | `list`, `create`, `update`, `delete`, `add`, `remove` ([groups](../ai-analysis.md#groups)) |
 | `filter` | `list`, `open`, `save`, `rename`, `delete`: [saved filters](../advanced-search.md#saved-filters), which fill themselves |
+| `rule` | `list`, `add`, `on`, `off`, `run`, `delete`: [rules](../advanced-search.md#rules), what is done by itself to documents that match |
 | `labels` | List labels |
 | `party` | [People and organisations](../people-and-organisations.md): `list`, `show`, `create`, `add-fact`, `services`, `recognise` and `accounts` for online accounts, `of` and `link` for documents, `review`, `settle`, `accept`, `reject`, `merge`, `dates`, `import`, `export` and more |
 | `diagram` | [Who has to do with whom](../who-is-linked.md): `around`, `document`, `family`, `connection`, `evidence`, `groups`, `names`, `mentions`, `me`, `hide`, `status`, `on`, `off` and more |

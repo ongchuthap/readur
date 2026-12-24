@@ -7,6 +7,7 @@ export type SectionId =
   | 'server'
   | 'api-keys'
   | 'labels'
+  | 'rules'
   | 'debug'
   | 'appearance';
 
@@ -223,6 +224,16 @@ export const SECTIONS: readonly SectionDef[] = [
     label: 'settings.sections.labels',
     fallback: 'Labels',
     entries: [e('labels', 'labels.actions.createLabel', 'Create Label')],
+  },
+  {
+    id: 'rules',
+    label: 'settings.sections.rules',
+    fallback: 'Rules',
+    entries: [
+      e('rules', 'rules.add', 'Add rule'),
+      e('rules', 'rules.rename', 'Name it'),
+      e('rules', 'rules.notify', 'Notify me'),
+    ],
   },
   {
     id: 'debug',

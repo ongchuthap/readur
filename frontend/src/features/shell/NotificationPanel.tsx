@@ -1,11 +1,12 @@
 import type { ReactElement } from 'react';
 import { Button as RACButton, Heading } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { Button, IconButton } from '../../ui';
 import { CheckCircle, Close, Error as ErrorIcon, Info, Warning } from '../../ui/icons';
-import { useNotifications } from '../../contexts/NotificationContext';
 import { formatRelativeTime } from '../../lib/relativeTime';
-import type { NotificationType } from '../../types/notification';
+import type { Notification, NotificationType } from '../../types/notification';
+import type { Alerts } from './useAlerts';
 import styles from './NotificationPanel.module.css';
 
 const TYPE_ICON: Record<NotificationType, ReactElement> = {
@@ -23,14 +24,22 @@ const TYPE_FALLBACK: Record<NotificationType, string> = {
 };
 
 export interface NotificationPanelProps {
+  alerts: Alerts;
   onClose: () => void;
 }
 
-/** Contents of the alerts popover: the NotificationContext list with read/clear actions. */
-export function NotificationPanel({ onClose }: NotificationPanelProps) {
+/** Contents of the alerts popover: the list with read and clear actions. One that is about a page opens it. */
+export function NotificationPanel({ alerts: list, onClose }: NotificationPanelProps) {
   const { t } = useTranslation();
-  const { notifications, unreadCount, markAsRead, markAllAsRead, clearNotification, clearAll } =
-    useNotifications();
+  const navigate = useNavigate();
+  const { alerts, unreadCount, markAsRead, markAllAsRead, clear, clearAll } = list;
+
+  const press = (n: Notification) => {
+    markAsRead(n.id);
+    if (!n.actionUrl) return;
+    onClose();
+    navigate(n.actionUrl);
+  };
 
   return (
     <div className={styles.panel}>
@@ -52,7 +61,7 @@ export function NotificationPanel({ onClose }: NotificationPanelProps) {
         />
       </div>
 
-      {notifications.length === 0 ? (
+      {alerts.length === 0 ? (
         <p className={styles.empty}>{t('notifications.noNotifications', 'No notifications')}</p>
       ) : (
         <>
@@ -65,13 +74,13 @@ export function NotificationPanel({ onClose }: NotificationPanelProps) {
             </Button>
           </div>
           <ul className={styles.list} aria-label={t('notifications.title', 'Notifications')}>
-            {notifications.map((n) => {
+            {alerts.map((n) => {
               const typeWord = t(`shell.alerts.type.${n.type}`, TYPE_FALLBACK[n.type]);
               return (
                 <li key={n.id} className={styles.item} data-unread={n.read ? undefined : 'true'}>
                   <RACButton
                     className={styles.itemBody}
-                    onPress={() => markAsRead(n.id)}
+                    onPress={() => press(n)}
                     aria-label={`${n.read ? '' : `${t('shell.alerts.new', 'New')}: `}${typeWord}: ${n.title}`}
                     aria-describedby={`notification-${n.id}-message`}
                   >
@@ -81,7 +90,7 @@ export function NotificationPanel({ onClose }: NotificationPanelProps) {
                     <span className={styles.text}>
                       <span className={styles.itemTitle}>
                         {n.read ? null : <span className={styles.unreadDot} data-unread-dot aria-hidden="true" />}
-                        {n.title}
+                        <span className={styles.itemName}>{n.title}</span>
                       </span>
                       <span id={`notification-${n.id}-message`} className={styles.message}>
                         {n.message}
@@ -96,7 +105,7 @@ export function NotificationPanel({ onClose }: NotificationPanelProps) {
                     className={styles.dismiss}
                     label={t('shell.alerts.dismiss', { title: n.title, defaultValue: 'Dismiss {{title}}' })}
                     icon={<Close fontSize="inherit" />}
-                    onPress={() => clearNotification(n.id)}
+                    onPress={() => clear(n.id)}
                   />
                 </li>
               );

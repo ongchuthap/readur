@@ -489,7 +489,7 @@ The two cleanup endpoints act on the caller's own documents, administrators incl
 |-----------|------|---------|-------------|
 | `limit` | integer | `25` | Page size, at most 100 (larger values are clamped) |
 | `offset` | integer | `0` | Number of documents to skip (negative reads as 0) |
-| `sort_by` | string | `created_at` | `created_at`, `updated_at`, `filename`, `file_size`, `ocr_status`, `mime_type`, `ocr_confidence` or `document_date` (the date on the paper) |
+| `sort_by` | string | `created_at` | `created_at`, `updated_at`, `filename`, `file_size`, `ocr_status`, `mime_type`, `ocr_confidence`, `document_date` (the date on the paper) or `due_date` (its deadline) |
 | `sort_order` | string | `desc` | `asc` or `desc` |
 | `ocr_status` | string | | `pending`, `processing`, `completed` or `failed` |
 | `mime_types` | comma-separated strings | | Documents of any of these MIME types |
@@ -510,6 +510,7 @@ The two cleanup endpoints act on the caller's own documents, administrators incl
 | `file_types` | comma-separated strings | | Documents of any of these families of formats: `pdf`, `image`, `office`, `text`, `other` |
 | `added_within_days` | integer | | Documents added in the last this many days |
 | `dated_within_days` | integer | | Documents dated in the last this many days, up to today |
+| `due_within_days` | integer | | Documents with a deadline from today to this many days from now |
 
 Filters combine with AND. An unknown `sort_by` or `ocr_status`, `created_from` later than `created_to`, `dated_from` later than `dated_to`, or a `document_number` or `name` without a letter or digit gets `400 Bad Request`.
 
@@ -546,6 +547,7 @@ Authorization: Bearer <token>
         "document_type": null,
         "correspondent": null,
         "document_date": null,
+        "due_date": null,
         "is_photo": false,
         "width": null,
         "height": null,
@@ -729,7 +731,7 @@ All search endpoints only see the documents the caller may see (their own; admin
 | `offset` | integer | `0` | Number of results to skip |
 | `include_snippets` | boolean | `true` | Return snippets (enhanced search only) |
 | `snippet_length` | integer | `200` | Approximate snippet size in bytes, 1 to 2000; any other value is a `400 Bad Request` (the MCP search tool answers it with a tool error) |
-| `sort_by` | string | relevance | `created_at`, `updated_at`, `filename`, `file_size`, `ocr_status`, `mime_type`, `ocr_confidence` or `document_date` (the date on the paper). Without it, enhanced search orders by relevance and `GET /api/search` newest first |
+| `sort_by` | string | relevance | `created_at`, `updated_at`, `filename`, `file_size`, `ocr_status`, `mime_type`, `ocr_confidence`, `document_date` (the date on the paper) or `due_date` (its deadline). Without it, enhanced search orders by relevance and `GET /api/search` newest first |
 | `sort_order` | string | `desc` | `asc` or `desc` |
 | `tags` | comma-separated strings | | Documents carrying any label with one of these names |
 | `mime_types` | comma-separated strings | | Documents of any of these MIME types |
@@ -750,6 +752,7 @@ All search endpoints only see the documents the caller may see (their own; admin
 | `file_types` | comma-separated strings | | Documents of any of these families of formats: `pdf`, `image`, `office`, `text`, `other` |
 | `added_within_days` | integer | | Documents added in the last this many days |
 | `dated_within_days` | integer | | Documents dated in the last this many days, up to today |
+| `due_within_days` | integer | | Documents with a deadline from today to this many days from now |
 
 Filters combine with AND. A query that is too short or too long, an out-of-range `limit`, `offset` or `snippet_length`, an unknown `search_mode`, `sort_by` or `ocr_status`, `created_from` later than `created_to`, `dated_from` later than `dated_to`, or a `document_number` or `name` without a letter or digit is a `400 Bad Request`. Errors have the usual [error body](#errors). `GET /api/search` gives them specific codes such as `SEARCH_QUERY_TOO_SHORT`.
 
@@ -812,6 +815,7 @@ Search in any mode, ranked by relevance (`search_rank`; in fuzzy mode the pg_trg
         "document_type": null,
         "correspondent": null,
         "document_date": null,
+        "due_date": null,
         "is_photo": false,
         "width": null,
         "height": null,
@@ -1007,6 +1011,33 @@ Filters kept under a name: groups that fill themselves ([guide](advanced-search.
     "sort_by": "document_date",
     "filters": { "document_types": ["Quyết định"], "dated_within_days": 365 }
   }
+}
+```
+
+### Rules
+
+What is done by itself to documents that match a filter ([guide](advanced-search.md#rules)). Every user has their own, at most 100.
+
+| Endpoint | Access | What it does |
+|----------|--------|--------------|
+| `GET /api/rules` | user | Every rule in the order they are applied, with `applied_count`, `last_applied_at` and whether it is `running` through all documents |
+| `POST /api/rules` | user | Make one: `{"name", "query", "actions"}`, and optionally `existing` and `enabled`. A name in use gets `409 Conflict` |
+| `POST /api/rules/preview` | user | Try out a `query` and optionally a name template (`rename`): `document_count` and up to five `examples` with the name each would get. Changes nothing |
+| `PUT /api/rules/{id}` | user | Change any of these; `query` and `actions` are replaced as a whole |
+| `DELETE /api/rules/{id}` | user | Forget it; what it did stays |
+| `POST /api/rules/{id}/run` | user | Go through every document that matches now, in the background. Answers `202 Accepted` |
+
+`query` is that of a [saved filter](#saved-filters). `actions` needs at least one of `label_ids`, `group_ids`, `rename` and `notify`:
+
+```json
+{
+  "name": "Hóa đơn điện",
+  "query": { "text": "tiền điện", "filters": { "document_types": ["Hóa đơn"] } },
+  "actions": {
+    "label_ids": ["6f1b2c34-5d6e-4f70-8a9b-0c1d2e3f4a5b"],
+    "rename": "{date} {type} - {issuer}"
+  },
+  "existing": true
 }
 ```
 
@@ -1321,6 +1352,7 @@ Readur notifies users about finished syncs, OCR results and similar events.
 | `POST /api/notifications/{id}/read` | user | Mark one notification read |
 | `POST /api/notifications/read/all` | user | Mark all notifications read |
 | `DELETE /api/notifications/{id}` | user | Delete a notification |
+| `DELETE /api/notifications` | user | Delete all of the user's notifications |
 
 #### Notification Summary
 

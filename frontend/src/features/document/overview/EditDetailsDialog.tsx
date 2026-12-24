@@ -13,6 +13,7 @@ const FIELDS = [
   'document_number',
   'correspondent',
   'document_date',
+  'due_date',
   'signer',
   'language',
 ] as const;
@@ -136,6 +137,7 @@ export function EditDetailsDialog({ isOpen, onClose, profile, onSaved }: EditDet
           <TextField label={t('knowledge.number', 'Number')} value={form.fields.document_number} onChange={set('document_number')} />
           <TextField label={t('knowledge.correspondent', 'From')} value={form.fields.correspondent} onChange={set('correspondent')} />
           <TextField label={t('knowledge.date', 'Document date')} type="date" value={form.fields.document_date} onChange={set('document_date')} />
+          <TextField label={t('knowledge.due', 'Due')} type="date" value={form.fields.due_date} onChange={set('due_date')} />
           <TextField label={t('knowledge.signer', 'Signed by')} value={form.fields.signer} onChange={set('signer')} />
           <TextField label={t('knowledge.language', 'Language')} value={form.fields.language} onChange={set('language')} />
         </div>

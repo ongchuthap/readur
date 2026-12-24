@@ -13,6 +13,7 @@ pub mod party_accounts;
 pub mod photos;
 pub mod queue;
 pub mod responses;
+pub mod rule;
 pub mod saved_filter;
 pub mod search;
 pub mod settings;

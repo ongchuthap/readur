@@ -36,6 +36,7 @@ Answer with one JSON object holding:
 - correspondent: the person or organisation that issued the document, or \"\".
 - document_number: the document's own number, copied exactly, not that of another one it cites, or \"\".
 - document_date: the date the document was issued or signed, as YYYY-MM-DD, or \"\" when it cannot be read. Not the day it takes effect, nor that of another document it cites, nor of a digital signature. Vietnamese and European dates put the day first.
+- due_date: the last day to pay, answer or renew that the document itself names, or the day it runs out, as YYYY-MM-DD, or \"\".
 - signer: the full name of the person who signed it, or \"\".
 - tags: two to five short topics to file it under. Reuse an existing tag whenever one fits; never invent a near-duplicate of one.
 - entities: the names worth cross-referencing with other documents. kind is person, organization, place, identifier (an invoice, contract, account, case or serial number, copied exactly) or topic (a specific subject, not a general word). \
@@ -68,6 +69,8 @@ struct Answer {
     signer: String,
     #[serde(deserialize_with = "lenient::text")]
     document_date: String,
+    #[serde(deserialize_with = "lenient::text")]
+    due_date: String,
     #[serde(deserialize_with = "lenient::list")]
     tags: Vec<String>,
     #[serde(deserialize_with = "lenient::list")]
@@ -95,6 +98,7 @@ pub struct Analysis {
     pub document_number: Option<String>,
     pub signer: Option<String>,
     pub document_date: Option<NaiveDate>,
+    pub due_date: Option<NaiveDate>,
     pub tags: Vec<String>,
     pub entities: Vec<FoundEntity>,
 }
@@ -108,10 +112,11 @@ fn schema() -> Value {
         "type": "object",
         "additionalProperties": false,
         "required": ["title", "summary", "document_type", "language", "correspondent",
-                     "document_number", "document_date", "signer", "tags", "entities"],
+                     "document_number", "document_date", "due_date", "signer", "tags", "entities"],
         "properties": {
             "title": text, "summary": text, "document_type": text, "language": text,
             "correspondent": text, "document_number": text, "document_date": text,
+            "due_date": text,
             "signer": text,
             "tags": { "type": "array", "items": text },
             "entities": {
@@ -162,6 +167,10 @@ pub fn prompt(name: &str, text: &str, labels: &[String]) -> Prompt {
     }
 }
 
+fn day(answer: &str) -> Option<NaiveDate> {
+    NaiveDate::parse_from_str(answer.trim(), "%Y-%m-%d").ok()
+}
+
 /// Cleans the model's answer. An answer that says nothing about the document is an error.
 pub fn read_answer(answer: &Value) -> Result<Analysis, ProviderError> {
     let answer: Answer = serde_json::from_value(answer.clone())
@@ -176,7 +185,8 @@ pub fn read_answer(answer: &Value) -> Result<Analysis, ProviderError> {
         correspondent: field(&answer.correspondent, MAX_FIELD_CHARS),
         document_number: field(&answer.document_number, 100),
         signer: field(&answer.signer, MAX_FIELD_CHARS),
-        document_date: NaiveDate::parse_from_str(answer.document_date.trim(), "%Y-%m-%d").ok(),
+        document_date: day(&answer.document_date),
+        due_date: day(&answer.due_date),
         tags: tags(&answer.tags),
         entities: answer
             .entities
@@ -253,6 +263,7 @@ mod tests {
             "summary": "Tiền điện\n 1.250.000 đ.",
             "document_type": "Invoice", "language": "VI", "correspondent": "EVN Hà Nội",
             "document_date": "2026-03-15",
+            "due_date": "2026-04-01",
             "tags": ["#Hóa đơn", "hóa đơn", "Điện, nước"],
             "entities": [
                 { "kind": "identifier", "name": "HD-001" },
@@ -266,6 +277,7 @@ mod tests {
         assert_eq!(read.summary.as_deref(), Some("Tiền điện 1.250.000 đ."));
         assert_eq!(read.document_type.as_deref(), Some("invoice"));
         assert_eq!(read.document_date, NaiveDate::from_ymd_opt(2026, 3, 15));
+        assert_eq!(read.due_date, NaiveDate::from_ymd_opt(2026, 4, 1));
         assert_eq!(read.tags, ["Hóa đơn", "Điện nước"]);
         let entities: Vec<_> = read
             .entities

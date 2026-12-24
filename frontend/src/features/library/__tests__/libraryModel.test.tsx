@@ -14,8 +14,8 @@ describe('URL state', () => {
   });
 
   test('reads every parameter', () => {
-    const q = parse('q=tax&sort=file_size&order=asc&type=pdf,image&labels=a,b&group=g1&status=failed&source=s1,s2&from=2026-01-01&to=2026-02-01&page=3&size=100&mode=fuzzy' +
-      '&kind=Thông tư|Quyết định&issuer=Bộ Văn hóa, Thể thao và Du lịch&signer=An&number=22/2026&name=phân cấp&dated_from=2026-01-02&dated_to=2026-01-03');
+    const q = parse('q=tax&sort=file_size&order=asc&type=pdf,image&labels=a,b&group=g1&status=failed&source=s1,s2&from=2026-01-01&to=2026-02-01&added=30&page=3&size=100&mode=fuzzy' +
+      '&kind=Thông tư|Quyết định&issuer=Bộ Văn hóa, Thể thao và Du lịch&signer=An&number=22/2026&name=phân cấp&dated_from=2026-01-02&dated_to=2026-01-03&dated=0&due=7');
     expect(q).toEqual({
       q: 'tax',
       sort: 'file_size',
@@ -29,6 +29,7 @@ describe('URL state', () => {
       sources: ['s1', 's2'],
       from: '2026-01-01',
       to: '2026-02-01',
+      addedWithin: 30,
       kinds: ['Thông tư', 'Quyết định'],
       issuers: ['Bộ Văn hóa, Thể thao và Du lịch'],
       signers: ['An'],
@@ -36,6 +37,8 @@ describe('URL state', () => {
       name: 'phân cấp',
       datedFrom: '2026-01-02',
       datedTo: '2026-01-03',
+      datedWithin: null,
+      dueWithin: 7,
       page: 3,
       size: 100,
       mode: 'fuzzy',

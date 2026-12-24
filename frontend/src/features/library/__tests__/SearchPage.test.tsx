@@ -63,7 +63,7 @@ describe('Search page', () => {
       const usual = ['Document type', 'Issued by', 'Document date', 'Label', 'File type'];
       expect(names()).toEqual([...usual, 'More filters']);
       await userEvent.click(within(strip).getByRole('button', { name: 'More filters' }));
-      const rest = ['Signed by', 'Number', 'File name', 'Source', 'Added', 'Status'];
+      const rest = ['Due', 'Signed by', 'Number', 'File name', 'Source', 'Added', 'Status'];
       expect(names()).toEqual([...usual, ...rest, 'Fewer filters']);
     });
 

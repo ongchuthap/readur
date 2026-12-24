@@ -127,6 +127,8 @@ pub struct DocumentProfile {
     pub document_number: Option<String>,
     /// The date the document itself carries.
     pub document_date: Option<NaiveDate>,
+    /// By when it wants something done, or the day it runs out.
+    pub due_date: Option<NaiveDate>,
     /// Who signed it.
     pub signer: Option<String>,
     pub language: Option<String>,
@@ -185,6 +187,10 @@ pub struct UpdateDocumentProfile {
     #[schema(value_type = Option<NaiveDate>)]
     #[ts(optional = nullable, type = "string")]
     pub document_date: Option<Option<NaiveDate>>,
+    #[serde(default, deserialize_with = "present")]
+    #[schema(value_type = Option<NaiveDate>)]
+    #[ts(optional = nullable, type = "string")]
+    pub due_date: Option<Option<NaiveDate>>,
     #[serde(default, deserialize_with = "present")]
     #[schema(value_type = Option<String>)]
     #[ts(optional = nullable, type = "string")]

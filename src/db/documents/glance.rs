@@ -20,7 +20,7 @@ impl Database {
             return Ok(HashMap::new());
         }
         let rows: Vec<Row> = sqlx::query_as(
-            "SELECT d.id, a.document_type, a.correspondent, a.document_date,
+            "SELECT d.id, a.document_type, a.correspondent, a.document_date, a.due_date,
                     COALESCE(p.is_photo, FALSE) AS is_photo, p.width, p.height,
                     CASE WHEN p.is_photo THEN p.taken_at END AS taken_at,
                     CASE WHEN p.is_photo THEN p.place END AS place

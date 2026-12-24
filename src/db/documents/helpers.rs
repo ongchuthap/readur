@@ -310,6 +310,7 @@ mod tests {
             file_types: None,
             added_within_days: Some(7),
             dated_within_days: Some(7),
+            due_within_days: Some(7),
             document_types: Some(vec![hostile.clone()]),
             correspondents: Some(vec![hostile.clone()]),
             signers: Some(vec![hostile.clone()]),
@@ -345,6 +346,7 @@ mod tests {
             "created_at <= $9",
             "a.document_date >= $",
             "a.document_date <= $",
+            "a.due_date BETWEEN CURRENT_DATE AND CURRENT_DATE + $",
             "ORDER BY mime_type ASC NULLS LAST, id ASC",
         ] {
             assert!(sql.contains(fragment), "missing {:?} in {}", fragment, sql);

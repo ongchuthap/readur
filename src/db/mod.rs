@@ -23,6 +23,7 @@ pub mod ocr_retry;
 pub mod parties;
 pub mod photos;
 pub mod places;
+pub mod rules;
 pub mod sanitize;
 pub mod saved_filters;
 pub mod server_secrets;

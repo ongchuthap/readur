@@ -79,6 +79,7 @@ impl SavedQuery {
             dated_from,
             dated_to,
             dated_within_days,
+            due_within_days,
         } = self.filters.clone();
         SearchRequest {
             query: self.text.clone(),
@@ -108,6 +109,7 @@ impl SavedQuery {
             dated_from,
             dated_to,
             dated_within_days,
+            due_within_days,
         }
     }
 }

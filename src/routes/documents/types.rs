@@ -87,6 +87,8 @@ pub struct PaginationQuery {
     pub dated_to: Option<NaiveDate>,
     /// Only documents dated in the last this many days, up to today
     pub dated_within_days: Option<i32>,
+    /// Only documents with a deadline in the next this many days, today included
+    pub due_within_days: Option<i32>,
 }
 
 impl PaginationQuery {
@@ -112,6 +114,7 @@ impl PaginationQuery {
             dated_from: self.dated_from,
             dated_to: self.dated_to,
             dated_within_days: self.dated_within_days,
+            due_within_days: self.due_within_days,
         }
     }
 }
@@ -268,6 +271,7 @@ impl Default for PaginationQuery {
             dated_from: None,
             dated_to: None,
             dated_within_days: None,
+            due_within_days: None,
         }
     }
 }

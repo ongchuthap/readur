@@ -127,7 +127,7 @@ With `search_mode: "boolean"`, `enhanced_search` (and the web UI's operator mode
 
 `AND`, `OR` and `NOT` work in any case (in quotes they are search words). Words are stemmed, so `invoices` also finds `invoice`. Malformed input never fails the search: stray operators and empty groups are ignored, and an unclosed parenthesis or quote is closed at the end of the query. Snippets highlight only the words a match must contain, not negated ones.
 
-Both searches take `group_ids` to look only in certain groups, and `added_within_days` and `dated_within_days` for the last days. Accents are optional: `hoa don` finds `hóa đơn`.
+Both searches take `group_ids` to look only in certain groups, `added_within_days` and `dated_within_days` for the last days, and `due_within_days` for deadlines ahead. Accents are optional: `hoa don` finds `hóa đơn`.
 
 ### Saved filters
 
@@ -139,6 +139,17 @@ A [saved filter](advanced-search.md#saved-filters) is a group that fills itself.
 | `open_saved_filter` | The documents a saved filter finds now |
 | `save_filter` | Save a filter under a name, or rename or change one |
 | `delete_saved_filter` | Forget a saved filter; its documents are untouched |
+
+### Rules
+
+A [rule](advanced-search.md#rules) does something by itself to every document that matches a filter, once.
+
+| Tool | What it does |
+|------|--------------|
+| `list_rules` | Your rules, what each does and how many documents it was applied to |
+| `save_rule` | Make a rule, or rename, change or switch off one |
+| `run_rule` | Have a rule go through every document that matches now |
+| `delete_rule` | Forget a rule; what it did stays |
 
 ### Groups
 

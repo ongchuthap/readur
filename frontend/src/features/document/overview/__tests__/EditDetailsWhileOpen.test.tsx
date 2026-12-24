@@ -15,6 +15,7 @@ const PROFILE = {
   document_type: null,
   correspondent: null,
   document_date: null,
+  due_date: null,
   language: null,
   custom_metadata: {},
 } as unknown as DocumentProfile;

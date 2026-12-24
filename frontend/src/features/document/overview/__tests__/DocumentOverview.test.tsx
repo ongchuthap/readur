@@ -23,6 +23,7 @@ const knowledge = (profile: Partial<DocumentProfile> = {}, rest: Partial<Documen
     correspondent: 'EVN',
     document_number: 'HD-2041',
     document_date: '2026-12-05',
+    due_date: '2026-12-25',
     signer: null,
     language: 'vi',
     custom_metadata: { project: 'nhà' },
@@ -100,7 +101,7 @@ describe('document overview', () => {
       ai_model: null,
       analyzed_at: null,
       document_number: '77/HĐ',
-      locked_fields: ['document_type', 'correspondent', 'document_number', 'document_date'],
+      locked_fields: ['document_type', 'correspondent', 'document_number', 'document_date', 'due_date'],
     };
     m.knowledgeService.get.mockResolvedValue({ data: knowledge(own) });
     await openOverview();

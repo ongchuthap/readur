@@ -42,6 +42,7 @@ export function toSaved(query: LibraryQuery): SavedQuery {
       dated_from: query.datedFrom,
       dated_to: query.datedTo,
       dated_within_days: query.datedWithin,
+      due_within_days: query.dueWithin,
     },
   };
 }
@@ -73,14 +74,24 @@ export function fromSaved({ text, search_mode, sort_by, sort_order, filters }: S
     datedFrom: filters.dated_from ?? null,
     datedTo: filters.dated_to ?? null,
     datedWithin: filters.dated_within_days ?? null,
+    dueWithin: filters.due_within_days ?? null,
   };
 }
 
-/** Where a saved filter opens: words are searched for on the Search page. */
-export function savedFilterPath({ query }: SavedFilter): string {
+/** Where the documents of a saved query are shown: words are searched for on the Search page. */
+export function savedQueryPath(query: SavedQuery): string {
   const opened = fromSaved(query);
   return `${isSearch(opened) ? '/search' : '/documents'}?${toParams(opened)}`;
 }
+
+/** Where a rule for the documents of a saved query is made. */
+export function newRulePath(query: SavedQuery): string {
+  const params = toParams(fromSaved(query));
+  params.set('new', '1');
+  return `/settings/rules?${params}`;
+}
+
+export const savedFilterPath = ({ query }: SavedFilter): string => savedQueryPath(query);
 
 /** The same text for two queries that find the same documents in the same order. */
 function fingerprint(query: LibraryQuery): string {

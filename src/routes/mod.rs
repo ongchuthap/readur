@@ -17,6 +17,7 @@ pub mod parties;
 pub mod photos;
 pub mod prometheus_metrics;
 pub mod queue;
+pub mod rules;
 pub mod saved_filters;
 pub mod search;
 pub mod settings;
@@ -58,6 +59,7 @@ pub fn mounted_routers() -> Vec<(&'static str, Router<Arc<AppState>>)> {
         ("/api/public/shared", shared_links::public_router()),
         ("/api/comments", comments::router()),
         ("/api/groups", groups::router()),
+        ("/api/rules", rules::router()),
         ("/api/saved-filters", saved_filters::router()),
         ("/api/knowledge", knowledge::router()),
         ("/api/parties", parties::router()),

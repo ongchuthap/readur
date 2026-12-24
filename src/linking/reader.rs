@@ -9,6 +9,7 @@ use regex::Regex;
 use uuid::Uuid;
 
 use super::directory::{Directory, KnownName};
+use super::due::due_day;
 use super::letterhead::{self, Letterhead, Named};
 use super::numbers::{self, Details, Number};
 use super::relations::{self, Stated};
@@ -60,6 +61,8 @@ pub struct Reading {
     /// What the paper says of itself.
     pub head: Letterhead,
     pub day: Option<NaiveDate>,
+    /// By when it wants something done, or when it runs out.
+    pub due: Option<NaiveDate>,
 }
 
 impl Reading {
@@ -144,12 +147,13 @@ fn display(kind: PartyKind, printed: &str) -> String {
     }
 }
 
-/// Only what the paper says of itself, and its day.
-pub fn read_head(raw: &str) -> (Letterhead, Option<NaiveDate>) {
+/// Only what the paper says of itself, its day and its deadline.
+pub fn read_head(raw: &str) -> (Letterhead, Option<NaiveDate>, Option<NaiveDate>) {
     let text = Text::new(cut(raw));
     let head = letterhead::read(&text);
     let day = paper_day(&text, &head);
-    (head, day)
+    let due = due_day(&text, day);
+    (head, day, due)
 }
 
 fn cut(raw: &str) -> &str {
@@ -214,6 +218,7 @@ pub fn read(raw: &str, known: &Directory) -> Reading {
         }
     }
     let day = paper_day(&text, &head);
+    let due = due_day(&text, day);
     Reading {
         names,
         places,
@@ -221,6 +226,7 @@ pub fn read(raw: &str, known: &Directory) -> Reading {
         stated,
         head,
         day,
+        due,
     }
 }
 

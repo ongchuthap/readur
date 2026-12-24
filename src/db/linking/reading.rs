@@ -22,9 +22,9 @@ use crate::linking::text::Text;
 use crate::parties::catalogue::PartyKind;
 
 /// Raise it when the rules read more than before: every document is then read once more.
-pub const READER_VERSION: i32 = 2;
+pub const READER_VERSION: i32 = 3;
 /// Times a document is tried that cannot be read.
-const MAX_ATTEMPTS: i32 = 5;
+pub const MAX_ATTEMPTS: i32 = 5;
 const QUOTE_CHARS: usize = 200;
 /// Most automatic links one document gets.
 const MAX_AUTO_LINKS: i64 = 8;
@@ -232,25 +232,25 @@ pub(in crate::db) async fn relink(
     Ok(())
 }
 
-/// Stores what the paper says of itself and that it has been read.
+/// Stores what the paper says of itself, with its day and its deadline, and that it has been read.
 async fn store_letterhead(
     tx: &mut Transaction<'_, Postgres>,
     document_id: Uuid,
     user_id: Uuid,
     head: &Letterhead,
-    day: Option<NaiveDate>,
+    (day, due): (Option<NaiveDate>, Option<NaiveDate>),
 ) -> Result<()> {
     let name = |n: &Option<letterhead::Named>| n.as_ref().map(|n| n.name.clone());
     sqlx::query(
         "INSERT INTO document_readings (document_id, user_id, version, paper_number, paper_day,
-             paper_kind, paper_issuer, paper_signer, paper_subject, paper_official)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+             paper_kind, paper_issuer, paper_signer, paper_subject, paper_official, paper_due)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          ON CONFLICT (document_id) DO UPDATE
          SET due = NULL, attempts = 0, version = EXCLUDED.version,
              paper_number = EXCLUDED.paper_number, paper_day = EXCLUDED.paper_day,
              paper_kind = EXCLUDED.paper_kind, paper_issuer = EXCLUDED.paper_issuer,
              paper_signer = EXCLUDED.paper_signer, paper_subject = EXCLUDED.paper_subject,
-             paper_official = EXCLUDED.paper_official",
+             paper_official = EXCLUDED.paper_official, paper_due = EXCLUDED.paper_due",
     )
     .bind(document_id)
     .bind(user_id)
@@ -262,6 +262,7 @@ async fn store_letterhead(
     .bind(name(&head.signer))
     .bind(&head.subject)
     .bind(head.official)
+    .bind(due)
     .execute(&mut **tx)
     .await?;
     Ok(())
@@ -489,17 +490,18 @@ impl Database {
             replace_source(&mut tx, document_id, user_id, "known", listed).await?;
             let trust = rules_trusted(&mut tx, user_id).await?;
             replace_stated(&mut tx, document_id, user_id, &text, &reading, &trust).await?;
-            store_letterhead(&mut tx, document_id, user_id, &reading.head, reading.day).await?;
+            let days = (reading.day, reading.due);
+            store_letterhead(&mut tx, document_id, user_id, &reading.head, days).await?;
             parties::settle_document_with(&mut tx, document_id, user_id, &text, Some(&*known))
                 .await?;
         } else {
             // What the paper is says nothing of who has to do with whom, so it is read all the same.
-            let (head, day, text) = tokio::task::spawn_blocking(move || {
-                let (head, day) = reader::read_head(&text);
-                (head, day, text)
+            let (head, days, text) = tokio::task::spawn_blocking(move || {
+                let (head, day, due) = reader::read_head(&text);
+                (head, (day, due), text)
             })
             .await?;
-            store_letterhead(&mut tx, document_id, user_id, &head, day).await?;
+            store_letterhead(&mut tx, document_id, user_id, &head, days).await?;
             parties::settle_document(&mut tx, document_id, user_id, &text).await?;
         }
         relink(&mut tx, document_id, user_id, Some(&*known)).await?;

@@ -46,6 +46,10 @@ pub struct UpdateMetadataParams {
     #[serde(default, deserialize_with = "when::day")]
     #[schemars(with = "Option<String>")]
     pub document_date: Option<NaiveDate>,
+    /// By when it wants something done, or the day it runs out, as YYYY-MM-DD.
+    #[serde(default, deserialize_with = "when::day")]
+    #[schemars(with = "Option<String>")]
+    pub due_date: Option<NaiveDate>,
     /// ISO 639-1 code of the main language, e.g. "vi".
     pub language: Option<String>,
     /// Your own key/value metadata to add or change; a null value removes the key.
@@ -99,6 +103,7 @@ fn describe(k: &DocumentKnowledge) -> String {
     line("From", p.correspondent.clone());
     line("Number", p.document_number.clone());
     line("Date", p.document_date.map(|d| d.to_string()));
+    line("Due", p.due_date.map(|d| d.to_string()));
     line("Signed by", p.signer.clone());
     line("Language", p.language.clone());
     line("Summary", p.summary.clone());
@@ -134,7 +139,7 @@ fn describe(k: &DocumentKnowledge) -> String {
 #[tool_router(router = knowledge_router, vis = "pub(crate)")]
 impl ReadurMcp {
     #[tool(
-        description = "Get what is known about one of your documents beyond its text: name, summary, type, issuer, number, date, signer, language, custom metadata, the people, organisations and reference numbers it mentions, the documents linked to it, and the groups it is in.",
+        description = "Get what is known about one of your documents beyond its text: name, summary, type, issuer, number, date, deadline, signer, language, custom metadata, the people, organisations and reference numbers it mentions, the documents linked to it, and the groups it is in.",
         annotations(
             title = "Get Document Knowledge",
             read_only_hint = true,
@@ -177,6 +182,7 @@ impl ReadurMcp {
             document_number: p.document_number.map(Some),
             signer: p.signer.map(Some),
             document_date: p.document_date.map(Some),
+            due_date: p.due_date.map(Some),
             language: p.language.map(Some),
             custom_metadata: p.custom_metadata,
         };

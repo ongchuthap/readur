@@ -106,6 +106,7 @@ function paperParams(query: LibraryQuery) {
     dated_from: query.datedFrom ?? undefined,
     dated_to: inverted ? undefined : (query.datedTo ?? undefined),
     dated_within_days: query.datedWithin ?? undefined,
+    due_within_days: query.dueWithin ?? undefined,
   };
 }
 

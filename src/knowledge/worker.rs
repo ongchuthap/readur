@@ -212,6 +212,7 @@ async fn analyse(
         document_number: read.document_number,
         signer: read.signer,
         document_date: read.document_date,
+        due_date: read.due_date,
         language: read.language,
         entities: read.entities,
         proposals,

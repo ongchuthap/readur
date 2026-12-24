@@ -25,7 +25,10 @@ struct PaginationQuery {
 
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
-        .route("/", get(get_notifications))
+        .route(
+            "/",
+            get(get_notifications).delete(delete_all_notifications),
+        )
         .route("/summary", get(get_notification_summary))
         .route("/{id}/read", post(mark_notification_read))
         .route("/read/all", post(mark_all_notifications_read))
@@ -177,4 +180,26 @@ async fn delete_notification(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok(StatusCode::OK)
+}
+
+#[utoipa::path(
+    delete,
+    path = "/api/notifications",
+    tag = "notifications",
+    security(
+        ("bearer_auth" = [])
+    ),
+    responses(
+        (status = 204, description = "All of the user's notifications deleted"),
+        (status = 401, description = "Unauthorized"),
+        (status = 500, description = "Internal server error")
+    )
+)]
+async fn delete_all_notifications(
+    State(state): State<Arc<AppState>>,
+    auth_user: AuthUser,
+) -> Result<StatusCode, StatusCode> {
+    let deleted = state.db.delete_all_notifications(auth_user.user.id).await;
+    deleted.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(StatusCode::NO_CONTENT)
 }

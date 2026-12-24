@@ -12,6 +12,7 @@
 pub mod analysis;
 pub mod extraction;
 mod lenient;
+pub mod name_template;
 pub mod naming;
 pub mod privacy;
 pub mod provider;

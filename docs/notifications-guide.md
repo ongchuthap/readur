@@ -2,23 +2,31 @@
 
 Readur has two separate kinds of notifications:
 
-- **Server notifications** are stored in the database for each user when a background job finishes (mainly source syncs). They are read through the API.
-- **Browser notifications** appear under the bell icon in the web interface. They are kept in the open browser tab only.
+- **Server notifications** are stored in the database for each user: what [rules](advanced-search.md#rules) tell of, [dates coming up](people-and-organisations.md#dates-and-reminders), and background jobs that finish (mainly source syncs).
+- **Browser notifications** are about what happens in the open browser tab, and are kept there only.
+
+The bell in the web interface shows both.
 
 Readur does not send email, chat (Slack, Teams) or webhook notifications, and there are no notification settings.
 
-## Browser notifications (the bell)
+## The bell
 
-The bell in the top bar shows an unread count and opens a list of recent notifications. These are created by the web interface itself while you use it, currently when files you upload in that tab finish uploading: one notification for a single file ("File Uploaded" / "Upload Failed"), or one summary ("Batch Upload Complete") when several files finish within about two seconds of each other.
+The bell in the top bar shows an unread count and opens a list of recent notifications, the newest first. It looks for new server notifications every minute while the page is in view. Choosing a notification marks it read and opens what it is about.
 
-The list keeps the 50 most recent entries. **Mark all as read** and **Clear all** act on this list only. It is not saved anywhere: reloading the page, logging in on another device or opening another tab starts with an empty list. The bell does not show server notifications.
+**Mark all as read** and **Clear all** act on the whole list. Server notifications are marked or deleted on the server, so also on your other devices.
+
+The web interface adds its own notifications, currently when files you upload in that tab finish uploading: one notification for a single file ("File Uploaded" / "Upload Failed"), or one summary ("Batch Upload Complete") when several files finish within about two seconds of each other.
+
+These are not saved anywhere: they are gone after reloading the page, and other tabs and devices do not have them.
 
 ## Server notifications
 
-The server stores a notification for the owner of a source or sync when one of these happens:
+The server stores a notification for the user concerned when one of these happens:
 
 | Event | `notification_type` | Title |
 |-------|---------------------|-------|
+| A [rule](advanced-search.md#rules) with **Notify me** was applied to a document, for example before a deadline | `info` | The name of the document, with its deadline when it has one |
+| A birthday, death anniversary, anniversary or expiry is [coming up](people-and-organisations.md#dates-and-reminders) | `info` | What it is and whose |
 | A source sync (scheduled or started by hand) imported new files | `success` | Source Sync Completed |
 | A source sync finished, but some files or folders failed | `warning` | Source Sync Finished With Errors |
 | A source sync failed | `error` | Source Sync Failed |
@@ -42,6 +50,7 @@ A source sync that imports nothing new and has no errors, or that is cancelled, 
 | `POST /api/notifications/{id}/read` | Mark one notification read |
 | `POST /api/notifications/read/all` | Mark all of the user's notifications read |
 | `DELETE /api/notifications/{id}` | Delete one notification |
+| `DELETE /api/notifications` | Delete all of the user's notifications |
 
 Every endpoint needs a session token or API key and acts only on the caller's own notifications; an administrator cannot read other users' notifications. Marking or deleting an ID that does not exist (or belongs to someone else) changes nothing and still answers `200 OK`.
 

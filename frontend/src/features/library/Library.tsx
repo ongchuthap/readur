@@ -43,7 +43,7 @@ export function Library() {
 function LibraryBoard() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { query, update, clearFilters } = useLibraryQuery();
+  const { query, update } = useLibraryQuery();
   const facets = useFacets();
   const { rows, total, status, reload, patchRow } = useRows(query, (page) =>
     update({ page }, { replace: true }),
@@ -152,7 +152,6 @@ function LibraryBoard() {
         <FilterStrip
           query={query}
           update={update}
-          clearFilters={clearFilters}
           labels={facets.labels}
           sources={facets.sources}
           paper={facets.paper}

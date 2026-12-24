@@ -26,15 +26,15 @@ fn filter_name(name: &str) -> Result<String, ApiError> {
 
 /// A filter must be one a search accepts, or it could never be opened again, and one the library
 /// can show.
-fn check(query: &SavedQuery) -> Result<(), ApiError> {
+pub fn check_query(query: &SavedQuery) -> Result<(), ApiError> {
     let filters = &query.filters;
     if filters.mime_types.is_some() || filters.tags.is_some() {
         return Err(bad_request(
-            "A saved filter takes file_types rather than mime_types, and label_ids rather than tags",
+            "The filter takes file_types rather than mime_types, and label_ids rather than tags",
         ));
     }
     if filters.group_ids.as_ref().is_some_and(|ids| ids.len() > 1) {
-        return Err(bad_request("A saved filter takes one group"));
+        return Err(bad_request("The filter takes one group"));
     }
     if query.text.trim().is_empty() && !query.filters.is_active() {
         return Err(bad_request(
@@ -91,7 +91,7 @@ pub async fn create(
     new: CreateSavedFilter,
 ) -> Result<SavedFilter, ApiError> {
     let name = filter_name(&new.name)?;
-    check(&new.query)?;
+    check_query(&new.query)?;
     let outcome = state
         .db
         .create_saved_filter(user.id, &name, &new.query)
@@ -108,7 +108,7 @@ pub async fn update(
 ) -> Result<SavedFilter, ApiError> {
     let name = change.name.as_deref().map(filter_name).transpose()?;
     if let Some(query) = &change.query {
-        check(query)?;
+        check_query(query)?;
     }
     let outcome = state
         .db

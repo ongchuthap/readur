@@ -10,6 +10,7 @@ const glance = (over: Partial<DocumentGlance>): DocumentGlance => ({
   document_type: null,
   correspondent: null,
   document_date: null,
+  due_date: null,
   is_photo: false,
   width: null,
   height: null,
@@ -24,6 +25,11 @@ describe('tileMeta', () => {
   it('says who sent a paper and when it is from', () => {
     expect(meta({ correspondent: 'Hoa Lâm Power', document_type: 'Invoice', document_date: '2026-11-30' })).toBe('Hoa Lâm Power, Nov 30');
     expect(meta({ document_type: 'Invoice' })).toBe('Invoice');
+  });
+
+  it('puts a deadline ahead first, and says nothing of one that is past', () => {
+    expect(meta({ correspondent: 'EVN', due_date: '2026-12-24' })).toBe('Dec 24, EVN');
+    expect(meta({ correspondent: 'EVN', due_date: '2026-12-23' })).toBe('EVN');
   });
 
   it('says when and where a photo was taken', () => {

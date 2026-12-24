@@ -10,6 +10,7 @@ pub mod ocr_retry_service;
 pub mod page_picture;
 pub mod parties;
 pub mod photos;
+pub mod rules;
 pub mod s3_client;
 pub mod s3_listing;
 pub mod s3_service;

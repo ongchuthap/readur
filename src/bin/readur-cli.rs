@@ -17,6 +17,8 @@ mod linking;
 mod parties;
 #[path = "readur-cli/photos.rs"]
 mod photos;
+#[path = "readur-cli/rule.rs"]
+mod rule;
 #[path = "readur-cli/search.rs"]
 mod search;
 
@@ -96,6 +98,9 @@ enum Command {
     /// Saved filters: groups that fill themselves
     #[command(subcommand)]
     Filter(search::FilterCommand),
+    /// Rules: labels, groups, names and reminders that come by themselves
+    #[command(subcommand)]
+    Rule(rule::RuleCommand),
     /// People and organisations
     #[command(subcommand)]
     Party(parties::PartyCommand),
@@ -144,6 +149,9 @@ struct SetArgs {
     /// YYYY-MM-DD
     #[arg(long)]
     date: Option<String>,
+    /// By when it wants something done, or the day it runs out: YYYY-MM-DD
+    #[arg(long)]
+    due: Option<String>,
     #[arg(long)]
     language: Option<String>,
     /// Custom metadata as key=value; an empty value removes the key; repeatable
@@ -218,6 +226,7 @@ impl SetArgs {
             ("document_number", self.number),
             ("signer", self.signer),
             ("document_date", self.date),
+            ("due_date", self.due),
             ("language", self.language),
         ];
         for (field, value) in fields {
@@ -482,6 +491,7 @@ async fn run(api: &Api, command: Command) -> Result<Value> {
         Command::Unlink { link_id } => api.delete(&format!("/api/knowledge/links/{link_id}")).await,
         Command::Group(command) => api.group(command).await,
         Command::Filter(command) => api.filter(command).await,
+        Command::Rule(command) => api.rule(command).await,
         Command::Party(command) => api.party(command).await,
         Command::Diagram(command) => api.diagram(command).await,
         Command::Photo(command) => api.photo(command).await,

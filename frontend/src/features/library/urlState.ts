@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import type { SearchMode } from '../../types/generated';
 import { TYPE_GROUPS, type TypeGroup } from './mime';
 
-export const SORT_FIELDS = ['created_at', 'updated_at', 'filename', 'file_size', 'ocr_status', 'mime_type', 'document_date'] as const;
+export const SORT_FIELDS = ['created_at', 'updated_at', 'filename', 'file_size', 'ocr_status', 'mime_type', 'document_date', 'due_date'] as const;
 export type SortField = (typeof SORT_FIELDS)[number];
 export type SortOrder = 'asc' | 'desc';
 
@@ -59,6 +59,8 @@ export interface LibraryQuery {
   datedTo: string | null;
   /** Dated in the last this many days. */
   datedWithin: number | null;
+  /** With a deadline in the next this many days. */
+  dueWithin: number | null;
   page: number;
   size: number;
   /** Search syntax; unset means simple. */
@@ -109,6 +111,7 @@ export function parseQuery(params: URLSearchParams): LibraryQuery {
     datedFrom: day(params.get('dated_from')),
     datedTo: day(params.get('dated_to')),
     datedWithin: days(params.get('dated')),
+    dueWithin: days(params.get('due')),
     page: Number.isFinite(page) && page > 1 ? page : 1,
     size: (PAGE_SIZES as readonly number[]).includes(size) ? size : DEFAULT_SIZE,
     mode: oneOf(params.get('mode'), SEARCH_MODES),
@@ -141,13 +144,14 @@ export function toParams(query: LibraryQuery): URLSearchParams {
   if (query.datedFrom) p.set('dated_from', query.datedFrom);
   if (query.datedTo) p.set('dated_to', query.datedTo);
   if (query.datedWithin) p.set('dated', String(query.datedWithin));
+  if (query.dueWithin) p.set('due', String(query.dueWithin));
   if (query.mode && query.mode !== 'simple') p.set('mode', query.mode);
   if (query.page > 1) p.set('page', String(query.page));
   if (query.size !== DEFAULT_SIZE) p.set('size', String(query.size));
   return p;
 }
 
-const FILTER_KEYS = ['type', 'labels', 'label', 'group', 'status', 'source', 'from', 'to', 'added', 'kind', 'issuer', 'signer', 'number', 'name', 'dated_from', 'dated_to', 'dated'] as const;
+const FILTER_KEYS = ['type', 'labels', 'label', 'group', 'status', 'source', 'from', 'to', 'added', 'kind', 'issuer', 'signer', 'number', 'name', 'dated_from', 'dated_to', 'dated', 'due'] as const;
 /** Every URL key the Library owns; anything else (an open drawer, say) belongs to someone else. */
 export const LIBRARY_KEYS = ['q', 'sort', 'order', ...FILTER_KEYS, 'page', 'size', 'mode'] as const;
 
@@ -179,6 +183,7 @@ export const NO_FILTERS: QueryPatch = {
   datedFrom: null,
   datedTo: null,
   datedWithin: null,
+  dueWithin: null,
 };
 
 export function hasFilters(query: LibraryQuery): boolean {
@@ -188,13 +193,24 @@ export function hasFilters(query: LibraryQuery): boolean {
   });
 }
 
+/** `query` with a change made to it. Any change other than the page itself returns to page 1. */
+export function patched(query: LibraryQuery, patch: QueryPatch): LibraryQuery {
+  const next: LibraryQuery = { ...query, ...patch };
+  if ('sort' in patch || 'order' in patch) {
+    next.sortExplicit = true;
+    if (!('relevance' in patch)) next.relevance = false;
+  }
+  if (patch.relevance) next.sortExplicit = false;
+  if (!('page' in patch)) next.page = 1;
+  return next;
+}
+
 /** Search mode: a query long enough to send. */
 export const isSearch = (query: LibraryQuery) => query.q.trim().length >= MIN_QUERY;
 
 /**
- * URL-backed Library state. Any change other than the page itself returns to page 1. Typing in
- * the search field replaces the history entry, so Back leaves the search instead of undoing it
- * one keystroke at a time.
+ * URL-backed Library state. Typing in the search field replaces the history entry, so Back leaves
+ * the search instead of undoing it one keystroke at a time.
  */
 export function useLibraryQuery() {
   const [params, setParams] = useSearchParams();
@@ -205,26 +221,14 @@ export function useLibraryQuery() {
   const update = useCallback(
     (patch: QueryPatch, options?: { replace?: boolean }) => {
       setParams(
-        (prev) => {
-          const current = parseQuery(prev);
-          const next: LibraryQuery = { ...current, ...patch };
-          if ('sort' in patch || 'order' in patch) {
-            next.sortExplicit = true;
-            if (!('relevance' in patch)) next.relevance = false;
-          }
-          if (patch.relevance) next.sortExplicit = false;
-          if (!('page' in patch)) next.page = 1;
-          return withQuery(prev, next);
-        },
+        (prev) => withQuery(prev, patched(parseQuery(prev), patch)),
         { replace: options?.replace ?? isTypingOnly(patch, query) },
       );
     },
     [setParams, query],
   );
 
-  const clearFilters = useCallback(() => update(NO_FILTERS), [update]);
-
-  return { query, update, clearFilters };
+  return { query, update };
 }
 
 function isTypingOnly(patch: QueryPatch, current: LibraryQuery): boolean {

@@ -55,7 +55,7 @@ After signing in and changing the password, delete the file.
 
 #### Via the Web Interface
 
-Open **Intake** in the navigation and choose **Upload**, then drop a PDF, image or text file onto the upload area. The document is stored and queued for OCR; it appears in the **Library**, and once OCR has finished its text is searchable.
+Choose **Add** → **Files or photos**, then drop a PDF, image or text file onto the upload area. The document is stored and queued for OCR; it appears under **Documents**, and once OCR has finished its text is searchable.
 
 #### Via the API
 

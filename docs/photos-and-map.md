@@ -2,7 +2,7 @@
 
 Pictures you add to Readur get a page of their own: every photo by date, the people in them, and where they were taken. A photo is still a document. It has a name, labels, links and sharing, and it is found by search.
 
-Open **Photos** or **Map** in the sidebar. The same is available over the [API](api-reference.md#photo-endpoints), over [MCP](mcp-guide.md#photos-and-map) and with [`readur-cli photo` and `readur-cli map`](administration/cli-tools.md#readur-cli). Each user has their own library, people and pins. Nobody else sees faces, names and pins; the photo files themselves are documents, which an administrator can open like any other.
+Open **Photos** or **Map** in the bar at the top. The same is available over the [API](api-reference.md#photo-endpoints), over [MCP](mcp-guide.md#photos-and-map) and with [`readur-cli photo` and `readur-cli map`](administration/cli-tools.md#readur-cli). Each user has their own library, people and pins. Nobody else sees faces, names and pins; the photo files themselves are documents, which an administrator can open like any other.
 
 ## The library
 

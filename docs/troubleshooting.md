@@ -173,7 +173,7 @@ curl -s -H "Authorization: Bearer $token" http://localhost:8000/api/queue/status
 
 ### OCR failed for a document
 
-- The failed documents list on the **Intake** page, `GET /api/documents/failed` and `GET /api/documents/failed/ocr` show the failure reason for each document.
+- The failed documents list on the **Intake** page (in the account menu), `GET /api/documents/failed` and `GET /api/documents/failed/ocr` show the failure reason for each document.
 - `POST /api/documents/{id}/ocr/retry` runs OCR again, optionally with other languages (`{"languages": ["eng", "deu"]}`); `POST /api/documents/ocr/retry/bulk` retries a selection, and `POST /api/queue/requeue/failed` (admin) requeues failed jobs that have attempts left.
 - `GET /api/documents/{id}/debug` (and, for administrators, the **Debug** section of the Settings page) shows the processing details of one document.
 

@@ -83,8 +83,8 @@ A provider that is out of reach, overloaded or out of quota is left alone, for a
 
 A group is a folder of shortcuts. The document itself exists only once, however many groups it is in; renaming or correcting it shows everywhere, and taking it out of a group never deletes it.
 
-- **Create** a group with **+** next to **Groups** in the sidebar. Groups can be nested.
-- **File documents** by ticking them in the library or search and choosing **Add to group**, or from a document's **Overview** tab.
+- **Create** a group with **Add** in the bar at the top, or with the folder button next to **Groups** on the **Documents** page. Groups can be nested.
+- **File documents** by ticking them in **Documents** or search and choosing **Add to group**, or from a document's **Overview** tab.
 - **Delete** a group and only the shortcuts in it, and the groups nested in it, are gone.
 
 A group shows what is filed directly in it, not what is in its nested groups.

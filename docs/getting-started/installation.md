@@ -214,7 +214,7 @@ An administrator can check the queue:
 curl -H "Authorization: Bearer $token" http://localhost:8000/api/queue/stats
 ```
 
-Large documents may need a higher `OCR_TIMEOUT_SECONDS`. The **Intake** page lists documents that need attention.
+Large documents may need a higher `OCR_TIMEOUT_SECONDS`. The **Intake** page (in the account menu) lists documents that need attention.
 
 ### More Detailed Logs
 

@@ -95,7 +95,7 @@ After signing in and changing the password, delete the file.
 
 ## Step 5: Test Document Processing
 
-Open **Intake** → **Upload** and drop a PDF, image or text file onto the upload area. The document appears in the **Library** and is queued for OCR; when OCR has finished, search for a word you know is in it.
+Choose **Add** → **Files or photos** and drop a PDF, image or text file onto the upload area. The document appears under **Documents** and is queued for OCR; when OCR has finished, search for a word you know is in it.
 
 To test the API instead, log in for a session token and upload a file:
 

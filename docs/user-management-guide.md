@@ -223,7 +223,6 @@ The **Language** setting controls the interface language independently from OCR 
 
 **Navigation:**
 - **Default View**: List or grid view for document browser
-- **Sidebar Collapsed**: Default sidebar state
 - **Items Per Page**: Default pagination size
 
 #### Notification Settings

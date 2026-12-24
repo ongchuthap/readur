@@ -2,7 +2,7 @@
 
 Most documents concern someone: the person on a birth certificate, the company behind an invoice. Readur keeps a record of each, linked to every document about them, in the documents' own words where possible.
 
-Open **People** or **Organisations** in the sidebar. The same records are available over the [API](api-reference.md#people-and-organisation-endpoints), over [MCP](mcp-guide.md#people-and-organisations) and with [`readur-cli party`](administration/cli-tools.md#readur-cli). Each user has their own records; nobody else sees them, administrators included.
+Open **Contacts** in the bar at the top; **People** and **Organisations** are two of its pages, next to what waits for your decision and the dates coming up. The same records are available over the [API](api-reference.md#people-and-organisation-endpoints), over [MCP](mcp-guide.md#people-and-organisations) and with [`readur-cli party`](administration/cli-tools.md#readur-cli). Each user has their own records; nobody else sees them, administrators included.
 
 ## A record is a list of facts
 

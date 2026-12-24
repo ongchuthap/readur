@@ -177,7 +177,7 @@ Open `http://localhost:8000` on the server, or `http://<server-ip>:8000` from yo
 
 ### Upload Your First Document
 
-Open **Intake** → **Upload** and drop PDF, image or text files onto the upload area. Each document is queued for OCR and appears in the **Library**; once OCR has finished, its text is searchable.
+Choose **Add** → **Files or photos** and drop PDF, image or text files onto the upload area. Each document is queued for OCR and appears under **Documents**; once OCR has finished, its text is searchable.
 
 ### Configure OCR Languages
 
@@ -301,7 +301,7 @@ PostgreSQL applies `POSTGRES_PASSWORD` only when it first creates the database. 
 docker compose logs readur | grep -i ocr
 ```
 
-Common causes are documents that exceed `OCR_TIMEOUT_SECONDS` or `MAX_PDF_SIZE_MB`, too little memory for the configured `CONCURRENT_OCR_JOBS`, and unsupported file formats. The **Intake** page lists documents that need attention.
+Common causes are documents that exceed `OCR_TIMEOUT_SECONDS` or `MAX_PDF_SIZE_MB`, too little memory for the configured `CONCURRENT_OCR_JOBS`, and unsupported file formats. The **Intake** page (in the account menu) lists documents that need attention.
 
 ### Cannot Access from Browser
 

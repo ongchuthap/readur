@@ -182,7 +182,7 @@ Every new account starts with five labels: **Important**, **To Review**, **Archi
 #### Basic Label Filtering
 
 1. **Search Interface**: Access the main search page
-2. **Label Filter Section**: Find label filters in the sidebar
+2. **Label Filter Section**: Find the **Label** filter under the search field
 3. **Select Labels**: Check boxes for desired labels
 4. **Apply Filter**: Search results automatically update
 5. **Multiple Labels**: Combine multiple labels with AND/OR logic
@@ -206,7 +206,7 @@ label:draft OR label:final      # Documents with either label
 2. **Save Search**: Use "Save Search" option
 3. **Name Collection**: Give descriptive name (e.g., "Active Projects")
 4. **Automatic Updates**: Collection updates as documents are labeled
-5. **Quick Access**: Access collections from sidebar or dashboard
+5. **Quick Access**: Labels stand beside your documents on the **Documents** page
 
 #### Collection Examples
 

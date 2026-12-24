@@ -7,6 +7,7 @@ use anyhow::Result;
 use sqlx::{FromRow, Postgres, Transaction};
 use uuid::Uuid;
 
+use super::super::linking::{self, Known};
 use super::super::Database;
 use super::accounts::evidence;
 use super::facts;
@@ -19,6 +20,8 @@ use crate::parties::matching::{self, Evidence, Verdict, Why};
 
 /// Records offered for a name that belongs to none.
 const MAX_CANDIDATES: usize = 4;
+/// Documents a name is in before it is asked about for that alone.
+const MIN_DOCUMENTS: i64 = 3;
 /// How alike two names are before one is offered for the other.
 const SIMILAR: f32 = 0.45;
 
@@ -32,6 +35,8 @@ struct Named {
     ruled: bool,
     rule_party: Option<Uuid>,
     named: Vec<Uuid>,
+    /// Analysis found it, not only the rules.
+    analyzed: bool,
 }
 
 /// A link to make.
@@ -44,11 +49,22 @@ struct Found {
 
 /// Settles every name and number of a document: replaces its automatic links, and gives each
 /// name its record. Links made or removed by hand stay as they are.
-pub(crate) async fn settle_document(
+pub(in crate::db) async fn settle_document(
     tx: &mut Transaction<'_, Postgres>,
     document_id: Uuid,
     user_id: Uuid,
     text: &str,
+) -> Result<()> {
+    settle_document_with(tx, document_id, user_id, text, None).await
+}
+
+/// [`settle_document`] with the names of the user's records loaded before.
+pub(in crate::db) async fn settle_document_with(
+    tx: &mut Transaction<'_, Postgres>,
+    document_id: Uuid,
+    user_id: Uuid,
+    text: &str,
+    known_names: Option<&Known>,
 ) -> Result<()> {
     lock_records(tx, user_id).await?;
     sqlx::query(
@@ -60,7 +76,7 @@ pub(crate) async fn settle_document(
 
     let names: Vec<Named> = sqlx::query_as(
         "SELECT e.kind, e.name, e.norm, e.role, e.number, r.norm IS NOT NULL AS ruled,
-                COALESCE(p.merged_into, p.id) AS rule_party,
+                COALESCE(p.merged_into, p.id) AS rule_party, e.found ? 'ai' AS analyzed,
                 ARRAY(SELECT DISTINCT n.party_id FROM party_known_names n
                       WHERE n.user_id = $2 AND n.kind = e.kind AND n.norm = e.norm) AS named
          FROM document_entities e
@@ -80,13 +96,19 @@ pub(crate) async fn settle_document(
         mentioned.insert(number);
     }
     let evidence = evidence(tx, user_id, document_id, text, &mentioned).await?;
-    let by_hand: Vec<Uuid> = sqlx::query_scalar(
-        "SELECT COALESCE(p.merged_into, p.id) FROM document_parties l JOIN parties p ON p.id = l.party_id
-         WHERE l.document_id = $1 AND NOT l.dismissed",
+    let decided: Vec<(Uuid, bool)> = sqlx::query_as(
+        "SELECT COALESCE(p.merged_into, p.id), BOOL_AND(l.dismissed)
+         FROM document_parties l JOIN parties p ON p.id = l.party_id
+         WHERE l.document_id = $1 GROUP BY 1",
     )
     .bind(document_id)
     .fetch_all(&mut **tx)
     .await?;
+    let of = |dismissed| -> Vec<Uuid> {
+        let kept = decided.iter().filter(|(_, d)| *d == dismissed);
+        kept.map(|(party, _)| *party).collect()
+    };
+    let (by_hand, removed) = (of(false), of(true));
     let known: Vec<Uuid> = names
         .iter()
         .flat_map(|n| n.named.iter().copied().chain(n.rule_party))
@@ -99,52 +121,60 @@ pub(crate) async fn settle_document(
             found.entry(held.party).or_default().reason = held.reason();
         }
     }
-    let mut present = by_hand;
+    for (party, value) in linking::contacts_held(tx, user_id, document_id).await? {
+        let link = found.entry(party).or_default();
+        if link.reason.is_empty() {
+            link.reason = value;
+        }
+    }
+    let mut present = by_hand.clone();
     present.extend(found.keys());
 
-    for name in &names {
-        let number = printed_number(name);
-        let evidence = Evidence {
-            numbered: number.as_ref().map_or_else(Vec::new, |number| {
-                let holds = |held: &Held, says: &Says| {
-                    held.norm == *number && (held.is_identity_number() || *says == Says::Surely)
-                };
-                let mut ids: Vec<Uuid> = evidence
-                    .iter()
-                    .filter(|(held, says)| holds(held, says))
-                    .map(|(held, _)| held.party)
-                    .collect();
-                ids.sort_unstable();
-                ids.dedup();
-                ids
-            }),
-            number: number.clone(),
-            rule: name.ruled.then_some(name.rule_party),
-            named: name.named.clone(),
-            present: present.clone(),
-            official_numbers: official_numbers.clone(),
-        };
-        let (party, why) = match matching::settle(kind(&name.kind), &evidence) {
-            Verdict::Link(party, why) => (Some(party), why),
-            Verdict::Create => {
-                let code = number.unwrap_or_default();
-                let party = create_organization(tx, user_id, document_id, &name.name, code).await?;
-                (Some(party), Why::Number)
+    let verdicts: Vec<Verdict> = names
+        .iter()
+        .map(|name| {
+            let number = printed_number(name);
+            let mut here = name.named.iter().filter(|p| by_hand.contains(p));
+            if let (Some(party), None) = (here.next(), here.next()) {
+                return Verdict::Link(*party, Why::Decided);
             }
-            Verdict::Leave | Verdict::Ask => (None, Why::Name),
-        };
-        sqlx::query(
-            "UPDATE document_entities SET party_id = $4
-             WHERE document_id = $1 AND kind = $2 AND norm = $3 AND party_id IS DISTINCT FROM $4",
-        )
-        .bind(document_id)
-        .bind(&name.kind)
-        .bind(&name.norm)
-        .bind(party)
-        .execute(&mut **tx)
-        .await?;
-        let Some(party) = party else { continue };
+            let evidence = Evidence {
+                numbered: number.as_ref().map_or_else(Vec::new, |number| {
+                    let holds = |held: &Held, says: &Says| {
+                        held.norm == *number && (held.is_identity_number() || *says == Says::Surely)
+                    };
+                    let mut ids: Vec<Uuid> = evidence
+                        .iter()
+                        .filter(|(held, says)| holds(held, says))
+                        .map(|(held, _)| held.party)
+                        .collect();
+                    ids.sort_unstable();
+                    ids.dedup();
+                    ids
+                }),
+                number,
+                rule: name.ruled.then_some(name.rule_party),
+                named: name.named.clone(),
+                present: present.clone(),
+                official_numbers: official_numbers.clone(),
+            };
+            match matching::settle(kind(&name.kind), &evidence) {
+                Verdict::Link(party, _) if removed.contains(&party) => Verdict::Ask,
+                verdict => verdict,
+            }
+        })
+        .collect();
+    let paper = linking::Paper {
+        id: document_id,
+        user_id,
+        by_hand: &by_hand,
+        removed: &removed,
+    };
+    let settled = settle_names(tx, &paper, &names, &verdicts, present, known_names).await?;
+
+    for (name, (party, why)) in names.iter().zip(settled) {
         attach_proposals(tx, user_id, document_id, name, party).await?;
+        let Some(party) = party else { continue };
         let link = found.entry(party).or_default();
         link.printed.get_or_insert_with(|| name.name.clone());
         if let Some(role) = name.role.as_ref().filter(|r| !link.roles.contains(r)) {
@@ -176,7 +206,67 @@ pub(crate) async fn settle_document(
         .execute(&mut **tx)
         .await?;
     }
-    Ok(())
+    linking::drop_repeated(tx, user_id, document_id).await
+}
+
+/// Gives each name the record its verdict says, weighs those left open, and keeps the outcome
+/// with the names. Returns the record of each name and what said so. `present` are the records
+/// the document is about whatever its names are.
+async fn settle_names(
+    tx: &mut Transaction<'_, Postgres>,
+    paper: &linking::Paper<'_>,
+    names: &[Named],
+    verdicts: &[Verdict],
+    present: Vec<Uuid>,
+    known_names: Option<&Known>,
+) -> Result<Vec<(Option<Uuid>, Why)>> {
+    let by_name = |(name, verdict): (&Named, &Verdict)| match verdict {
+        Verdict::Link(party, Why::Decided | Why::Name) if !paper.by_hand.contains(party) => {
+            Some((name.kind.clone(), name.norm.clone(), *party))
+        }
+        _ => None,
+    };
+    let given: Vec<(String, String, Uuid)> =
+        names.iter().zip(verdicts).filter_map(by_name).collect();
+    let namesakes = linking::contradicted(tx, paper.id, &given).await?;
+    let mut settled: Vec<(Option<Uuid>, Why)> = Vec::with_capacity(names.len());
+    let mut open: Vec<(&str, &str)> = Vec::new();
+    for (name, verdict) in names.iter().zip(verdicts) {
+        settled.push(match *verdict {
+            Verdict::Link(party, why) if why == Why::Number || !namesakes.contains(&name.norm) => {
+                (Some(party), why)
+            }
+            Verdict::Create if name.analyzed => {
+                let code = name.number.as_deref().map(alphanumeric).unwrap_or_default();
+                let party = create_organization(tx, paper.user_id, paper.id, &name.name, code);
+                (Some(party.await?), Why::Number)
+            }
+            Verdict::Leave => (None, Why::Decided),
+            _ => {
+                open.push((&name.kind, &name.norm));
+                (None, Why::Name)
+            }
+        });
+    }
+    let mut taken = present;
+    taken.extend(settled.iter().filter_map(|(party, _)| *party));
+    let likely = linking::likely_records(tx, paper, &open, &taken, known_names).await?;
+    for (name, settled) in names.iter().zip(&mut settled) {
+        if let Some(party) = likely.get(&(name.kind.clone(), name.norm.clone())) {
+            *settled = (Some(*party), Why::Likely);
+        }
+    }
+    let kept = names
+        .iter()
+        .zip(&settled)
+        .map(|(name, (party, why))| linking::Kept {
+            kind: &name.kind,
+            norm: &name.norm,
+            party: *party,
+            by: why.as_str(),
+        });
+    linking::keep_records(tx, paper, kept.collect()).await?;
+    Ok(settled)
 }
 
 async fn official_numbers(
@@ -212,17 +302,18 @@ async fn create_organization(
 }
 
 /// Moves what this document says about a name to the record the name now has, leaving out what
-/// the record already says or once rejected.
+/// the record already says or once rejected. Without a record it stays with the name.
 async fn attach_proposals(
     tx: &mut Transaction<'_, Postgres>,
     user_id: Uuid,
     document_id: Uuid,
     name: &Named,
-    party: Uuid,
+    party: Option<Uuid>,
 ) -> Result<()> {
     sqlx::query(
         "UPDATE party_facts SET party_id = $1
-         WHERE document_id = $2 AND party_id IS NULL AND subject_kind = $3 AND subject_norm = $4",
+         WHERE document_id = $2 AND status = 'proposed' AND party_id IS DISTINCT FROM $1
+           AND subject_kind = $3 AND subject_norm = $4",
     )
     .bind(party)
     .bind(document_id)
@@ -230,6 +321,7 @@ async fn attach_proposals(
     .bind(&name.norm)
     .execute(&mut **tx)
     .await?;
+    let Some(party) = party else { return Ok(()) };
     let sql = format!(
         "DELETE FROM party_facts f WHERE f.document_id = $2 AND f.status = 'proposed'
            AND f.party_id IN {MEMBERS}
@@ -282,6 +374,15 @@ fn alphanumeric(value: &str) -> String {
 impl Database {
     /// Settles the names and numbers of one document again.
     pub async fn settle_document_parties(&self, document_id: Uuid) -> Result<()> {
+        self.settle_document_among(document_id, None).await
+    }
+
+    /// The same with the names of the user's records loaded before.
+    pub async fn settle_document_among(
+        &self,
+        document_id: Uuid,
+        known: Option<&Known>,
+    ) -> Result<()> {
         let mut tx = self.pool.begin().await?;
         let document: Option<(Uuid, String)> = sqlx::query_as(
             "SELECT user_id, COALESCE(NULLIF(ocr_text, ''), content, '') FROM documents
@@ -291,7 +392,14 @@ impl Database {
         .fetch_optional(&mut *tx)
         .await?;
         if let Some((user_id, text)) = document {
-            settle_document(&mut tx, document_id, user_id, &text).await?;
+            settle_document_with(&mut tx, document_id, user_id, &text, known).await?;
+            sqlx::query(
+                "UPDATE document_readings SET due = NULL, attempts = 0
+                 WHERE document_id = $1 AND due = 'settle'",
+            )
+            .bind(document_id)
+            .execute(&mut *tx)
+            .await?;
             tx.commit().await?;
         }
         Ok(())
@@ -310,18 +418,21 @@ impl Database {
              JOIN party_known_names n ON n.user_id = e.user_id AND n.kind = e.kind AND n.norm = e.norm
              WHERE e.user_id = $1 AND n.party_id = $2
              UNION
+             SELECT e.document_id FROM document_entities e
+             JOIN party_facts f ON f.user_id = e.user_id AND f.field = e.kind AND f.norm = e.norm
+             JOIN parties m ON m.id = f.party_id
+             WHERE e.user_id = $1 AND e.kind IN ('phone', 'email') AND (m.id = $2 OR m.merged_into = $2)
+             UNION
              SELECT d.id FROM documents d
-             WHERE d.user_id = $1 AND COALESCE(NULLIF(d.ocr_text, ''), d.content, '') ~* ANY($3)",
+             WHERE d.user_id = $1 AND $4 AND COALESCE(NULLIF(d.ocr_text, ''), d.content, '') ~* ANY($3)",
         )
         .bind(user_id)
         .bind(party_id)
-        .bind(patterns)
+        .bind(&patterns)
+        .bind(!patterns.is_empty())
         .fetch_all(&self.pool)
         .await?;
-        for document in documents {
-            self.settle_document_parties(document).await?;
-        }
-        Ok(())
+        self.settle_or_queue(user_id, documents).await
     }
 
     /// Links accepted relations of the user's to the records they name.
@@ -341,20 +452,8 @@ impl Database {
         name: &str,
         party_id: Option<Uuid>,
     ) -> Result<()> {
-        sqlx::query(
-            "INSERT INTO party_name_rules (user_id, kind, norm, party_id)
-             VALUES ($1, $2, LOWER(unaccent($3)), $4)
-             ON CONFLICT (user_id, kind, norm) DO UPDATE SET party_id = EXCLUDED.party_id",
-        )
-        .bind(user_id)
-        .bind(name_kind.as_str())
-        .bind(name)
-        .bind(party_id)
-        .execute(&self.pool)
-        .await?;
-        if party_id.is_none() {
-            return Ok(());
-        }
+        let mut tx = self.pool.begin().await?;
+        lock_records(&mut tx, user_id).await?;
         let documents: Vec<Uuid> = sqlx::query_scalar(
             "SELECT document_id FROM document_entities
              WHERE user_id = $1 AND kind = $2 AND norm = LOWER(unaccent($3))",
@@ -362,12 +461,23 @@ impl Database {
         .bind(user_id)
         .bind(name_kind.as_str())
         .bind(name)
-        .fetch_all(&self.pool)
+        .fetch_all(&mut *tx)
         .await?;
-        for document in documents {
-            self.settle_document_parties(document).await?;
+        if !linking::join_tentative(&mut tx, user_id, name_kind, name, party_id).await? {
+            sqlx::query(
+                "INSERT INTO party_name_rules (user_id, kind, norm, party_id)
+                 VALUES ($1, $2, LOWER(unaccent($3)), $4)
+                 ON CONFLICT (user_id, kind, norm) DO UPDATE SET party_id = EXCLUDED.party_id",
+            )
+            .bind(user_id)
+            .bind(name_kind.as_str())
+            .bind(name)
+            .bind(party_id)
+            .execute(&mut *tx)
+            .await?;
         }
-        Ok(())
+        tx.commit().await?;
+        self.settle_or_queue(user_id, documents).await
     }
 
     /// Links one of the user's documents to one of their records, or changes the roles of the
@@ -483,8 +593,10 @@ impl Database {
         Ok(parties)
     }
 
-    /// Names in the user's documents (or in one of them) that belong to no record, those in most
-    /// documents first, and how many there are.
+    /// Names in the user's documents (or in one of them) that belong to no record, those first that
+    /// are in many documents and hard to tell, and how many there are. Of the whole archive only
+    /// the ones worth a question: analysis found them, they could be a record's, or they are in a
+    /// few documents.
     pub async fn unsettled_names(
         &self,
         user_id: Uuid,
@@ -502,29 +614,45 @@ impl Database {
             names: Vec<String>,
             roles: Vec<String>,
             numbers: Vec<String>,
+            tentative: Option<Uuid>,
+            why: Option<serde_json::Value>,
             total: i64,
         }
         let rows: Vec<Row> = sqlx::query_as(
-            "SELECT e.kind, e.norm, MODE() WITHIN GROUP (ORDER BY e.name) AS name,
+            "WITH open AS (
+             SELECT e.kind, e.norm, MODE() WITHIN GROUP (ORDER BY e.name) AS name,
                     COUNT(*) AS document_count,
                     (ARRAY_AGG(d.id ORDER BY d.created_at DESC, d.id))[1:5] AS ids,
                     (ARRAY_AGG(d.original_filename::text ORDER BY d.created_at DESC, d.id))[1:5] AS names,
                     COALESCE(ARRAY_AGG(DISTINCT e.role::text) FILTER (WHERE e.role IS NOT NULL), '{}') AS roles,
                     COALESCE(ARRAY_AGG(DISTINCT e.number) FILTER (WHERE e.number IS NOT NULL), '{}') AS numbers,
-                    COUNT(*) OVER () AS total
+                    (ARRAY_AGG(t.id))[1] AS tentative,
+                    (ARRAY_AGG(e.why ORDER BY e.bits DESC NULLS LAST))[1] AS why,
+                    BOOL_OR(e.ask OR e.found ? 'ai') AS ask,
+                    1 / (1 + POWER(2::float8, -LEAST(GREATEST(MAX(e.bits), -30), 30))) AS likely
              FROM document_entities e JOIN documents d ON d.id = e.document_id
-             WHERE e.user_id = $1 AND e.kind IN ('person', 'organization') AND e.party_id IS NULL
+             LEFT JOIN parties t ON t.id = e.party_id
+             WHERE e.user_id = $1 AND e.kind IN ('person', 'organization') AND (t.id IS NULL OR t.tentative)
                AND ($2::uuid IS NULL OR e.document_id = $2)
                AND ($4::text IS NULL OR e.kind = $4)
                AND NOT EXISTS (SELECT 1 FROM party_name_rules r
                                WHERE r.user_id = $1 AND r.kind = e.kind AND r.norm = e.norm
                                  AND r.party_id IS NULL)
-             GROUP BY e.kind, e.norm ORDER BY COUNT(*) DESC, e.norm, e.kind LIMIT $3",
+             GROUP BY e.kind, e.norm
+             )
+             SELECT kind, norm, name, document_count, ids, names, roles, numbers, tentative, why,
+                    COUNT(*) OVER () AS total
+             FROM open WHERE $2::uuid IS NOT NULL OR ask OR document_count >= $5
+             -- Most is learned where yes and no are as likely.
+             ORDER BY document_count * GREATEST(0.5, COALESCE(
+                          -(likely * LN(likely) + (1 - likely) * LN(1 - likely)) / LN(2), 0)) DESC,
+                      document_count DESC, norm, kind LIMIT $3",
         )
         .bind(user_id)
         .bind(document_id)
         .bind(limit)
         .bind(only.map(PartyKind::as_str))
+        .bind(MIN_DOCUMENTS)
         .fetch_all(&self.pool)
         .await?;
         let total = rows.first().map_or(0, |r| r.total);
@@ -560,10 +688,14 @@ impl Database {
                 list.push(c.party.into());
             }
         }
+        let why = rows.iter().map(|r| r.why.as_ref());
+        let mut likely = self.likely_parties(user_id, why.collect()).await?;
         let mentions = rows
             .into_iter()
             .zip(1..)
             .map(|(r, n)| Mention {
+                party_id: r.tentative,
+                likely: std::mem::take(&mut likely[n as usize - 1]),
                 kind: kind(&r.kind),
                 name: r.name,
                 document_count: r.document_count,

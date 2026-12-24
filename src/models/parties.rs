@@ -7,6 +7,7 @@ use ts_rs::TS;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
+use super::linking::LikelyRecord;
 use super::party_accounts::{AccountDetails, AccountLogin, Login};
 use crate::parties::catalogue::{FieldLabel, PartyKind};
 
@@ -285,6 +286,10 @@ pub struct Mention {
     pub numbers: Vec<String>,
     /// Records it could be, likeliest first.
     pub candidates: Vec<PartyRef>,
+    /// The tentative record it has until somebody decides, to show who it appears with.
+    pub party_id: Option<Uuid>,
+    /// What speaks for and against records of this name, where the papers say something.
+    pub likely: Vec<LikelyRecord>,
 }
 
 /// Two records that may be the same party.

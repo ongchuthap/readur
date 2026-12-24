@@ -7,6 +7,7 @@ use uuid::Uuid;
 
 use super::super::Database;
 use super::{accounts, kind, MEMBERS};
+use crate::linking::stats::Trust;
 use crate::models::parties::PartyRef;
 use crate::models::party_accounts::AccountDetails;
 use crate::parties::catalogue::PartyKind;
@@ -255,28 +256,36 @@ impl Database {
     }
 
     /// Proposed facts about records, those of one record together, and how many there are.
+    /// What rules read that have always been right is not asked about.
     pub async fn proposed_facts(
         &self,
         user_id: Uuid,
         only: Option<PartyKind>,
         limit: i64,
     ) -> Result<(Vec<StoredFact>, i64)> {
+        let trust = self.rule_trust(user_id).await?;
+        let trusted = trust.iter().filter(|(_, trust)| **trust == Trust::Trusted);
+        let trusted: Vec<&str> = trusted.map(|(rule, _)| rule.as_str()).collect();
         let sql = format!(
             "{SELECT} f.user_id = $1 AND f.status = 'proposed' AND ($3::text IS NULL OR p.kind = $3)
+               AND (f.rule_key IS NULL OR f.rule_key <> ALL($4))
              ORDER BY p.norm, p.id, f.field, f.created_at LIMIT $2"
         );
         let facts = sqlx::query_as(sqlx::AssertSqlSafe(sql))
             .bind(user_id)
             .bind(limit)
             .bind(only.map(PartyKind::as_str))
+            .bind(&trusted)
             .fetch_all(&self.pool)
             .await?;
         let total = sqlx::query_scalar(
             "SELECT COUNT(*) FROM party_facts f JOIN parties p ON p.id = f.party_id
-             WHERE f.user_id = $1 AND f.status = 'proposed' AND ($2::text IS NULL OR p.kind = $2)",
+             WHERE f.user_id = $1 AND f.status = 'proposed' AND ($2::text IS NULL OR p.kind = $2)
+               AND (f.rule_key IS NULL OR f.rule_key <> ALL($3))",
         )
         .bind(user_id)
         .bind(only.map(PartyKind::as_str))
+        .bind(&trusted)
         .fetch_one(&self.pool)
         .await?;
         Ok((facts, total))
@@ -381,7 +390,8 @@ impl Database {
         }
         let decided = sqlx::query(
             "UPDATE party_facts SET status = $3, updated_at = NOW()
-             WHERE id = ANY($2) AND user_id = $1 AND status = 'proposed' AND party_id IS NOT NULL",
+             WHERE id = ANY($2) AND user_id = $1 AND status = 'proposed'
+               AND (party_id IS NOT NULL OR $3 = 'rejected')",
         )
         .bind(user_id)
         .bind(ids)

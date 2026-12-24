@@ -7,6 +7,7 @@ use chrono::NaiveDate;
 use uuid::Uuid;
 
 use super::knowledge::{self, FoundEntity};
+use super::linking;
 use super::{parties, Database};
 use crate::models::knowledge::{AiProvider, AnalysisStatus, SaveAiProvider};
 use crate::parties::facts::Proposal;
@@ -326,11 +327,12 @@ impl Database {
             knowledge::rename(&mut tx, job.document_id, name).await?;
         }
         let (document_id, user_id) = (job.document_id, job.user_id);
-        knowledge::replace_entities_and_links(&mut tx, document_id, user_id, &r.entities).await?;
+        knowledge::replace_entities(&mut tx, document_id, user_id, &r.entities).await?;
         if let Some(proposals) = &r.proposals {
             parties::replace_proposals(&mut tx, user_id, document_id, proposals).await?;
         }
         parties::settle_document(&mut tx, document_id, user_id, &job.text).await?;
+        linking::relink(&mut tx, document_id, user_id).await?;
         tx.commit().await?;
         // Not the ones somebody took off this document.
         let label_ids: Vec<Uuid> = sqlx::query_scalar(

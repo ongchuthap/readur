@@ -11,6 +11,8 @@ use clap::{Args, Parser, Subcommand};
 use reqwest::{multipart, Client, Method, RequestBuilder};
 use serde_json::{json, Map, Value};
 
+#[path = "readur-cli/linking.rs"]
+mod linking;
 #[path = "readur-cli/parties.rs"]
 mod parties;
 #[path = "readur-cli/photos.rs"]
@@ -112,6 +114,9 @@ enum Command {
     /// People and organisations
     #[command(subcommand)]
     Party(parties::PartyCommand),
+    /// Who has to do with whom, and the names in documents
+    #[command(subcommand)]
+    Diagram(linking::DiagramCommand),
     /// Photos and the people in them
     #[command(subcommand)]
     Photo(photos::PhotoCommand),
@@ -494,6 +499,7 @@ async fn run(api: &Api, command: Command) -> Result<Value> {
         Command::Unlink { link_id } => api.delete(&format!("/api/knowledge/links/{link_id}")).await,
         Command::Group(command) => api.group(command).await,
         Command::Party(command) => api.party(command).await,
+        Command::Diagram(command) => api.diagram(command).await,
         Command::Photo(command) => api.photo(command).await,
         Command::Map(command) => api.map(command).await,
         Command::Labels => api.get("/api/labels?include_counts=true").await,

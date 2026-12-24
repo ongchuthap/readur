@@ -752,6 +752,11 @@ pub async fn settle(
     let id = match (action, party_id) {
         (MentionAction::Ignore, _) => None,
         (MentionAction::Create, _) => {
+            let confirmed = state.db.confirm_name(user_id, kind, &name).await;
+            if let Some(id) = confirmed.map_err(failed)? {
+                changed(state, user_id, id).await?;
+                return load(state, user_id, id, false).await.map(Some);
+            }
             let created = state.db.create_party(user_id, kind, &name, &[]).await;
             Some(created.map_err(failed)?)
         }
@@ -788,6 +793,10 @@ pub async fn decide(
             "At most {MAX_BULK_IDS} facts at a time"
         )));
     }
+    if accept {
+        let grounded = state.db.ground_proposals(user_id, fact_ids).await;
+        grounded.map_err(failed)?;
+    }
     let single: Vec<String> = catalogue::catalogue()
         .fields
         .iter()
@@ -803,11 +812,15 @@ pub async fn decide(
         let mut parties = HashSet::new();
         for id in fact_ids {
             let fact = state.db.party_fact(user_id, *id).await.map_err(failed)?;
-            parties.extend(fact.map(|f| f.party_id));
+            parties.extend(fact.iter().map(|f| f.party_id));
+            parties.extend(fact.and_then(|f| f.related_id));
         }
         for id in parties {
             changed(state, user_id, id).await?;
         }
+    } else {
+        let dropped = state.db.drop_rejected(user_id, fact_ids).await;
+        dropped.map_err(failed)?;
     }
     Ok(decided)
 }

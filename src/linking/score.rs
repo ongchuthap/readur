@@ -240,12 +240,6 @@ pub fn decide(weighed: &mut [Weighed]) -> Option<&Weighed> {
     (sure && best.beyond_the_name() && !best.contradicted()).then_some(best)
 }
 
-/// How undecided a probability is, in bits: most at one half.
-pub fn uncertainty(p: f64) -> f64 {
-    let part = |p: f64| if p <= 0.0 { 0.0 } else { -p * p.log2() };
-    part(p) + part(1.0 - p)
-}
-
 /// Family names in the country, in thousandths.
 const FAMILIES: [(&str, f64); 18] = [
     ("nguyen", 314.0),
@@ -267,8 +261,12 @@ const FAMILIES: [(&str, f64); 18] = [
     ("dinh", 10.0),
     ("truong", 10.0),
 ];
+/// Share of people with the commonest middle names, and with any other or any one given name.
+const MIDDLES: [(&str, f64); 2] = [("thi", 0.3), ("van", 0.2)];
+const OTHER_MIDDLE: f64 = 0.02;
+const GIVEN: f64 = 0.01;
 /// How many people of the archive the figures above count for.
-const FAMILIES_WEIGHT: f64 = 200.0;
+const COUNTRY_WEIGHT: f64 = 200.0;
 
 /// How common names are, from the names in the archive.
 #[derive(Debug, Clone, Default)]
@@ -311,29 +309,31 @@ impl Frequencies {
     /// The chance that somebody picked blindly has this name: as often as it occurs, or as its
     /// parts do, whichever is more.
     pub fn of(&self, norm: &str) -> f64 {
-        // One more of each, so that what was never seen is rare rather than impossible.
-        let smoothed = |counts: &HashMap<String, f64>, word: &str| {
-            let count = counts.get(word).copied().unwrap_or_default();
-            (count + 1.0) / (self.people + counts.len() as f64 + 1.0)
+        // A small archive says little: names are then as common as in the country.
+        let share = |counts: &HashMap<String, f64>, word: &str, country: f64| {
+            let here = counts.get(word).copied().unwrap_or_default();
+            (here + COUNTRY_WEIGHT * country) / (self.people + COUNTRY_WEIGHT)
+        };
+        let common = |table: &[(&str, f64)], word: &str, otherwise: f64| {
+            let known = table.iter().find(|(name, _)| *name == word);
+            known.map_or(otherwise, |(_, share)| *share)
         };
         let seen = self.names.get(norm).copied().unwrap_or_default();
-        let whole = if seen > 1.0 {
-            seen / self.people.max(1.0)
-        } else {
-            0.0
-        };
         let Some((family, middle, given)) = parts(norm) else {
-            return whole.max(1.0 / (self.people + 1.0));
+            return seen.max(1.0) / (self.people + COUNTRY_WEIGHT);
         };
-        let national = FAMILIES
-            .iter()
-            .find(|(name, _)| *name == family)
-            .map_or(1.0, |(_, share)| *share)
-            / 1000.0;
-        let here = self.family.get(family).copied().unwrap_or_default();
-        let family = (here + FAMILIES_WEIGHT * national) / (self.people + FAMILIES_WEIGHT);
-        let product = family * smoothed(&self.middle, &middle) * smoothed(&self.given, given);
-        whole.max(product)
+        let product = share(
+            &self.family,
+            family,
+            common(&FAMILIES, family, 1.0) / 1000.0,
+        ) * share(
+            &self.middle,
+            &middle,
+            common(&MIDDLES, &middle, OTHER_MIDDLE),
+        ) * share(&self.given, given, GIVEN);
+        // Three of the same name among ten people here are chance; among thousands they are not.
+        let here = if seen > 1.0 { seen } else { 0.0 };
+        product.max((here + COUNTRY_WEIGHT * product) / (self.people + COUNTRY_WEIGHT))
     }
 }
 
@@ -485,20 +485,16 @@ mod tests {
         ];
         let f = Frequencies::new(names);
         assert_eq!(f.people(), 4);
-        close(f.of("nguyen van hung"), 0.5, 1e-9);
-        // family (3 + 62.8) / 204, middle "van" 4 / 7, given "an" 2 / 8
-        close(
-            f.of("nguyen van an"),
-            65.8 / 204.0 * (4.0 / 7.0) * (2.0 / 8.0),
-            1e-9,
-        );
+        // family (3 + 62.8) / 204, middle "van" (3 + 40) / 204, given "an" (1 + 2) / 204
+        let parts = 65.8 / 204.0 * (43.0 / 204.0);
+        close(f.of("nguyen van an"), parts * 3.0 / 204.0, 1e-9);
+        // "hung" (2 + 2) / 204, and two of the whole name.
+        let whole = parts * 4.0 / 204.0;
+        close(f.of("nguyen van hung"), (2.0 + 200.0 * whole) / 204.0, 1e-9);
         assert!(f.of("ton that quang") < 0.0002);
-    }
-
-    #[test]
-    fn a_coin_toss_is_the_most_uncertain() {
-        close(uncertainty(0.5), 1.0, 1e-9);
-        close(uncertainty(0.0) + uncertainty(1.0), 0.0, 1e-9);
-        close(uncertainty(0.17), 0.658, 0.001);
+        // Where thousands are known, only they count.
+        let many =
+            Frequencies::new((0..5000).map(|i| if i % 5 == 0 { names[0] } else { names[2] }));
+        close(many.of("nguyen van hung"), 0.2, 0.01);
     }
 }

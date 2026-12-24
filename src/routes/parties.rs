@@ -72,6 +72,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/{id}/merge", post(merge_party))
         .route("/{id}/separate", post(separate_party))
         .route("/{id}/distinct", post(mark_party_distinct))
+        .merge(super::linking::router())
 }
 
 #[utoipa::path(get, path = "/api/parties", tag = "parties", security(("bearer_auth" = [])),

@@ -273,7 +273,7 @@ fn position(raw: &str) -> Result<Value, String> {
 }
 
 impl Api {
-    async fn query(&self, path: &str, params: &[(&str, String)]) -> Result<Value> {
+    pub(super) async fn query(&self, path: &str, params: &[(&str, String)]) -> Result<Value> {
         self.json(self.request(Method::GET, path).query(params))
             .await
     }

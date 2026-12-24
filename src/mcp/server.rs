@@ -23,7 +23,9 @@ document's summary, metadata, entities and links to related documents. People an
 records: find_parties and get_party tell what is known about one, list_party_documents its \
 documents, get_document_parties who a document concerns, and add_party_fact records something \
 new with the document that states it. Their accounts (Zalo, Facebook, banks, public services) are \
-facts with a service from find_account_services; never record a password, PIN or code. Image documents are photos unless they show papers: \
+facts with a service from find_account_services; never record a password, PIN or code. \
+get_party_links tells who has to do with whom, \
+find_party_connection how two are linked and get_link_evidence why. Image documents are photos unless they show papers: \
 find_photos finds them by date, place and person, view_photo shows one, list_photo_people lists \
 the faces recognised in them, and list_photo_look_alikes who may be one person. All results are limited to what the \
 authenticated user can access.";
@@ -64,6 +66,7 @@ impl ReadurMcp {
                     + Self::knowledge_router()
                     + Self::parties_router()
                     + Self::accounts_router()
+                    + Self::linking_router()
                     + Self::photos_router()
                     + Self::sources_router();
                 if !allow_delete {
@@ -184,6 +187,7 @@ mod tests {
                 "pin_address",
                 "remove_document_label",
                 "rename_party",
+                "set_own_party",
                 "unlink_document_party",
                 "update_document_metadata",
                 "update_group",

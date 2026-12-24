@@ -332,8 +332,8 @@ impl OcrQueueService {
     /// queues it for AI analysis.
     async fn understand(&self, document_id: Uuid) {
         let kind = self.db.settle_photo_kind(document_id).await;
-        // Numbers link documents to people and organisations even when no AI provider is active.
-        let parties = self.db.settle_document_parties(document_id).await;
+        // Names, numbers and relations are read even when no AI provider is active.
+        let parties = self.db.read_document_names(document_id, None).await;
         let analysis = self.db.enqueue_analysis_after_ocr(document_id).await;
         let failed = [
             ("its kind", kind.err()),

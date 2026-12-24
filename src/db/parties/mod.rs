@@ -9,7 +9,7 @@ mod linking;
 
 pub(super) use facts::replace_proposals;
 pub use facts::StoredFact;
-pub(super) use linking::settle_document;
+pub(super) use linking::{settle_document, settle_document_with};
 
 use anyhow::Result;
 use sqlx::{FromRow, Postgres, Transaction};
@@ -56,7 +56,7 @@ fn fields_of(shape: FieldShape) -> Vec<&'static str> {
 }
 
 /// Serialises changes to which records exist and which are merged.
-async fn lock_records(tx: &mut Transaction<'_, Postgres>, user_id: Uuid) -> Result<()> {
+pub(super) async fn lock_records(tx: &mut Transaction<'_, Postgres>, user_id: Uuid) -> Result<()> {
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('parties:' || $1::text, 0))")
         .bind(user_id)
         .execute(&mut **tx)
@@ -123,7 +123,7 @@ impl Database {
         limit: i64,
         offset: i64,
     ) -> Result<(Vec<PartySummary>, i64)> {
-        const MATCHING: &str = "FROM parties p WHERE p.user_id = $1 AND p.merged_into IS NULL
+        const MATCHING: &str = "FROM parties p WHERE p.user_id = $1 AND p.merged_into IS NULL AND NOT p.tentative
              AND ($2::text IS NULL OR p.kind = $2)
              AND ($3::text IS NULL
                   OR p.id IN (SELECT n.party_id FROM party_known_names n
@@ -199,7 +199,7 @@ impl Database {
                     (SELECT COUNT(DISTINCT l.document_id) FROM document_parties l
                      JOIN parties m ON m.id = l.party_id
                      WHERE (m.id = p.id OR m.merged_into = p.id) AND NOT l.dismissed) AS document_count
-             FROM parties p WHERE p.user_id = $1
+             FROM parties p WHERE p.user_id = $1 AND NOT p.tentative
                AND p.id = (SELECT COALESCE(merged_into, id) FROM parties WHERE id = $2 AND user_id = $1)",
         )
         .bind(user_id)
@@ -371,11 +371,12 @@ impl Database {
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
-        let deleted = sqlx::query("DELETE FROM parties WHERE id = $1 AND user_id = $2")
-            .bind(id)
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?;
+        let deleted =
+            sqlx::query("DELETE FROM parties WHERE id = $1 AND user_id = $2 AND NOT tentative")
+                .bind(id)
+                .bind(user_id)
+                .execute(&mut *tx)
+                .await?;
         tx.commit().await?;
         Ok(deleted.rows_affected() > 0)
     }

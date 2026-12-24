@@ -566,6 +566,9 @@ async fn main() -> anyhow::Result<()> {
     // Analyse documents whose text was extracted, when an AI provider is active
     background_runtime.spawn(readur::knowledge::worker::run(background_state.db.clone()));
     background_runtime.spawn(readur::parties::reminders::run(background_state.db.clone()));
+    background_runtime.spawn(readur::services::linking::worker::run(
+        background_state.db.clone(),
+    ));
     let photo_worker = readur::photos::worker::Worker::new(
         background_state.db.clone(),
         (*background_state.file_service).clone(),

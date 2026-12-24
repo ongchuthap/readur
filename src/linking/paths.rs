@@ -6,7 +6,7 @@ use std::collections::{BinaryHeap, HashMap, HashSet};
 use super::graph::{Graph, Id, Standing, Together};
 
 /// Most steps of one way, and most ways shown.
-const MAX_STEPS: usize = 4;
+pub const MAX_STEPS: usize = 4;
 const MAX_WAYS: usize = 3;
 
 /// The links that can be walked, each with its cost.

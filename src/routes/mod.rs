@@ -8,6 +8,7 @@ pub mod groups;
 pub mod ignored_files;
 pub mod knowledge;
 pub mod labels;
+pub mod linking;
 pub mod map;
 pub mod metrics;
 pub mod notifications;

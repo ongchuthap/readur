@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 use uuid::Uuid;
 
 use super::stats::{npmi, Factorials};
@@ -89,6 +89,30 @@ impl Relation {
 
     pub fn holds_on(&self, day: NaiveDate) -> bool {
         self.start_day.is_none_or(|d| d <= day) && self.end_day.map_or(!self.ended, |d| d >= day)
+    }
+
+    /// Whether it held at any time of a year.
+    pub fn holds_in(&self, year: i32) -> bool {
+        self.start_day.is_none_or(|d| d.year() <= year)
+            && self.end_day.map_or(!self.ended, |d| d.year() >= year)
+    }
+
+    /// Employment, offices and ownership.
+    pub fn is_work(&self) -> bool {
+        self.of_organizations()
+            || self.field.starts_with("role.")
+            || matches!(
+                self.field.as_str(),
+                "employment.org"
+                    | "rel.colleague"
+                    | "ownership"
+                    | "beneficial_owner"
+                    | "projects"
+                    | "contact_person"
+                    | "branch"
+                    | "supervising_office"
+                    | "funder"
+            )
     }
 
     /// Between members of a family.
@@ -373,6 +397,41 @@ impl Graph {
         met
     }
 
+    /// What two records have in common, nothing when they never met.
+    pub fn between(&self, a: Id, b: Id) -> Together {
+        self.together_with(a).remove(&b).unwrap_or_default()
+    }
+
+    /// The same as [`Self::together_with`] for the events of one year, when only `sure` looks at
+    /// all of them.
+    pub fn together_in(&self, party: Id, year: i32) -> HashMap<Id, Together> {
+        let mut met: HashMap<Id, Together> = HashMap::new();
+        for event in &self.events_of[party] {
+            let event = &self.events[*event];
+            if event.day.is_none_or(|d| d.year() != year) {
+                continue;
+            }
+            for other in event.parties.iter().filter(|o| **o != party) {
+                self.meet(met.entry(*other).or_default(), event);
+            }
+        }
+        let all = self.together_with(party);
+        for (other, together) in &mut met {
+            together.sure = all[other].sure;
+            together.npmi = all[other].npmi;
+        }
+        met
+    }
+
+    /// How many papers, copies counted once, name one of these.
+    pub fn papers_about(&self, parties: &[Id]) -> usize {
+        let events: BTreeSet<usize> = parties
+            .iter()
+            .flat_map(|p| self.events_of[*p].iter().copied())
+            .collect();
+        events.iter().filter(|e| !self.events[**e].photo).count()
+    }
+
     /// Adds one event to what is known of a pair in it.
     fn meet(&self, together: &mut Together, event: &Event) {
         let weight = 1.0 / (event.parties.len() - 1) as f64;
@@ -642,9 +701,9 @@ mod tests {
         worked.start_day = Some(day(2015, 1, 1));
         worked.end_day = Some(day(2019, 12, 31));
         worked.ended = true;
-        assert!(worked.holds_on(day(2017, 6, 1)) && !worked.holds_on(day(2020, 6, 1)));
-        assert!(!worked.holds_on(day(2014, 6, 1)));
+        let held: Vec<i32> = (2013..2022).filter(|y| worked.holds_in(*y)).collect();
+        assert_eq!(held, [2015, 2016, 2017, 2018, 2019]);
         worked.end_day = None;
-        assert!(!worked.holds_on(day(2017, 6, 1)));
+        assert!(!worked.holds_in(2017));
     }
 }

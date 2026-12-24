@@ -41,6 +41,8 @@ pub enum Why {
     Number,
     Decided,
     Name,
+    /// Enough of what the paper says fits the record.
+    Likely,
 }
 
 impl Why {
@@ -49,6 +51,7 @@ impl Why {
             Self::Number => "number",
             Self::Decided => "decided",
             Self::Name => "name",
+            Self::Likely => "likely",
         }
     }
 }

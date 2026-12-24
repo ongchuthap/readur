@@ -1,12 +1,15 @@
 //! Finds people, organisations and numbers in the text of a document and works out how they are
 //! linked. Nothing here reads the database or calls a model.
 
+pub mod around;
 pub mod clusters;
 pub mod directory;
 pub mod family;
 pub mod graph;
+pub mod mentions;
 pub mod numbers;
 pub mod orgs;
+pub mod overview;
 pub mod paths;
 pub mod persons;
 pub mod reader;

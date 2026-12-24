@@ -4,6 +4,7 @@ use anyhow::Result;
 use sqlx::Postgres;
 use uuid::Uuid;
 
+use super::linking::{self, Seen};
 use super::Database;
 use crate::models::knowledge::{
     DocumentEntity, DocumentKnowledge, DocumentLink, DocumentProfile, UpdateDocumentProfile,
@@ -19,9 +20,6 @@ pub struct FoundEntity {
     /// The ID number or tax code printed with it.
     pub number: Option<String>,
 }
-
-/// Most automatic links one document gets.
-const MAX_AUTO_LINKS: i64 = 8;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum LinkOutcome {
@@ -279,84 +277,20 @@ pub(super) async fn rename(
     Ok(())
 }
 
-/// Replaces a document's entities and the automatic links they imply.
-///
-/// Two documents are linked when they share an identifier (an invoice or contract number) or at
-/// least two other entities. Entities found in many of the user's documents say nothing about any
-/// pair (their own name, their employer) and are ignored, though an identifier may recur for
-/// years: a contract number is on every monthly bill. The rarer the shared ones, the stronger
-/// the link.
-pub(super) async fn replace_entities_and_links(
+/// Replaces what analysis found in a document. What the rules found stays.
+pub(super) async fn replace_entities(
     tx: &mut sqlx::Transaction<'_, Postgres>,
     document_id: Uuid,
     user_id: Uuid,
     entities: &[FoundEntity],
 ) -> Result<()> {
-    sqlx::query("DELETE FROM document_entities WHERE document_id = $1")
-        .bind(document_id)
-        .execute(&mut **tx)
-        .await?;
-    sqlx::query(
-        "INSERT INTO document_entities (document_id, user_id, kind, name, norm, role, number)
-         SELECT $1, $2, e.kind, e.name, LOWER(unaccent(e.name)), e.role, e.number
-         FROM unnest($3::text[], $4::text[], $5::text[], $6::text[]) AS e(kind, name, role, number)
-         ON CONFLICT DO NOTHING",
-    )
-    .bind(document_id)
-    .bind(user_id)
-    .bind(entities.iter().map(|e| e.kind).collect::<Vec<_>>())
-    .bind(entities.iter().map(|e| e.name.as_str()).collect::<Vec<_>>())
-    .bind(
-        entities
-            .iter()
-            .map(|e| e.role.as_deref())
-            .collect::<Vec<_>>(),
-    )
-    .bind(
-        entities
-            .iter()
-            .map(|e| e.number.as_deref())
-            .collect::<Vec<_>>(),
-    )
-    .execute(&mut **tx)
-    .await?;
-    // Links made from the other end by a later document are kept: they are about this pair too.
-    sqlx::query(
-        "DELETE FROM document_links WHERE source_id = $1 AND origin = 'auto' AND NOT dismissed",
-    )
-    .bind(document_id)
-    .execute(&mut **tx)
-    .await?;
-    sqlx::query(
-        "WITH corpus AS (
-             SELECT COUNT(DISTINCT document_id)::float8 AS n FROM document_entities WHERE user_id = $2
-         ), shared AS (
-             SELECT mine.kind, mine.norm, mine.name,
-                    (SELECT COUNT(*) FROM document_entities e
-                     WHERE e.user_id = $2 AND e.kind = mine.kind AND e.norm = mine.norm)::float8 AS df
-             FROM document_entities mine WHERE mine.document_id = $1
-         ), related AS (
-             SELECT other.document_id,
-                    SUM(LN((c.n + 1) / s.df) * CASE WHEN s.kind = 'identifier' THEN 3
-                                                    WHEN s.kind = 'topic' THEN 0.5 ELSE 1 END) AS score,
-                    string_agg(s.name, ', ' ORDER BY s.df, s.name) AS reason
-             FROM shared s CROSS JOIN corpus c
-             JOIN document_entities other
-               ON other.user_id = $2 AND other.kind = s.kind AND other.norm = s.norm
-              AND other.document_id <> $1
-             WHERE s.df <= GREATEST(CASE WHEN s.kind = 'identifier' THEN 50 ELSE 5 END, c.n * 0.1)
-             GROUP BY other.document_id
-             HAVING BOOL_OR(s.kind = 'identifier') OR COUNT(*) >= 2
-         )
-         INSERT INTO document_links (user_id, source_id, target_id, origin, reason, score)
-         SELECT $2, $1, document_id, 'auto', LEFT(reason, 500), score
-         FROM related ORDER BY score DESC, document_id LIMIT $3
-         ON CONFLICT DO NOTHING",
-    )
-    .bind(document_id)
-    .bind(user_id)
-    .bind(MAX_AUTO_LINKS)
-    .execute(&mut **tx)
-    .await?;
-    Ok(())
+    let names = entities.iter().map(|e| {
+        let seen = Seen {
+            role: e.role.clone(),
+            number: e.number.clone(),
+            ..Seen::default()
+        };
+        serde_json::json!({"kind": e.kind, "name": e.name, "seen": seen})
+    });
+    linking::replace_source(tx, document_id, user_id, "ai", names.collect()).await
 }

@@ -1014,6 +1014,20 @@ Records of [people and organisations](people-and-organisations.md), called parti
 | `POST /api/parties/{id}/merge` | user | Make the record `party_id` part of this one |
 | `POST /api/parties/{id}/separate` | user | Undo the merge of this record into another |
 | `POST /api/parties/{id}/distinct` | user | Remember that `party_id` is someone else |
+| `GET /api/parties/{id}/around` | user | Who has to do with the record, those worth showing first, and the links among them. `limit` (default 24, at most 40), `types` (`family`, `work`, `other`, `papers`), `at` (a year), `suggested=false` leaves out what nobody confirmed, `once=true` adds those in just one paper with it |
+| `GET /api/parties/{id}/family` | user | A person's family in generations: `up` and `down` (default 2, at most 3) |
+| `GET /api/parties/{id}/mentions` | user | Comments, notes and documents that name the record |
+| `PUT /api/parties/{id}/diagram` | user | `off_diagram: true` leaves the record out of every diagram |
+| `GET /api/parties/connection` | user | How the records `from` and `to` are linked through others: at most three ways of at most four steps |
+| `GET /api/parties/evidence` | user | What stands behind the link of the records `a` and `b`: statements with their quotes, and the documents both are in |
+| `GET /api/parties/clusters` | user | The archive in groups of records that have to do with each other; `within` gives the records of one group |
+| `GET /api/parties/documents/{document_id}/around` | user | Who the document names, the documents linked with it, and how those named are linked |
+| `GET /api/parties/documents/{document_id}/names` | user | The names in the document's text, where they stand, and the record each means |
+| `POST /api/parties/resolve` | user | The record or document that each of `names`, written as `[[Name]]`, stands for |
+| `GET /api/parties/self` | user | The user's own record |
+| `PUT /api/parties/self` | user | Say which it is: `party_id`, or `null` for none |
+| `GET /api/parties/linking` | user | Whether names in documents are read and linked, and how many documents are still to be read |
+| `PUT /api/parties/linking` | user | Switch it with `enabled` |
 
 ### Photo Endpoints
 

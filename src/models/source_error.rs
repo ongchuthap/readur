@@ -29,6 +29,8 @@ pub enum ErrorSourceType {
     GDrive,
     #[sqlx(rename = "onedrive")]
     OneDrive,
+    #[sqlx(rename = "email")]
+    Email,
 }
 
 impl fmt::Display for ErrorSourceType {
@@ -40,6 +42,7 @@ impl fmt::Display for ErrorSourceType {
             ErrorSourceType::Dropbox => write!(f, "dropbox"),
             ErrorSourceType::GDrive => write!(f, "gdrive"),
             ErrorSourceType::OneDrive => write!(f, "onedrive"),
+            ErrorSourceType::Email => write!(f, "email"),
         }
     }
 }

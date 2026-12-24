@@ -1,3 +1,4 @@
+import { connectionTestText } from './emailFailure';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../../../ui';
@@ -103,7 +104,7 @@ export function useSourceActions(onChanged: () => void, onDeleted?: (id: string)
         const ok = Boolean(res.data?.success);
         toast.show({
           title: ok ? t('intake.form.test.ok', 'Connection successful') : t('intake.form.test.failed', 'Connection failed'),
-          description: res.data?.message,
+          description: ok ? res.data?.message : connectionTestText(t, res.data),
           tone: ok ? 'success' : 'danger',
         });
       } catch (error) {

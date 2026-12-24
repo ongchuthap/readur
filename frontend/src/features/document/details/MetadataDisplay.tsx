@@ -32,6 +32,16 @@ export function formatKeyName(key: string): string {
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }
 
+/** What a document that came by e-mail knows of its message; the server writes these keys. */
+const EMAIL_KEYS: Readonly<Record<string, string>> = {
+  email_sender: 'Sender',
+  email_address: 'Address',
+  email_subject: 'Subject',
+  email_date: 'Sent',
+  email_folder: 'Mail folder',
+  email_message_id: 'Message ID',
+};
+
 function MetadataValue({ name, value }: { name: string; value: unknown }): ReactNode {
   const { t, i18n } = useTranslation();
   if (name === 'permissions' && typeof value === 'number') {
@@ -74,7 +84,9 @@ export function MetadataDisplay({ metadata, title, compact = false }: MetadataDi
     <dl className={styles.grid}>
       {entries.map(([key, value]) => (
         <div key={key} className={styles.row}>
-          <dt className={styles.term}>{formatKeyName(key)}</dt>
+          <dt className={styles.term}>
+            {EMAIL_KEYS[key] ? t(`emailSource.metadata.${key}`, EMAIL_KEYS[key]) : formatKeyName(key)}
+          </dt>
           <dd className={styles.value}>
             <MetadataValue name={key} value={value} />
           </dd>

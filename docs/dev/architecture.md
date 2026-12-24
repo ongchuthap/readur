@@ -37,7 +37,7 @@ Readur is a single server process plus PostgreSQL:
                          or an S3 bucket
 ```
 
-The same process serves the API and the static frontend (from `frontend/dist`), runs the OCR worker, watches the watch folder, and syncs WebDAV, S3 and local-folder sources on a schedule. There is no separate worker process, cache or message broker.
+The same process serves the API and the static frontend (from `frontend/dist`), runs the OCR worker, watches the watch folder, and syncs WebDAV, S3, e-mail and local-folder sources on a schedule. There is no separate worker process, cache or message broker.
 
 ## Technology Stack
 
@@ -166,7 +166,7 @@ Source sync progress is pushed to the browser over a WebSocket (`/api/sources/{i
 - **Roles**: `admin` and `user`. Admin-only endpoints use the `AdminUser` extractor. In document queries, users see their own documents and admins see all (`apply_role_based_filter` in `src/db/documents/helpers.rs`).
 - **Rate limits**: on failed logins, registration, OIDC, shared links, comments and API key creation (see the [API Reference](../api-reference.md#rate-limiting)).
 - **CORS**: no cross-origin requests unless `CORS_ALLOWED_ORIGINS` lists the origin.
-- **Outbound connections**: WebDAV and S3 endpoints may not resolve to link-local or cloud metadata addresses.
+- **Outbound connections**: WebDAV, S3 and mail servers may not resolve to link-local or cloud metadata addresses.
 - **SQL**: parameterized queries through SQLx.
 - **Uploads**: size limited by `MAX_FILE_SIZE_MB`; originals are stored unchanged.
 

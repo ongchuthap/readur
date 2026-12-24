@@ -55,7 +55,7 @@ curl -X POST -H "Authorization: Bearer $token" http://localhost:8000/api/queue/r
 
 Local folders are watched with filesystem events; paths that look like NFS, SMB or CIFS mounts are always polled. Polling a large network share is more expensive than events, so a longer `WATCH_INTERVAL_SECONDS` reduces load on both the server and the share. See [Watch Folder](../WATCH_FOLDER.md).
 
-Sync intervals of WebDAV, local folder and S3 sources are set per source in the web interface (see the [Sources Guide](../sources-guide.md)).
+Sync intervals of WebDAV, local folder, S3 and e-mail sources are set per source in the web interface (see the [Sources Guide](../sources-guide.md)).
 
 ## PostgreSQL
 

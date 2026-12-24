@@ -89,7 +89,7 @@ This prints a new random password, or sets the password to `ADMIN_PASSWORD` when
 
 ### Add a Source
 
-Under **Sources**, add a WebDAV server (such as Nextcloud or ownCloud), an S3 bucket, or a folder on the server, and Readur imports its documents on a schedule. Test the connection before saving. See the [Sources Guide](../sources-guide.md).
+Under **Sources**, add a WebDAV server (such as Nextcloud or ownCloud), an S3 bucket, a mailbox, or a folder on the server, and Readur imports its documents on a schedule. Test the connection before saving. See the [Sources Guide](../sources-guide.md).
 
 ### Create Labels
 

@@ -75,6 +75,15 @@ impl MockDatabase {
                     "sync_interval_minutes": 120
                 });
             }
+            SourceType::Email => {
+                config = json!({
+                    "host": "imap.example.com",
+                    "username": "test",
+                    "password": "test",
+                    "auto_sync": true,
+                    "sync_interval_minutes": 120
+                });
+            }
         }
 
         self.sources.push(Source {
@@ -138,6 +147,15 @@ impl MockDatabase {
                     "access_key_id": "test",
                     "secret_access_key": "test",
                     "prefix": "",
+                    "auto_sync": true,
+                    "sync_interval_minutes": 30
+                });
+            }
+            SourceType::Email => {
+                config = json!({
+                    "host": "imap.example.com",
+                    "username": "test",
+                    "password": "test",
                     "auto_sync": true,
                     "sync_interval_minutes": 30
                 });

@@ -13,6 +13,7 @@ import {
   storedSecrets,
   validateForm,
   withTyped,
+  NOTHING_TYPED,
 } from '../connections/form/sourceFormModel';
 import { source } from './intakeTestUtils';
 import type { SourceResponse } from '../../../services/api';
@@ -193,7 +194,11 @@ describe('source form model', () => {
   it('counts typed values as added, once, and leaves out blanks', () => {
     const form = { ...emptyForm('webdav'), watch_folders: ['/Documents'], file_extensions: ['pdf'] };
     const typed = (watch_folders: string, file_extensions: string) => {
-      const { watch_folders: folders, file_extensions: types } = withTyped(form, { watch_folders, file_extensions });
+      const { watch_folders: folders, file_extensions: types } = withTyped(form, {
+        ...NOTHING_TYPED,
+        watch_folders,
+        file_extensions,
+      });
       return [folders, types];
     };
     expect(typed(' /Scans ', '.dwg')).toEqual([['/Documents', '/Scans'], ['pdf', 'dwg']]);

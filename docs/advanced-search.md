@@ -157,7 +157,7 @@ Filters narrow a search (or the whole library, with no query) by properties of t
 | Labels by name | `tags` | Comma-separated label names (exact, case-sensitive) |
 | OCR status | `ocr_status` | One of `pending` (also documents without a status), `processing`, `completed`, `failed` |
 | Source | `source_ids` | Comma-separated source (connection) IDs |
-| Source kind | `source_types` | Comma-separated source types such as `webdav`, `local_folder`, `s3`; `direct_upload` also matches every document that did not come from a source |
+| Source kind | `source_types` | Comma-separated source types such as `webdav`, `local_folder`, `s3`, `email`; `direct_upload` also matches every document that did not come from a source |
 | Added between | `created_from`, `created_to` | RFC 3339 timestamps, both inclusive. `created_from` may not be later than `created_to` |
 | Kind of paper | `document_types` | Kinds as shown on the document, separated by `\|`, e.g. `Quyết định\|Thông tư`. Capitals do not count, and accents only when the value has some: `quyet dinh` finds "Quyết định", while `Hùng` does not find "Hưng" |
 | Issued by | `correspondents` | People or organisations, separated by `\|`, compared like the kind of paper |

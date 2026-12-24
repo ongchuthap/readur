@@ -2725,7 +2725,7 @@
         "status": "Estado",
         "type": "Tipo"
       },
-      "emptyBody": "Conecta un servidor WebDAV, una carpeta local o un almacenamiento S3 y Readur importará los archivos nuevos por su cuenta.",
+      "emptyBody": "Conecta un servidor WebDAV, una carpeta local, un almacenamiento S3 o un buzón de correo y Readur importará los archivos nuevos por su cuenta.",
       "emptyTitle": "Aún no hay conexiones",
       "label": "Conexiones",
       "loadFailed": "No se pudieron cargar las conexiones."
@@ -3132,7 +3132,8 @@
       "local_folder": "Carpeta local",
       "s3": "S3",
       "unknown": "Desconocido",
-      "webdav": "WebDAV"
+      "webdav": "WebDAV",
+      "email": "Buzón de correo"
     },
     "sync": {
       "bytes": "Datos procesados",
@@ -4278,6 +4279,74 @@
       "size": "Tamaño",
       "file": "Archivo",
       "actions": "Acciones"
+    }
+  },
+  "emailSource": {
+    "type": "Archivos adjuntos de tu correo (IMAP)",
+    "server": "Servidor de correo (IMAP)",
+    "host": "Servidor",
+    "port": "Puerto",
+    "encryption": "Cifrado",
+    "tls": "TLS, normalmente puerto 993",
+    "starttls": "STARTTLS, normalmente puerto 143",
+    "none": "Ninguno",
+    "noneTitle": "Tu contraseña se envía sin cifrar",
+    "noneHint": "Cualquiera en el camino puede leerla, y también tu correo. Úsalo solo con un servidor de tu propia red.",
+    "appPasswordTitle": "Quizá necesites una contraseña de aplicación",
+    "appPasswordHint": "Gmail, iCloud, Yahoo y Fastmail solo aceptan una contraseña creada para una aplicación. Se crea en los ajustes de seguridad de tu cuenta de correo. Outlook.com y Microsoft 365 ya no permiten contraseñas, así que no funcionan aquí.",
+    "what": "Qué recoger",
+    "folders": "Carpetas de correo",
+    "foldersHint": "Prueba la conexión para elegir entre las carpetas del buzón.",
+    "from": "Solo de estos remitentes",
+    "fromHint": "Parte del nombre o de la dirección. Déjalo vacío para todos.",
+    "subject": "Solo con estas palabras en el asunto",
+    "subjectHint": "Basta con una. No importan los acentos ni las mayúsculas.",
+    "subjectExample": "factura",
+    "files": "Solo archivos llamados",
+    "filesHint": "* equivale a cualquier texto. Déjalo vacío para todos los tipos que admite Readur.",
+    "exclude": "Nunca archivos llamados",
+    "age": "Al principio, mirar atrás (días)",
+    "ageHint": "Las siguientes sincronizaciones siguen desde ahí. 0 lee todo el buzón.",
+    "minImage": "Imagen más pequeña (KB)",
+    "minImageHint": "Las menores suelen ser iconos.",
+    "inline": "Recoger también las imágenes del texto",
+    "inlineHint": "Sobre todo logotipos y firmas",
+    "after": "Después",
+    "afterLabel": "Mensajes cuyos archivos se han recogido",
+    "nothing": "Dejarlos como están",
+    "markRead": "Marcar como leídos",
+    "move": "Mover a una carpeta",
+    "moveTo": "Mover a la carpeta",
+    "moveToHint": "Una carpeta que ya existe en el buzón",
+    "neverDeleted": "Readur nunca borra mensajes.",
+    "scheduleHint": "Buscar correo nuevo según una programación",
+    "connected": "Conectado. Marca ahora las carpetas de correo que se leen.",
+    "advice": "Revisa el servidor de correo, la contraseña y las carpetas.",
+    "errors": {
+      "host": "Escribe solo el nombre del servidor, como imap.example.com",
+      "port": "Escribe un puerto entre 1 y 65535",
+      "range": "Escribe un número entero entre 0 y {{max}}",
+      "sameFolder": "Elige una carpeta que no se lea",
+      "appPassword": "Este proveedor pide una contraseña de aplicación. Créala en los ajustes de seguridad de tu cuenta de correo.",
+      "passwordsOff": "Este proveedor ya no permite que los programas entren con contraseña, así que Readur no puede leer este buzón.",
+      "needsEncryption": "El servidor solo acepta contraseñas por una conexión cifrada. Elige TLS o STARTTLS.",
+      "wrongPassword": "El usuario o la contraseña no son correctos. Si tienes la verificación en dos pasos, necesitas una contraseña de aplicación.",
+      "keyChanged": "La contraseña guardada ya no se puede leer. Escríbela de nuevo.",
+      "folderMissing": "Una carpeta no está en este buzón. Elige entre las que tiene.",
+      "certificate": "El certificado del servidor no es de confianza, ha caducado o pertenece a otra dirección.",
+      "noStartTls": "El servidor no ofrece STARTTLS en este puerto. Prueba TLS en el puerto 993.",
+      "tls": "No se pudo establecer la conexión cifrada. Revisa el puerto y el cifrado.",
+      "timeout": "El servidor de correo no respondió. Revisa el puerto y el cifrado.",
+      "unreachable": "No se puede contactar con el servidor de correo. Revisa la dirección y el puerto.",
+      "dropped": "Se cortó la conexión con el servidor de correo. El resto se leerá la próxima vez."
+    },
+    "metadata": {
+      "email_sender": "Remitente",
+      "email_address": "Dirección",
+      "email_subject": "Asunto",
+      "email_date": "Enviado",
+      "email_folder": "Carpeta de correo",
+      "email_message_id": "ID del mensaje"
     }
   }
 }

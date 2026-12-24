@@ -11,6 +11,7 @@ pub mod auth_ephemeral;
 pub mod comments;
 pub mod constraint_validation;
 pub mod documents;
+pub mod email_sources;
 pub mod faces;
 pub mod groups;
 pub mod ignored_files;

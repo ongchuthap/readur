@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { Switch } from '../../../../ui';
-import { IntervalField, ListField } from './fields';
+import { ListField } from './fields';
+import { ScheduleFields } from './ScheduleFields';
 import { errorText, type TypeFieldsProps } from './typeFields';
-import { MAX_INTERVAL, MIN_INTERVAL, normalizeExtension, prefersAbsolutePath, type TypedValues } from './sourceFormModel';
+import { normalizeExtension, prefersAbsolutePath, type TypedValues } from './sourceFormModel';
 import { UrlPreview } from './UrlPreview';
 import styles from './SourceForm.module.css';
 
@@ -11,7 +11,7 @@ export interface CommonFieldsProps extends TypeFieldsProps {
   onTyped: (typed: TypedValues) => void;
 }
 
-/** Folders, file types, schedule and the enabled switch: shared by every connection type. */
+/** Folders, file types and the schedule of a connection to files. */
 export function CommonFields({ form, set, errors, typed, onTyped }: CommonFieldsProps) {
   const { t } = useTranslation();
   const type = form.source_type;
@@ -78,33 +78,7 @@ export function CommonFields({ form, set, errors, typed, onTyped }: CommonFields
         />
       </fieldset>
 
-      <fieldset className={styles.group}>
-        <legend className={styles.legend}>{t('intake.form.schedule.title', 'Schedule')}</legend>
-        <Switch
-          label={t('intake.form.schedule.auto', 'Automatic sync')}
-          description={autoHint}
-          isSelected={form.auto_sync}
-          onChange={(auto_sync) => set({ auto_sync })}
-        />
-        {form.auto_sync ? (
-          <IntervalField
-            label={t('intake.form.schedule.interval', 'Sync interval (minutes)')}
-            description={t('intake.form.schedule.intervalHint', 'How often to check for new files ({{min}} min to 24 hours)', {
-              min: MIN_INTERVAL,
-              max: MAX_INTERVAL,
-            })}
-            value={form.sync_interval_minutes}
-            onChange={(sync_interval_minutes) => set({ sync_interval_minutes })}
-            errorMessage={errorText(t, errors.sync_interval_minutes)}
-          />
-        ) : null}
-        <Switch
-          label={t('intake.form.enabled', 'Connection enabled')}
-          description={t('intake.form.enabledHint', 'Include this connection when syncing')}
-          isSelected={form.enabled}
-          onChange={(enabled) => set({ enabled })}
-        />
-      </fieldset>
+      <ScheduleFields form={form} set={set} errors={errors} autoHint={autoHint} />
     </>
   );
 }

@@ -11,6 +11,8 @@ describe('humanizeConnectionFailure', () => {
     ['invalid peer certificate: UnknownIssuer', /certificate/],
     ['High empty sync ratio: 100.0% of recent syncs found no files', /found no new files/],
     ['HTTP 503 Service Unavailable', /server reported an error/],
+    ['Authentication failed: this mail provider wants an app password instead of your own password', /wants an app password/],
+    ['E-mail connectivity issue: The mail server could not be reached. Check the address and the port', /reach the mail server/],
   ])('reads %s', (raw, summary) => {
     const human = humanizeConnectionFailure(raw);
     expect(human.summary).toMatch(summary);

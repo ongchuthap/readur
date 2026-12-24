@@ -16,7 +16,7 @@ You can check our docs at [readur.app](https://readur.app).
 | 🔍 **Advanced OCR**          | Automatic text extraction using Tesseract, small models for Vietnamese and Office document parsing                                 | [OCR Optimization](https://readur.app/dev/OCR_OPTIMIZATION_GUIDE/)                                                |
 | 🌍 **Multi-Language OCR**    | Process documents in multiple languages simultaneously with automatic language detection                                  | [Multi-Language OCR Guide](https://readur.app/multi-language-ocr-guide/)                                          |
 | 🔎 **Powerful Search**       | PostgreSQL full-text search with multiple modes (simple, phrase, fuzzy, boolean)                                          | [Advanced Search Guide](https://readur.app/advanced-search/)                                                      |
-| 🔗 **Multi-Source Sync**     | WebDAV, Local Folders, and S3-compatible storage integration                                                              | [Sources Guide](https://readur.app/sources-guide/), [S3 Storage Guide](https://readur.app/s3-storage-guide/) |
+| 🔗 **Multi-Source Sync**     | WebDAV, Local Folders, S3-compatible storage and mailboxes                                                                | [Sources Guide](https://readur.app/sources-guide/), [S3 Storage Guide](https://readur.app/s3-storage-guide/) |
 | 🏷️ **Labels & Organization** | Per-user tagging system with colour-coding                                                                              | [Labels & Organization](https://readur.app/labels-and-organization/)                                              |
 | 👁️ **Folder Monitoring**     | Non-destructive file watching with intelligent sync scheduling                                                            | [Watch Folder Guide](https://readur.app/WATCH_FOLDER/)                                                            |
 | 📊 **Health Monitoring**     | Proactive source validation and system health tracking                                                                    | [Health Monitoring Guide](https://readur.app/health-monitoring-guide/)                                            |
@@ -79,7 +79,7 @@ docker compose exec readur /app/readur reset-admin-password
 
 ### Core Features
 
-- [🔗 Sources Guide](https://readur.app/sources-guide/) - WebDAV, Local Folders, and S3 integration
+- [🔗 Sources Guide](https://readur.app/sources-guide/) - WebDAV, Local Folders, S3 and e-mail integration
 - [☁️ S3 Storage Guide](https://readur.app/s3-storage-guide/) - Complete S3 and S3-compatible storage setup
 - [👥 User Management](https://readur.app/user-management-guide/) - Authentication, roles, and administration
 - [🏷️ Labels & Organization](https://readur.app/labels-and-organization/) - Document tagging and categorization

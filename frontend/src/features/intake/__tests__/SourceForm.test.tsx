@@ -42,7 +42,7 @@ beforeEach(() => {
 });
 
 describe('SourceForm: type and per-type fields', () => {
-  it('opens as "Add connection" with the three connection types, WebDAV first', () => {
+  it('opens as "Add connection" with every connection type, WebDAV first', () => {
     const dialog = renderForm();
     expect(within(dialog).getByRole('heading', { name: 'Add connection' })).toBeInTheDocument();
     const types = within(dialog).getByRole('radiogroup', { name: 'Connection type' });
@@ -50,7 +50,7 @@ describe('SourceForm: type and per-type fields', () => {
       within(types)
         .getAllByRole('radio')
         .map((r) => r.getAttribute('value')),
-    ).toEqual(['webdav', 'local_folder', 's3']);
+    ).toEqual(['webdav', 'local_folder', 's3', 'email']);
     expect(within(types).getByRole('radio', { name: /webdav/i })).toBeChecked();
   });
 

@@ -9,7 +9,7 @@ Readur stores document files in one of two places:
 
 Document metadata, OCR text, labels, users and settings are always in PostgreSQL, whichever backend holds the files. Both need backing up; see [Backup Strategies](./backup.md).
 
-WebDAV servers, local folders and S3 buckets can also be *sources* that Readur imports documents from. Sources are not storage backends: they are added per user in the web interface (**Sources**), and imported files are copied into the storage backend configured here. See the [Sources Guide](../sources-guide.md) and [Watch Folder](../WATCH_FOLDER.md).
+WebDAV servers, local folders, S3 buckets and mailboxes can also be *sources* that Readur imports documents from. Sources are not storage backends: they are added per user in the web interface (**Sources**), and imported files are copied into the storage backend configured here. See the [Sources Guide](../sources-guide.md) and [Watch Folder](../WATCH_FOLDER.md).
 
 ## Local Storage
 

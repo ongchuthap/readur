@@ -91,13 +91,13 @@ The search syntax gives you powerful control when you need it. Search for `tag:i
 
 ### Sources and Synchronization
 
-Readur can automatically import documents from external storage systems, saving you from manually uploading files. This feature works with WebDAV servers (like Nextcloud or ownCloud), local folders and network mounts, and S3-compatible storage services. The process is non-destructive, meaning your original files stay exactly where they are while Readur maintains its own searchable copies.
+Readur can automatically import documents from external storage systems, saving you from manually uploading files. This feature works with WebDAV servers (like Nextcloud or ownCloud), local folders and network mounts, S3-compatible storage services, and mailboxes. The process is non-destructive, meaning your original files stay exactly where they are while Readur maintains its own searchable copies.
 
 Sources sync on schedules you configure, and Readur monitors the health of these connections to alert you if something goes wrong. The system is smart about avoiding duplicate work - it only processes new or changed files during each sync, and it integrates seamlessly with OCR processing.
 
 #### Source Types You Can Use
 
-WebDAV sources connect to cloud storage services like Nextcloud, ownCloud, or any generic WebDAV server. This is useful when your organization stores documents in a shared cloud system. Local folder sources monitor directories on your server's filesystem or mounted network drives, perfect for traditional file server setups. S3 sources work with Amazon S3 or compatible services like MinIO and DigitalOcean Spaces, giving you cloud-scale document storage.
+WebDAV sources connect to cloud storage services like Nextcloud, ownCloud, or any generic WebDAV server. This is useful when your organization stores documents in a shared cloud system. Local folder sources monitor directories on your server's filesystem or mounted network drives, perfect for traditional file server setups. S3 sources work with Amazon S3 or compatible services like MinIO and DigitalOcean Spaces, giving you cloud-scale document storage. E-mail sources read a mailbox and import the files attached to its messages; see the [e-mail guide](email-guide.md).
 
 #### Setting Up a Source
 
@@ -390,7 +390,7 @@ Large file uploads can temporarily impact performance for other users. Consider 
 ### Explore Advanced Features
 
 - [🔗 Sources Guide](sources-guide.md)  
-  Set up WebDAV, Local Folder, and S3 synchronization
+  Set up WebDAV, Local Folder, S3 and e-mail synchronization
   
 - [🔎 Advanced Search](advanced-search.md)  
   Master search modes, syntax, and optimization

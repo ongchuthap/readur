@@ -115,6 +115,7 @@ async fn get_failure_stats(
             "webdav" => Some(ErrorSourceType::WebDAV),
             "s3" => Some(ErrorSourceType::S3),
             "local" => Some(ErrorSourceType::Local),
+            "email" => Some(ErrorSourceType::Email),
             _ => None,
         });
 
@@ -169,6 +170,7 @@ async fn get_retry_candidates(
             "webdav" => Some(ErrorSourceType::WebDAV),
             "s3" => Some(ErrorSourceType::S3),
             "local" => Some(ErrorSourceType::Local),
+            "email" => Some(ErrorSourceType::Email),
             _ => None,
         });
 
@@ -457,7 +459,7 @@ async fn resolve_source_failure(
         ("bearer_auth" = [])
     ),
     params(
-        ("source_type" = String, Path, description = "Source type (webdav, s3, local)"),
+        ("source_type" = String, Path, description = "Source type (webdav, s3, local, email)"),
         ("error_type" = Option<String>, Query, description = "Filter by error type"),
         ("severity" = Option<String>, Query, description = "Filter by severity"),
         ("include_resolved" = Option<bool>, Query, description = "Include resolved failures"),
@@ -489,6 +491,7 @@ async fn list_source_type_failures(
         "webdav" => ErrorSourceType::WebDAV,
         "s3" => ErrorSourceType::S3,
         "local" => ErrorSourceType::Local,
+        "email" => ErrorSourceType::Email,
         _ => return Err(StatusCode::BAD_REQUEST),
     };
 
@@ -517,7 +520,7 @@ async fn list_source_type_failures(
         ("bearer_auth" = [])
     ),
     params(
-        ("source_type" = String, Path, description = "Source type (webdav, s3, local)")
+        ("source_type" = String, Path, description = "Source type (webdav, s3, local, email)")
     ),
     responses(
         (status = 200, description = "Source scan failure statistics for specific type", body = SourceScanFailureStats),
@@ -541,6 +544,7 @@ async fn get_source_type_stats(
         "webdav" => ErrorSourceType::WebDAV,
         "s3" => ErrorSourceType::S3,
         "local" => ErrorSourceType::Local,
+        "email" => ErrorSourceType::Email,
         _ => return Err(StatusCode::BAD_REQUEST),
     };
 

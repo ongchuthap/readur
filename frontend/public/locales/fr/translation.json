@@ -2725,7 +2725,7 @@
         "status": "Statut",
         "type": "Type"
       },
-      "emptyBody": "Connectez un serveur WebDAV, un dossier local ou un stockage S3 et Readur importe les nouveaux fichiers tout seul.",
+      "emptyBody": "Connectez un serveur WebDAV, un dossier local, un stockage S3 ou une boîte mail et Readur importe les nouveaux fichiers tout seul.",
       "emptyTitle": "Aucune connexion pour l’instant",
       "label": "Connexions",
       "loadFailed": "Impossible de charger les connexions."
@@ -3132,7 +3132,8 @@
       "local_folder": "Dossier local",
       "s3": "S3",
       "unknown": "Inconnu",
-      "webdav": "WebDAV"
+      "webdav": "WebDAV",
+      "email": "Boîte mail"
     },
     "sync": {
       "bytes": "Données traitées",
@@ -4278,6 +4279,74 @@
       "size": "Taille",
       "file": "Fichier",
       "actions": "Actions"
+    }
+  },
+  "emailSource": {
+    "type": "Fichiers joints à vos e-mails (IMAP)",
+    "server": "Serveur de messagerie (IMAP)",
+    "host": "Serveur",
+    "port": "Port",
+    "encryption": "Chiffrement",
+    "tls": "TLS, en général port 993",
+    "starttls": "STARTTLS, en général port 143",
+    "none": "Aucun",
+    "noneTitle": "Votre mot de passe est envoyé en clair",
+    "noneHint": "N’importe qui sur le trajet peut le lire, ainsi que vos e-mails. À réserver à un serveur situé dans votre propre réseau.",
+    "appPasswordTitle": "Un mot de passe d’application peut être nécessaire",
+    "appPasswordHint": "Gmail, iCloud, Yahoo et Fastmail n’acceptent qu’un mot de passe créé pour une seule application. Vous le créez dans les paramètres de sécurité de votre compte de messagerie. Outlook.com et Microsoft 365 n’autorisent plus les mots de passe et ne fonctionnent donc pas ici.",
+    "what": "Que récupérer",
+    "folders": "Dossiers de messagerie",
+    "foldersHint": "Testez la connexion pour choisir parmi les dossiers de la boîte.",
+    "from": "Uniquement de ces expéditeurs",
+    "fromHint": "Une partie du nom ou de l’adresse. Laissez vide pour tout le monde.",
+    "subject": "Uniquement avec ces mots dans l’objet",
+    "subjectHint": "Un seul suffit. Les accents et les majuscules ne comptent pas.",
+    "subjectExample": "facture",
+    "files": "Uniquement les fichiers nommés",
+    "filesHint": "* remplace n’importe quel texte. Laissez vide pour tous les types acceptés par Readur.",
+    "exclude": "Jamais les fichiers nommés",
+    "age": "Remonter au début de (jours)",
+    "ageHint": "Les synchronisations suivantes continuent à partir de là. 0 lit toute la boîte.",
+    "minImage": "Plus petite image (Ko)",
+    "minImageHint": "Les plus petites sont surtout des icônes.",
+    "inline": "Prendre aussi les images du texte",
+    "inlineHint": "Surtout des logos et des signatures",
+    "after": "Ensuite",
+    "afterLabel": "Messages dont les fichiers ont été récupérés",
+    "nothing": "Ne rien changer",
+    "markRead": "Marquer comme lus",
+    "move": "Déplacer vers un dossier",
+    "moveTo": "Déplacer vers le dossier",
+    "moveToHint": "Un dossier qui existe déjà dans la boîte",
+    "neverDeleted": "Readur ne supprime jamais de messages.",
+    "scheduleHint": "Rechercher les nouveaux e-mails selon une planification",
+    "connected": "Connecté. Cochez maintenant les dossiers de messagerie à lire.",
+    "advice": "Vérifiez le serveur de messagerie, le mot de passe et les dossiers.",
+    "errors": {
+      "host": "Saisissez seulement le nom du serveur, par exemple imap.example.com",
+      "port": "Saisissez un port entre 1 et 65535",
+      "range": "Saisissez un nombre entier entre 0 et {{max}}",
+      "sameFolder": "Choisissez un dossier qui n’est pas lui-même lu",
+      "appPassword": "Ce fournisseur exige un mot de passe d’application. Créez-en un dans les paramètres de sécurité de votre compte.",
+      "passwordsOff": "Ce fournisseur ne permet plus aux programmes de se connecter avec un mot de passe. Readur ne peut donc pas lire cette boîte.",
+      "needsEncryption": "Le serveur n’accepte un mot de passe que sur une connexion chiffrée. Choisissez TLS ou STARTTLS.",
+      "wrongPassword": "Le nom d’utilisateur ou le mot de passe est incorrect. Si la validation en deux étapes est activée, il faut un mot de passe d’application.",
+      "keyChanged": "Le mot de passe enregistré n’est plus lisible. Saisissez-le à nouveau.",
+      "folderMissing": "Un dossier n’existe pas dans cette boîte. Choisissez parmi ceux qu’elle contient.",
+      "certificate": "Le certificat du serveur n’est pas approuvé, a expiré ou appartient à une autre adresse.",
+      "noStartTls": "Le serveur ne propose pas STARTTLS sur ce port. Essayez TLS sur le port 993.",
+      "tls": "La connexion chiffrée n’a pas pu être établie. Vérifiez le port et le chiffrement.",
+      "timeout": "Le serveur de messagerie n’a pas répondu. Vérifiez le port et le chiffrement.",
+      "unreachable": "Impossible de joindre le serveur de messagerie. Vérifiez son adresse et le port.",
+      "dropped": "La connexion au serveur de messagerie a été interrompue. Le reste sera lu la prochaine fois."
+    },
+    "metadata": {
+      "email_sender": "Expéditeur",
+      "email_address": "Adresse",
+      "email_subject": "Objet",
+      "email_date": "Envoyé",
+      "email_folder": "Dossier de messagerie",
+      "email_message_id": "ID du message"
     }
   }
 }

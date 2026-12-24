@@ -14,7 +14,7 @@ Readur has no backup command or backup API. Its state lives in a few places, and
 
 The database and the document files belong together: the database records where every file is stored, so restore them as a pair taken at (nearly) the same time.
 
-Treat the backups as sensitive. The database contains password hashes, API key hashes, source credentials (WebDAV, S3) and possibly the JWT signing key; the files are your documents.
+Treat the backups as sensitive. The database contains password hashes, API key hashes, source credentials (WebDAV, S3, e-mail) and possibly the JWT signing key; the files are your documents.
 
 ## Database
 

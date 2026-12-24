@@ -12,8 +12,8 @@ use super::source_sync::{SourceSyncService, SyncOutcome};
 use crate::{
     db::sources::{SyncCompletion, SYNC_CANCELLED_MESSAGE},
     models::{
-        LocalFolderSourceConfig, S3SourceConfig, Source, SourceStatus, SourceType,
-        WebDAVSourceConfig,
+        EmailSourceConfig, LocalFolderSourceConfig, S3SourceConfig, Source, SourceStatus,
+        SourceType, WebDAVSourceConfig,
     },
     services::sync_progress_tracker::SyncProgressTracker,
     services::webdav::SyncProgress,
@@ -289,6 +289,13 @@ impl SourceScheduler {
             }
             SourceType::S3 => {
                 let config: S3SourceConfig = serde_json::from_value(source.config.clone())?;
+                if !config.auto_sync {
+                    return Ok(false);
+                }
+                config.sync_interval_minutes
+            }
+            SourceType::Email => {
+                let config: EmailSourceConfig = serde_json::from_value(source.config.clone())?;
                 if !config.auto_sync {
                     return Ok(false);
                 }
@@ -679,6 +686,11 @@ impl SourceScheduler {
                     serde_json::from_value(source.config.clone()).map_err(|e| {
                         format!("Failed to parse Local Folder configuration JSON: {}", e)
                     })?;
+                Ok(())
+            }
+            SourceType::Email => {
+                let _config: EmailSourceConfig = serde_json::from_value(source.config.clone())
+                    .map_err(|e| format!("Failed to parse e-mail configuration JSON: {}", e))?;
                 Ok(())
             }
         }

@@ -60,6 +60,19 @@
   min-width: 0;
 }
 
+/* A mailbox may have a hundred folders. */
+.folderChoice {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--s-2) var(--s-4);
+  max-height: 240px;
+  padding: var(--s-3);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
 /* Align the Add button with the input, below the field label. */
 .addButton {
   margin-top: calc(var(--fs-sm) * 1.45 + var(--s-1));

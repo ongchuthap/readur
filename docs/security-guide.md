@@ -216,13 +216,14 @@ If your proxy adds its own copies of these headers, make sure they do not confli
 - **CSRF**: Authentication uses a bearer token in the `Authorization` header, which browsers do not attach to cross-site requests on their own, so no CSRF tokens are needed.
 - **SQL injection**: Database queries use bound parameters.
 - **Directory traversal**: Stored file names are generated, and file paths are checked to stay inside the storage directory. Local folder sources are restricted as described under [Role-Based Access Control](#role-based-access-control).
-- **Stored secrets in API responses**: Source responses never include WebDAV passwords or S3 secret keys (they report `has_password` / `has_secret_access_key` instead), and the settings response reports `has_webdav_password`.
+- **Stored secrets in API responses**: Source responses never include WebDAV and e-mail passwords or S3 secret keys (they report `has_password` / `has_secret_access_key` instead), and the settings response reports `has_webdav_password`.
+- **Stored secrets in the database**: The passwords of [e-mail sources](email-guide.md#the-password) are encrypted, with `SOURCE_SECRETS_KEY` when it is set and otherwise with a key kept in the same database. WebDAV passwords and S3 secret keys are stored as they are.
 
 ## Secrets Management
 
 ### Environment Variables
 
-Readur's secrets are `JWT_SECRET` (optional), `ADMIN_PASSWORD`, `DATABASE_URL` or `POSTGRES_PASSWORD`, `OIDC_CLIENT_SECRET`, `S3_SECRET_ACCESS_KEY` and `METRICS_TOKEN`. Keep them out of version control: put them in a `.env` file that is not committed, in Docker or Kubernetes secrets, or in a secret manager that injects them as environment variables. Variables set in the environment take precedence over `.env`.
+Readur's secrets are `JWT_SECRET` (optional), `ADMIN_PASSWORD`, `DATABASE_URL` or `POSTGRES_PASSWORD`, `OIDC_CLIENT_SECRET`, `S3_SECRET_ACCESS_KEY`, `SOURCE_SECRETS_KEY` and `METRICS_TOKEN`. Keep them out of version control: put them in a `.env` file that is not committed, in Docker or Kubernetes secrets, or in a secret manager that injects them as environment variables. Variables set in the environment take precedence over `.env`.
 
 With the Helm chart, the initial admin password (and an explicit `JWT_SECRET`, if you set one) live in a Secret; see [Helm Chart Values](configuration-reference.md#helm-chart-values).
 

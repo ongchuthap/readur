@@ -1,4 +1,5 @@
 pub mod documents;
+pub mod email;
 pub mod file_service;
 pub mod ingestion_error;
 pub mod knowledge;
@@ -21,6 +22,7 @@ pub mod saved_filters;
 pub mod search;
 pub mod settings;
 pub mod source_error_tracker;
+pub mod source_secrets;
 pub mod sources;
 pub mod sync_progress_tracker;
 pub mod user_watch_service;

@@ -113,7 +113,7 @@ Start here if you need to:
 
 ### Integration Options
 - **REST API**: Complete programmatic access
-- **Source Sync**: WebDAV, S3, local folders
+- **Source Sync**: WebDAV, S3, e-mail, local folders
 - **SSO/OIDC**: Enterprise authentication
 - **Webhooks**: Event-driven automation
 

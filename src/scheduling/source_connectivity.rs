@@ -7,8 +7,12 @@ use tracing::warn;
 
 use crate::{
     models::{source::WebDAVTestConnection, S3SourceConfig, Source, WebDAVSourceConfig},
-    services::{s3_service::S3Service, webdav::WebDAVConfig, webdav::WebDAVService},
+    services::{
+        email, s3_service::S3Service, source_secrets::decrypt_config, webdav::WebDAVConfig,
+        webdav::WebDAVService,
+    },
     utils::outbound::{categorize_connection_error, validate_outbound_url},
+    AppState,
 };
 
 pub(super) async fn check_webdav(source: &Source) -> Result<(), String> {
@@ -41,6 +45,27 @@ pub(super) async fn check_webdav(source: &Source) -> Result<(), String> {
 pub(super) async fn check_local_folder(_source: &Source) -> Result<(), String> {
     // Local folders are validated when they are configured and at sync time.
     Ok(())
+}
+
+pub(super) async fn check_email(source: &Source, state: &AppState) -> Result<(), String> {
+    let config = decrypt_config(
+        state,
+        source.user_id,
+        source.source_type,
+        source.config.clone(),
+    )
+    .await
+    .map_err(|e| {
+        warn!("Password of source {} could not be read: {}", source.id, e);
+        "The stored password could not be read".to_string()
+    })?;
+    let config = serde_json::from_value(config).map_err(|e| format!("Config parse error: {}", e))?;
+    let result = email::test_connection(&config).await;
+    if result.success {
+        Ok(())
+    } else {
+        Err(result.message)
+    }
 }
 
 /// Only the endpoint destination is checked; a full S3 request requires more

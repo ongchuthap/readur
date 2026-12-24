@@ -117,6 +117,14 @@ fn permitted_addrs(
     Ok(addrs)
 }
 
+/// Opens a connection to a user-configured server that does not speak http. As with
+/// [`FilteringResolver`], refused addresses are dropped from the lookup; when none remain the
+/// error is `PermissionDenied`.
+pub async fn connect_permitted(host: &str, port: u16) -> std::io::Result<tokio::net::TcpStream> {
+    let addrs = permitted_addrs(tokio::net::lookup_host((host, port)).await?)?;
+    tokio::net::TcpStream::connect(addrs.as_slice()).await
+}
+
 impl reqwest::dns::Resolve for FilteringResolver {
     fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
         let host = name.as_str().to_string();

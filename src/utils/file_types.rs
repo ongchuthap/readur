@@ -57,6 +57,28 @@ pub fn mime_type_of(extension: &str) -> &'static str {
         .map_or(UNKNOWN, |(_, mime)| mime)
 }
 
+/// Whether this extension, in lower case without its dot, is one of the types above.
+pub fn is_known(extension: &str) -> bool {
+    mime_type_of(extension) != UNKNOWN
+}
+
+/// The extension files of this MIME type usually have, for a file that came without one.
+pub fn extension_of(mime_type: &str) -> Option<&'static str> {
+    let mime_type = match mime_type {
+        "image/jpg" | "image/pjpeg" => "image/jpeg",
+        "text/xml" => "application/xml",
+        "application/x-pdf" => "application/pdf",
+        other => other,
+    };
+    if mime_type == "image/jpeg" {
+        return Some("jpg");
+    }
+    let mut known = READABLE.iter().chain(OTHERS);
+    known
+        .find(|(_, mime)| *mime == mime_type)
+        .map(|(ext, _)| *ext)
+}
+
 /// The extensions a person may upload: every known one, and those the server was told to import
 /// from watch folders.
 pub fn uploadable(imported: &[String]) -> Vec<String> {

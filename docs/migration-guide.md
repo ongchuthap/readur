@@ -170,7 +170,7 @@ Readur has no importer for other document management systems. Existing files com
 
 - **Upload** in the web interface or with `POST /api/documents` (see the [File Upload Guide](file-upload-guide.md)).
 - **Watch folder:** copy the files into `WATCH_FOLDER` (see [Watch Folder](WATCH_FOLDER.md)). Only extensions in `ALLOWED_FILE_TYPES` are imported.
-- **Sources:** let Readur sync a WebDAV share, a local folder or an S3 bucket (see the [Sources Guide](sources-guide.md)).
+- **Sources:** let Readur sync a WebDAV share, a local folder, an S3 bucket or a mailbox (see the [Sources Guide](sources-guide.md)).
 - **`batch_ingest`:** a developer tool in the source tree that imports a whole directory for one user: `cargo run --release --bin batch_ingest -- /path/to/files --user-id <UUID>` (add `--monitor` to follow progress). It reads the same environment as the server (see [CLI Tools](administration/cli-tools.md)).
 
 Metadata from another system (tags, folders, custom fields) is not imported. Labels can be created and assigned afterwards in the interface or through the API.

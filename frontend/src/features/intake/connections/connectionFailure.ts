@@ -1,4 +1,5 @@
 import i18n from 'i18next';
+import { EMAIL_FAILURES } from './emailFailure';
 import { humanizeFailureReason, type HumanFailure } from '../../../lib/failureReason';
 
 interface Pattern {
@@ -13,6 +14,7 @@ interface Pattern {
  * it means the sign-in was refused, so these are checked first.
  */
 const PATTERNS: readonly Pattern[] = [
+  ...Object.values(EMAIL_FAILURES),
   {
     test: /empty sync ratio|found no (new )?files/i,
     key: 'intake.connectionFailure.emptySyncs',
@@ -47,6 +49,11 @@ const PATTERNS: readonly Pattern[] = [
 
 /** The health check's advice texts, in plain words. Unknown advice is shown as the server wrote it. */
 const ADVICE: readonly Pattern[] = [
+  {
+    test: /check the mail server, the password/i,
+    key: 'emailSource.advice',
+    fallback: 'Check the mail server, the password and the folders.',
+  },
   {
     test: /check server url, credentials/i,
     key: 'intake.connectionAdvice.connectivity',

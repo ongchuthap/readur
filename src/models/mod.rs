@@ -4,6 +4,7 @@ pub mod api_key;
 pub mod arrivals;
 pub mod comment;
 pub mod document;
+pub mod email_source;
 pub mod knowledge;
 pub mod label;
 pub mod label_learning;
@@ -29,6 +30,7 @@ pub mod user;
 // Re-export commonly used types
 pub use arrivals::*;
 pub use document::*;
+pub use email_source::*;
 pub use ocr::*;
 pub use queue::*;
 pub use search::*;

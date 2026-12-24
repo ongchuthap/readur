@@ -29,17 +29,21 @@ pub async fn run(db: Database) {
         Err(e) => error!("Comparing of documents: {e:#}"),
     }
     loop {
-        let started = Instant::now();
-        let pause = match look(&db).await {
-            Ok(0) => IDLE,
-            // As long as it worked, so that it takes half a processor at most.
-            Ok(_) => started.elapsed().min(LONGEST_REST),
-            Err(e) => {
-                error!("Comparing of documents: {e:#}");
-                IDLE
-            }
-        };
-        tokio::time::sleep(pause).await;
+        tokio::time::sleep(turn(&db).await).await;
+    }
+}
+
+/// Looks at one batch and returns how long to rest.
+async fn turn(db: &Database) -> Duration {
+    let started = Instant::now();
+    match look(db).await {
+        Ok(0) => IDLE,
+        // As long as it worked, so that it takes half a processor at most.
+        Ok(_) => started.elapsed().min(LONGEST_REST),
+        Err(e) => {
+            error!("Comparing of documents: {e:#}");
+            IDLE
+        }
     }
 }
 

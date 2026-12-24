@@ -39,7 +39,7 @@ export function SourceDetailPanel({ source: current, isOpen, onOpenChange, onEdi
   const interval = syncIntervalMinutes(source);
   const next = nextSyncAt(source);
   const folders = listOf(source, 'watch_folders');
-  const extensions = listOf(source, 'file_extensions');
+  const extensions = listOf(source, source.source_type === 'email' ? 'file_patterns' : 'file_extensions');
   const busy = actions.pending !== null;
   const issues = validationIssues(source);
 

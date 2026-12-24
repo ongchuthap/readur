@@ -14,6 +14,17 @@ import {
   buildTestConnectionRequest,
 } from '../../../../services/sourceConnectionTest';
 
+import {
+  EMAIL_LISTS,
+  EMPTY_EMAIL,
+  emailFromConfig,
+  INBOX,
+  validateEmail,
+  type EmailErrors,
+  type EmailFormData,
+  type EmailListKey,
+} from '../../../../lib/emailForm';
+
 export type ServerType = 'nextcloud' | 'owncloud' | 'generic';
 export type AddressingStyle = 'auto' | 'path' | 'vhost';
 
@@ -37,6 +48,8 @@ export interface SourceFormData {
   endpoint_url: string;
   force_path_style: AddressingStyle;
   prefix: string;
+  /** A mailbox signs in with `username` and `password` as well. */
+  email: EmailFormData;
   // Common
   watch_folders: string[];
   file_extensions: string[];
@@ -62,6 +75,8 @@ export function defaultFolders(type: SourceType): string[] {
       return [];
     case 's3':
       return ['documents/'];
+    case 'email':
+      return [INBOX];
     case 'webdav':
     default:
       return ['/Documents'];
@@ -86,6 +101,7 @@ export function emptyForm(type: SourceType = 'webdav'): SourceFormData {
     endpoint_url: '',
     force_path_style: 'auto',
     prefix: '',
+    email: EMPTY_EMAIL,
     watch_folders: defaultFolders(type),
     file_extensions: [...DEFAULT_EXTENSIONS],
     auto_sync: false,
@@ -123,6 +139,7 @@ export function formFromSource(source: SourceResponse): SourceFormData {
     force_path_style:
       c.force_path_style === true ? 'path' : c.force_path_style === false ? 'vhost' : 'auto',
     prefix: str(c.prefix),
+    email: source.source_type === 'email' ? emailFromConfig(c) : EMPTY_EMAIL,
     watch_folders: list(c.watch_folders, ['/Documents']),
     file_extensions: list(c.file_extensions, [...DEFAULT_EXTENSIONS]),
     auto_sync: Boolean(c.auto_sync),
@@ -147,7 +164,9 @@ export function storedSecrets(source: SourceResponse | null | undefined): Stored
   const isSet = (flag: unknown, value: unknown) =>
     flag === true || (typeof value === 'string' && value.length > 0);
   return {
-    password: source.source_type === 'webdav' && isSet(c.has_password, c.password),
+    password:
+      (source.source_type === 'webdav' || source.source_type === 'email') &&
+      isSet(c.has_password, c.password),
     secretAccessKey:
       source.source_type === 's3' && isSet(c.has_secret_access_key, c.secret_access_key),
   };
@@ -192,6 +211,8 @@ export function canTestConnection(
   switch (f.source_type) {
     case 'webdav':
       return Boolean(f.server_url && f.username);
+    case 'email':
+      return Boolean(f.email.host && f.username && (f.password || stored.password));
     case 'local_folder':
       return f.watch_folders.length > 0;
     case 's3':
@@ -207,6 +228,7 @@ export type FieldKey =
   | 'name'
   | 'server_url'
   | 'username'
+  | 'password'
   | 'bucket_name'
   | 'access_key_id'
   | 'secret_access_key'
@@ -215,7 +237,7 @@ export type FieldKey =
 
 export type FormErrorCode = 'required' | 'nameTooLong' | 'url' | 'folderRequired' | 'interval';
 
-export type FormErrors = Partial<Record<FieldKey, FormErrorCode>>;
+export type FormErrors = Partial<Record<FieldKey, FormErrorCode>> & { email?: EmailErrors };
 
 /**
  * Mirrors the backend WebDAV URL check (src/services/webdav/config.rs, normalize_server_url):
@@ -251,6 +273,12 @@ export function validateForm(
     else if (!isValidServerUrl(f.server_url)) errors.server_url = 'url';
     if (!f.username.trim()) errors.username = 'required';
   }
+  if (f.source_type === 'email') {
+    if (!f.username.trim()) errors.username = 'required';
+    if (!f.password && !stored.password) errors.password = 'required';
+    const email = validateEmail(f.email, f.watch_folders);
+    if (Object.keys(email).length > 0) errors.email = email;
+  }
   if (f.source_type === 's3') {
     if (!f.bucket_name.trim()) errors.bucket_name = 'required';
     if (!f.access_key_id.trim()) errors.access_key_id = 'required';
@@ -275,21 +303,30 @@ export function normalizeExtension(value: string): string {
   return value.trim().replace(/^\.+/, '');
 }
 
-/** Text in the two list fields that was typed but not added to the list yet. */
-export interface TypedValues {
+/** Text in the list fields that was typed but not added to the list yet. */
+export interface TypedValues extends Record<EmailListKey, string> {
   watch_folders: string;
   file_extensions: string;
 }
 
-export const NOTHING_TYPED: TypedValues = { watch_folders: '', file_extensions: '' };
+export const NOTHING_TYPED: TypedValues = {
+  watch_folders: '',
+  file_extensions: '',
+  from_contains: '',
+  subject_contains: '',
+  file_patterns: '',
+  exclude_patterns: '',
+};
 
 const withValue = (items: string[], value: string) =>
   value && !items.includes(value) ? [...items, value] : items;
 
 /** The form with what was typed counted as added, as whoever presses Save means it. */
 export function withTyped(form: SourceFormData, typed: TypedValues): SourceFormData {
+  const lists = EMAIL_LISTS.map((key) => [key, withValue(form.email[key], typed[key].trim())]);
   return {
     ...form,
+    email: { ...form.email, ...Object.fromEntries(lists) },
     watch_folders: withValue(form.watch_folders, typed.watch_folders.trim()),
     file_extensions: withValue(form.file_extensions, normalizeExtension(typed.file_extensions)),
   };

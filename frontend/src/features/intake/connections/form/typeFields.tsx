@@ -26,7 +26,7 @@ export interface TypeFieldsProps {
 }
 
 /** Placeholder and hint for a secret field of a saved connection, whose value is never shown. */
-function useSecretHints(stored: StoredSecrets | undefined, isStored: boolean, storedText: string) {
+export function useSecretHints(stored: StoredSecrets | undefined, isStored: boolean, storedText: string) {
   const { t } = useTranslation();
   if (!stored) return {};
   return {

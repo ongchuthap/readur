@@ -71,6 +71,8 @@ export function sourceLocation(source: SourceResponse): string {
   switch (source.source_type) {
     case 'webdav':
       return typeof c.server_url === 'string' && c.server_url ? c.server_url : '—';
+    case 'email':
+      return typeof c.host === 'string' && c.host ? c.host : '—';
     case 's3': {
       const bucket = typeof c.bucket_name === 'string' ? c.bucket_name : '';
       const endpoint = typeof c.endpoint_url === 'string' && c.endpoint_url ? c.endpoint_url : '';
@@ -92,7 +94,7 @@ export function maskSecret(value: string, keep = 4): string {
 /** Auth summary with every secret masked: "alice, password set", "AKIA••••WXYZ", "—". */
 export function sourceAuth(source: SourceResponse, passwordSet: string): string {
   const c = configOf(source);
-  if (source.source_type === 'webdav') {
+  if (source.source_type === 'webdav' || source.source_type === 'email') {
     const user = typeof c.username === 'string' ? c.username : '';
     const hasPassword = c.has_password === true || (typeof c.password === 'string' && c.password.length > 0);
     return [user || '—', hasPassword ? passwordSet : null].filter(Boolean).join(', ');
@@ -119,7 +121,7 @@ export function nextSyncAt(source: SourceResponse, now: number = Date.now()): nu
   return Math.max(now, last + interval * 60_000);
 }
 
-export function listOf(source: SourceResponse, key: 'watch_folders' | 'file_extensions'): string[] {
+export function listOf(source: SourceResponse, key: 'watch_folders' | 'file_extensions' | 'file_patterns'): string[] {
   const value = configOf(source)[key];
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }

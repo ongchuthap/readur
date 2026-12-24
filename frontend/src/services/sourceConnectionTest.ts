@@ -6,7 +6,9 @@
  * secret, include its `source_id` so the server fills in the stored value.
  */
 
-type SourceType = 'webdav' | 'local_folder' | 's3'
+import { emailConfig, type EmailFormData } from '../lib/emailForm'
+
+type SourceType = 'webdav' | 'local_folder' | 's3' | 'email'
 
 /** The source form fields that make up a source configuration. */
 export interface SourceConfigForm {
@@ -24,6 +26,7 @@ export interface SourceConfigForm {
   endpoint_url: string
   force_path_style: 'auto' | 'path' | 'vhost'
   prefix: string
+  email: EmailFormData
   watch_folders: string[]
   file_extensions: string[]
   auto_sync: boolean
@@ -33,6 +36,7 @@ export interface SourceConfigForm {
 const SECRET_FIELDS: Partial<Record<SourceType, string>> = {
   webdav: 'password',
   s3: 'secret_access_key',
+  email: 'password',
 }
 
 /**
@@ -74,6 +78,15 @@ export const buildSourceConfig = (
           form.force_path_style === 'path' ? true : form.force_path_style === 'vhost' ? false : null,
         prefix: form.prefix,
         ...common,
+      }
+    case 'email':
+      return {
+        ...emailConfig(form.email),
+        username: form.username,
+        ...secret('password', form.password),
+        watch_folders: form.watch_folders,
+        auto_sync: form.auto_sync,
+        sync_interval_minutes: form.sync_interval_minutes,
       }
   }
 }

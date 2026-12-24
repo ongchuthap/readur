@@ -23,6 +23,10 @@ export type {
 export interface SourceCheckResponse {
   success: boolean
   message?: string
+  /** Names the reason a mailbox could not be read. */
+  code?: string | null
+  /** The folders of a mailbox. */
+  folders?: string[]
 }
 
 /** Config accepted by POST /sources/estimate (WebDAV only). */

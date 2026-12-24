@@ -5,7 +5,7 @@
  * source badge must not read as an action.
  */
 
-export type SourceKind = 'watch' | 'upload' | 'webdav' | 's3' | 'local' | 'local_folder';
+export type SourceKind = 'watch' | 'upload' | 'webdav' | 's3' | 'email' | 'local' | 'local_folder';
 
 export interface SourceHue {
   /** CSS custom property for the hue, e.g. `--src-4`. */

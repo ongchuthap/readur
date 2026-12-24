@@ -60,6 +60,8 @@ pub struct Seen {
 pub struct Known {
     pub directory: Directory,
     pub frequencies: Frequencies,
+    /// How many documents the archive has.
+    documents: i64,
 }
 
 impl Known {
@@ -88,8 +90,15 @@ impl Known {
         Ok(Self {
             directory: Directory::new(names.collect()),
             frequencies: Frequencies::new(people.iter().map(String::as_str)),
+            documents: documents(tx, user_id).await?,
         })
     }
+}
+
+async fn documents(tx: &mut Transaction<'_, Postgres>, user_id: Uuid) -> Result<i64> {
+    let count = "SELECT COUNT(*) FROM document_readings WHERE user_id = $1";
+    let count = sqlx::query_scalar(count).bind(user_id);
+    Ok(count.fetch_one(&mut **tx).await?)
 }
 
 /// Replaces what one source found in a document. `names` are objects with `kind`, `name`, `seen`
@@ -154,7 +163,12 @@ pub(in crate::db) async fn relink(
     tx: &mut Transaction<'_, Postgres>,
     document_id: Uuid,
     user_id: Uuid,
+    known: Option<&Known>,
 ) -> Result<()> {
+    let archive = match known {
+        Some(known) => known.documents,
+        None => documents(tx, user_id).await?,
+    };
     // Links made from the other end by a later document are kept: they are about this pair too.
     sqlx::query(
         "DELETE FROM document_links WHERE source_id = $1 AND origin = 'auto' AND NOT dismissed",
@@ -164,11 +178,11 @@ pub(in crate::db) async fn relink(
     .await?;
     sqlx::query(
         "WITH corpus AS (
-             SELECT COUNT(*)::float8 AS n FROM document_readings WHERE user_id = $2
+             SELECT $6::float8 AS n
          ), mine AS (
              SELECT kind, norm, name, party_id FROM document_entities
              WHERE document_id = $1 AND kind NOT IN ('phone', 'email')
-         ), shared AS (
+         ), shared AS MATERIALIZED (
              SELECT m.*, CASE WHEN m.party_id IS NULL
                  THEN (SELECT COUNT(*) FROM document_entities e
                        WHERE e.user_id = $2 AND e.kind = m.kind AND e.norm = m.norm)
@@ -211,6 +225,7 @@ pub(in crate::db) async fn relink(
     .bind(MAX_AUTO_LINKS)
     .bind(MAX_LINKED_NAMES)
     .bind(MAX_SHARING)
+    .bind(archive as f64)
     .execute(&mut **tx)
     .await?;
     Ok(())
@@ -409,11 +424,11 @@ impl Database {
             return Ok(());
         };
         parties::lock_records(&mut tx, user_id).await?;
+        let known = match known {
+            Some(known) => known,
+            None => Arc::new(Known::load(&mut tx, user_id).await?),
+        };
         if enabled(&mut tx, user_id).await? {
-            let known = match known {
-                Some(known) => known,
-                None => Arc::new(Known::load(&mut tx, user_id).await?),
-            };
             let directory = known.clone();
             let (reading, text, (by_rule, listed)) = tokio::task::spawn_blocking(move || {
                 let reading = reader::read(&text, &directory.directory);
@@ -451,7 +466,7 @@ impl Database {
             .execute(&mut *tx)
             .await?;
         }
-        relink(&mut tx, document_id, user_id).await?;
+        relink(&mut tx, document_id, user_id, Some(&*known)).await?;
         tx.commit().await?;
         Ok(())
     }

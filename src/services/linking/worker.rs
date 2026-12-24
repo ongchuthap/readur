@@ -28,6 +28,11 @@ pub async fn run(db: Database) {
             error!("Reading of names: {e:#}");
             None
         });
+        if pause.is_none() {
+            if let Err(e) = db.renew_networks().await {
+                error!("Who is linked with whom: {e:#}");
+            }
+        }
         tokio::time::sleep(pause.unwrap_or(IDLE)).await;
     }
 }

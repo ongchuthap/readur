@@ -53,7 +53,8 @@ fn edges(graph: &Graph, open: &impl Fn(Id) -> bool, proposed: bool) -> Vec<(Id, 
             *known = known.max(weight);
         }
     }
-    for pair in graph.often_together(open) {
+    let often = graph.often_together().iter();
+    for pair in often.filter(|p| open(p.a) && open(p.b)) {
         let weight = 1.0 / (1.0 + 1.0 / (1.0 + pair.together.strength));
         *weights.entry((pair.a, pair.b)).or_default() += weight;
     }

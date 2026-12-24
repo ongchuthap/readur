@@ -12,6 +12,7 @@ use uuid::Uuid;
 use super::directory::{Directory, KnownName};
 use super::reader::read;
 use super::relations::is_quoted;
+use super::stats::{trust, Trust};
 use super::text::norm;
 use crate::parties::catalogue::PartyKind;
 
@@ -135,6 +136,9 @@ fn names_and_relations_are_read_from_papers() {
 
     let mut tallies: BTreeMap<(&str, &str, &str), Tally> = BTreeMap::new();
     let mut rules: BTreeMap<&str, Tally> = BTreeMap::new();
+    // As if somebody had answered every question truly so far, and what is believed without one.
+    let mut answers: BTreeMap<&str, Tally> = BTreeMap::new();
+    let mut unasked = Tally::default();
     for paper in &library.documents {
         let plain = without_accents(&paper.clean);
         let forms = [
@@ -211,6 +215,14 @@ fn names_and_relations_are_read_from_papers() {
                     continue;
                 }
                 let right = relations.contains(&relation);
+                let answered = answers.entry(s.rule).or_default();
+                if trust(answered.right as u64, answered.wrong as u64) == Trust::Trusted {
+                    unasked.right += usize::from(right);
+                    unasked.wrong += usize::from(!right);
+                } else {
+                    answered.right += usize::from(right);
+                    answered.wrong += usize::from(!right);
+                }
                 if half == "tuned" {
                     let rule = rules.entry(s.rule).or_default();
                     rule.right += usize::from(right);
@@ -246,6 +258,11 @@ fn names_and_relations_are_read_from_papers() {
             t.missed
         );
     }
+    println!(
+        "relations believed without asking: {} right, {} wrong",
+        unasked.right, unasked.wrong
+    );
+    assert!(unasked.right > 0 && unasked.precision() >= 0.95);
     if verbose() {
         for (rule, t) in rules {
             println!("{rule:22} {:3} right {:3} wrong", t.right, t.wrong);

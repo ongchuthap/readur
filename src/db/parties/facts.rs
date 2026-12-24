@@ -5,6 +5,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use sqlx::{types::Json, FromRow, Postgres, Transaction};
 use uuid::Uuid;
 
+use super::super::linking::relation_fields;
 use super::super::Database;
 use super::{accounts, kind, MEMBERS};
 use crate::linking::stats::Trust;
@@ -266,28 +267,40 @@ impl Database {
         let trust = self.rule_trust(user_id).await?;
         let trusted = trust.iter().filter(|(_, trust)| **trust == Trust::Trusted);
         let trusted: Vec<&str> = trusted.map(|(rule, _)| rule.as_str()).collect();
+        // "Hưng's mother is Nhàn" and "Nhàn's child is Hưng" are one question.
+        let asked = "WITH asked AS (
+             SELECT id FROM (
+                 SELECT f.id, ROW_NUMBER() OVER (
+                     PARTITION BY CASE WHEN f.field = ANY($4) THEN stated_as(f.field, p.norm, f.norm)
+                                       ELSE f.id::text END
+                     ORDER BY f.note IS NULL, f.field = 'rel.child', f.created_at, f.id) AS turn
+                 FROM party_facts f JOIN parties own ON own.id = f.party_id
+                 JOIN parties p ON p.id = COALESCE(own.merged_into, own.id)
+                 WHERE f.user_id = $1 AND f.status = 'proposed' AND ($2::text IS NULL OR p.kind = $2)
+                   AND (f.rule_key IS NULL OR f.rule_key <> ALL($3))
+             ) proposed WHERE turn = 1)";
+        let relations = relation_fields();
+        let kind = only.map(PartyKind::as_str);
         let sql = format!(
-            "{SELECT} f.user_id = $1 AND f.status = 'proposed' AND ($3::text IS NULL OR p.kind = $3)
-               AND (f.rule_key IS NULL OR f.rule_key <> ALL($4))
-             ORDER BY p.norm, p.id, f.field, f.created_at LIMIT $2"
+            "{asked} {SELECT} f.id IN (SELECT id FROM asked)
+             ORDER BY p.norm, p.id, f.field, f.created_at LIMIT $5"
         );
         let facts = sqlx::query_as(sqlx::AssertSqlSafe(sql))
             .bind(user_id)
-            .bind(limit)
-            .bind(only.map(PartyKind::as_str))
+            .bind(kind)
             .bind(&trusted)
+            .bind(&relations)
+            .bind(limit)
             .fetch_all(&self.pool)
             .await?;
-        let total = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM party_facts f JOIN parties p ON p.id = f.party_id
-             WHERE f.user_id = $1 AND f.status = 'proposed' AND ($2::text IS NULL OR p.kind = $2)
-               AND (f.rule_key IS NULL OR f.rule_key <> ALL($3))",
-        )
-        .bind(user_id)
-        .bind(only.map(PartyKind::as_str))
-        .bind(&trusted)
-        .fetch_one(&self.pool)
-        .await?;
+        let total = format!("{asked} SELECT COUNT(*) FROM asked");
+        let total = sqlx::query_scalar(sqlx::AssertSqlSafe(total))
+            .bind(user_id)
+            .bind(kind)
+            .bind(&trusted)
+            .bind(&relations)
+            .fetch_one(&self.pool)
+            .await?;
         Ok((facts, total))
     }
 

@@ -677,3 +677,54 @@ async fn agents_can_ask_who_has_to_do_with_whom() {
         .await;
     assert_eq!(neither["isError"], json!(true), "{neither}");
 }
+
+#[tokio::test]
+async fn a_large_archive_asks_only_about_names_that_are_in_many_papers() {
+    let ctx = TestContext::new().await;
+    let me = Session::new(&ctx).await;
+    for name in ["a.pdf", "b.pdf", "c.pdf"] {
+        me.document(name, "Kính gửi ông Đoàn Minh Khải").await;
+    }
+    let asked = me.get("/api/parties/review").await;
+    assert_eq!(asked["mentions"][0]["name"], "Đoàn Minh Khải");
+    assert_eq!(asked["mention_total"], 1);
+
+    sqlx::query(
+        "INSERT INTO documents (filename, original_filename, file_path, file_size, mime_type, ocr_text, user_id)
+         SELECT n || '.pdf', n || '.pdf', '/nowhere', 1, 'application/pdf', 'Ghi chú', $1
+         FROM generate_series(1, 797) n",
+    )
+    .bind(me.user)
+    .execute(&ctx.state().db.pool)
+    .await
+    .unwrap();
+    let asked = me.get("/api/parties/review").await;
+    assert_eq!(asked["mention_total"], 0, "{asked}");
+}
+
+#[tokio::test]
+async fn what_two_papers_say_from_either_end_is_asked_once() {
+    let ctx = TestContext::new().await;
+    let me = Session::new(&ctx).await;
+    me.document(
+        "khai-sinh.pdf",
+        "GIẤY KHAI SINH\nHọ và tên: LÊ VĂN CƯỜNG\nHọ và tên người mẹ: TRẦN THỊ BÌNH",
+    )
+    .await;
+    me.document(
+        "ho-khau.pdf",
+        "SỔ HỘ KHẨU\nHọ và tên chủ hộ: TRẦN THỊ BÌNH\n\
+         1. Họ và tên: LÊ VĂN CƯỜNG\nQuan hệ với chủ hộ: Con",
+    )
+    .await;
+    me.settle("person", "Lê Văn Cường", "create", None).await;
+    me.settle("person", "Trần Thị Bình", "create", None).await;
+    let asked = me.get("/api/parties/review").await;
+    assert_eq!(asked["proposal_total"], 1, "{asked}");
+    let mother = &asked["proposals"][0];
+    assert_eq!(mother["field"], "rel.mother");
+    let answer = json!({ "fact_ids": [mother["id"]], "accept": true });
+    me.ok("POST", "/api/parties/facts/decide", answer).await;
+    let asked = me.get("/api/parties/review").await;
+    assert_eq!(asked["proposal_total"], 0, "{asked}");
+}

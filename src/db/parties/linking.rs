@@ -20,8 +20,10 @@ use crate::parties::matching::{self, Evidence, Verdict, Why};
 
 /// Records offered for a name that belongs to none.
 const MAX_CANDIDATES: usize = 4;
-/// Documents a name is in before it is asked about for that alone.
+/// Documents a name is in before it is asked about for that alone: this many, and in a large
+/// archive one of so many, as nobody answers thousands of questions.
 const MIN_DOCUMENTS: i64 = 3;
+const ONE_DOCUMENT_OF: i64 = 200;
 /// How alike two names are before one is offered for the other.
 const SIMILAR: f32 = 0.45;
 
@@ -642,7 +644,8 @@ impl Database {
              )
              SELECT kind, norm, name, document_count, ids, names, roles, numbers, tentative, why,
                     COUNT(*) OVER () AS total
-             FROM open WHERE $2::uuid IS NOT NULL OR ask OR document_count >= $5
+             FROM open WHERE $2::uuid IS NOT NULL OR ask OR document_count >= GREATEST(
+                 $5, (SELECT COUNT(*) FROM document_readings WHERE user_id = $1) / $6)
              -- Most is learned where yes and no are as likely.
              ORDER BY document_count * GREATEST(0.5, COALESCE(
                           -(likely * LN(likely) + (1 - likely) * LN(1 - likely)) / LN(2), 0)) DESC,
@@ -653,6 +656,7 @@ impl Database {
         .bind(limit)
         .bind(only.map(PartyKind::as_str))
         .bind(MIN_DOCUMENTS)
+        .bind(ONE_DOCUMENT_OF)
         .fetch_all(&self.pool)
         .await?;
         let total = rows.first().map_or(0, |r| r.total);

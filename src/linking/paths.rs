@@ -33,7 +33,7 @@ impl Roads {
                 road(relation.from, relation.to, cost);
             }
         }
-        for pair in graph.often_together(&open) {
+        for pair in graph.often_together() {
             let Together { strength, .. } = pair.together;
             road(pair.a, pair.b, 1.0 + 1.0 / (1.0 + strength));
         }

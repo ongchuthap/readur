@@ -44,7 +44,7 @@ When a document's text has been read, Readur looks in it for the ID numbers, tax
 | A person whose date of birth, address or company fits one record and no other of that name | Linked |
 | An organisation known by exactly this name | Linked |
 | An organisation printed with a valid tax code, on no record yet | A record is made and linked |
-| A person, or an organisation without a number | You are asked once, under **To decide**, when the name fits a record or is in three documents or more |
+| A person, or an organisation without a number | You are asked once, under **To decide**, when the name fits a record or is in three documents or more (in a large archive, in one of 200) |
 
 An account is a service and a number together: the same digits at two banks are two accounts. An account with an end date no longer links documents written after it.
 

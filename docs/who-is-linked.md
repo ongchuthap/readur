@@ -23,7 +23,7 @@ A name nobody has a record of appears on the diagrams as **tentative**: a name f
 | This is that record | The name joins the record; **separate** undoes it |
 | Not a name | It goes, and is not found again |
 
-The questions are under **To decide**. A name that is in one or two papers and fits nobody you know is not asked about; it waits on the diagram.
+The questions are under **To decide**. Not every name is asked about: one that fits a record is, and one that fits nobody you know once it is in three papers, or in a large archive in one paper of 200. The others wait on the diagram.
 
 ## Who is who
 

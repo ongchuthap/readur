@@ -487,9 +487,12 @@ pub(in crate::db) async fn keep_records(
     }
     // Those this document no longer needs, and those made for a name that joined another.
     sqlx::query(
-        "DELETE FROM parties p WHERE p.user_id = $2 AND p.tentative
-           AND (p.id = ANY($3) OR (p.kind, p.norm) IN (SELECT kind, norm FROM document_entities
-                                                       WHERE document_id = $1))
+        "DELETE FROM parties p
+         WHERE p.id IN (SELECT unnest($3::uuid[]) UNION
+                        SELECT t.id FROM document_entities e
+                        JOIN parties t ON t.kind = e.kind AND t.norm = e.norm AND t.user_id = $2 AND t.tentative
+                        WHERE e.document_id = $1)
+           AND p.user_id = $2 AND p.tentative
            AND NOT EXISTS (SELECT 1 FROM document_entities e WHERE e.party_id = p.id)",
     )
     .bind(document_id)

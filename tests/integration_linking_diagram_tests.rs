@@ -265,4 +265,11 @@ async fn a_family_is_read_from_its_papers_and_drawn_in_order() {
         ]
     );
     assert_eq!(family["couples"].as_array().unwrap().len(), 1);
+
+    // A record says no less than a name did.
+    me.settle("person", "Lê Quang Hưng", "create", None).await;
+    let family = me.get(&format!("/api/parties/{father}/family")).await;
+    let own = &family["rows"][1]["people"][0];
+    assert_eq!(own["party"]["tentative"], false);
+    assert_eq!(own["born"], "1976");
 }

@@ -332,7 +332,7 @@ impl Database {
             parties::replace_proposals(&mut tx, user_id, document_id, proposals).await?;
         }
         parties::settle_document(&mut tx, document_id, user_id, &job.text).await?;
-        linking::relink(&mut tx, document_id, user_id).await?;
+        linking::relink(&mut tx, document_id, user_id, None).await?;
         tx.commit().await?;
         // Not the ones somebody took off this document.
         let label_ids: Vec<Uuid> = sqlx::query_scalar(

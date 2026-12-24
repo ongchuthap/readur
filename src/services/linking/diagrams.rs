@@ -1,6 +1,7 @@
 //! Neighbours, families, connections and groups, from the graph of the whole archive.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
 
 use uuid::Uuid;
 
@@ -38,7 +39,7 @@ const MAX_NODES: usize = 40;
 const MAX_LEFT_OUT: usize = 10;
 const MAX_GENERATIONS: i32 = 3;
 
-async fn network(state: &AppState, user_id: Uuid) -> Result<Graph, ApiError> {
+async fn network(state: &AppState, user_id: Uuid) -> Result<Arc<Graph>, ApiError> {
     let network = state.db.load_network(user_id).await;
     network.map_err(|e| internal("load who is linked with whom", e))
 }
@@ -48,7 +49,7 @@ async fn network_of<const N: usize>(
     state: &AppState,
     user_id: Uuid,
     ids: [Uuid; N],
-) -> Result<(Graph, [Id; N]), ApiError> {
+) -> Result<(Arc<Graph>, [Id; N]), ApiError> {
     let mut parties = Vec::with_capacity(N);
     for id in ids {
         parties.push(party(state, user_id, id).await?.id);

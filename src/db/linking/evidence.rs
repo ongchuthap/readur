@@ -306,8 +306,8 @@ impl Database {
             .await?)
     }
 
-    /// Birth, death and sex of people as recorded, and for tentative records the birthday their
-    /// papers print: `(record, field, value)`.
+    /// Birth, death and sex of people as recorded, then the birthday their papers print when all
+    /// agree on the year: `(record, field, value)`.
     pub async fn life_facts(
         &self,
         user_id: Uuid,
@@ -322,12 +322,13 @@ impl Database {
              WHERE f.user_id = $1 AND COALESCE(p.merged_into, p.id) = ANY($2) AND f.status = 'accepted'
                AND f.field IN ('birth.date', 'death.date', 'gender')
              UNION ALL
-             SELECT party_id, 'birth.date', 1, NULL, MAX(value) FROM (
-                 SELECT e.party_id, COALESCE(e.found->'rule'->>'birth', e.found->'rule'->>'year') AS value
+             SELECT party, 'birth.date', 1, NULL, MAX(value) FROM (
+                 SELECT COALESCE(p.merged_into, p.id) AS party,
+                        COALESCE(e.found->'rule'->>'birth', e.found->'rule'->>'year') AS value
                  FROM document_entities e JOIN parties p ON p.id = e.party_id
-                 WHERE e.user_id = $1 AND e.party_id = ANY($2) AND p.tentative
+                 WHERE e.user_id = $1 AND COALESCE(p.merged_into, p.id) = ANY($2)
              ) printed
-             GROUP BY party_id HAVING COUNT(DISTINCT LEFT(value, 4)) = 1
+             GROUP BY party HAVING COUNT(DISTINCT LEFT(value, 4)) = 1
              ) known ORDER BY doubt, created_at",
         )
         .bind(user_id)

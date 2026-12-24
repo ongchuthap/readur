@@ -11,6 +11,7 @@ mod settling;
 
 pub(super) use decisions::{drop_repeated, join_tentative};
 pub use evidence::{FoundName, NamingDocument, StatedFact, WrittenText};
+pub(super) use network::relation_fields;
 pub(super) use reading::{relink, replace_source, Seen};
 pub use reading::{Batch, Known, READER_VERSION};
 pub(super) use settling::{contacts_held, contradicted, keep_records, likely_records, Kept, Paper};

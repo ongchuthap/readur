@@ -1,7 +1,8 @@
 //! Who is linked with whom in one archive: what is stated about them, and who is often seen
 //! together. Built from plain rows, so all of it can be worked out and tested without a database.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::OnceLock;
 
 use chrono::{Datelike, NaiveDate};
 use uuid::Uuid;
@@ -151,12 +152,18 @@ fn statement(relation: &Relation) -> (&str, Id, Id) {
     }
 }
 
-/// Each statement once: papers repeat it. The surest is kept, then the one with a period.
+/// Each statement once: papers repeat it. The surest is kept, then the one with a period, and
+/// "mother" before "parent". Who works for somebody is not also the other side of a contract.
 pub fn each_once(mut relations: Vec<Relation>) -> Vec<Relation> {
     relations.sort_by_key(|r| {
         let dated = r.start.is_some() || r.end.is_some();
-        (std::cmp::Reverse((r.standing, dated)), r.fact)
+        let vague = r.field == "rel.child";
+        (std::cmp::Reverse((r.standing, dated)), vague, r.fact)
     });
+    let pair = |r: &Relation| (r.from.min(r.to), r.from.max(r.to));
+    let works = relations.iter().filter(|r| r.field == "employment.org");
+    let works: HashSet<(Id, Id)> = works.map(pair).collect();
+    relations.retain(|r| r.field != SIGNED || !works.contains(&pair(r)));
     let mut said: HashMap<(String, Id, Id), Vec<Option<String>>> = HashMap::new();
     relations.retain(|r| {
         let (field, a, b) = statement(r);
@@ -228,7 +235,10 @@ pub struct Graph {
     /// Pairs that ever met, papers and sessions apart.
     pairs: [usize; 2],
     factorials: Factorials,
-    today: NaiveDate,
+    /// Worked out when first asked for.
+    often: OnceLock<Vec<Pair>>,
+    /// The day "recent" and "ended" are counted from.
+    pub today: NaiveDate,
 }
 
 /// Papers that are one event: copies of one paper, or papers with the same number and day.
@@ -338,6 +348,7 @@ impl Graph {
             in_kind,
             pairs: [0, 0],
             factorials: Factorials::up_to(most),
+            often: OnceLock::new(),
             today,
         };
         graph.pairs = graph.count_pairs();
@@ -482,12 +493,16 @@ impl Graph {
         }
     }
 
-    /// Every pair that meets too often for chance, of records that are wanted.
-    pub fn often_together(&self, wanted: impl Fn(Id) -> bool) -> Vec<Pair> {
+    /// Every pair that meets too often for chance.
+    pub fn often_together(&self) -> &[Pair] {
+        self.often.get_or_init(|| self.find_often_together())
+    }
+
+    fn find_often_together(&self) -> Vec<Pair> {
         let mut pairs = Vec::new();
         let mut met = vec![Together::default(); self.nodes.len()];
         let mut touched: Vec<Id> = Vec::new();
-        for a in (0..self.nodes.len()).filter(|a| wanted(*a)) {
+        for a in 0..self.nodes.len() {
             for event in &self.events_of[a] {
                 let event = &self.events[*event];
                 for b in event.parties.iter().copied().filter(|b| *b > a) {
@@ -500,7 +515,7 @@ impl Graph {
             touched.sort_unstable();
             for b in touched.drain(..) {
                 let mut together = std::mem::take(&mut met[b]);
-                if together.papers.max(together.sessions) >= 2 && wanted(b) {
+                if together.papers.max(together.sessions) >= 2 {
                     self.judge(a, b, &mut together);
                     if together.sure {
                         pairs.push(Pair { a, b, together });
@@ -605,7 +620,7 @@ mod tests {
     #[test]
     fn those_who_meet_often_are_linked_and_those_who_met_once_are_not() {
         let graph = graph(people(198), archive(), Vec::new());
-        let pairs = graph.often_together(|_| true);
+        let pairs = graph.often_together();
         assert_eq!(pairs.len(), 1);
         assert_eq!((pairs[0].a, pairs[0].b), (0, 1));
         let together = graph.together_with(0)[&1];
@@ -698,12 +713,16 @@ mod tests {
             from("2010", relation(0, "employment.org", 4)),
             from("2015", relation(0, "employment.org", 4)),
             relation(0, "employment.org", 4),
+            proposed(relation(6, "rel.child", 5)),
+            proposed(relation(5, "rel.father", 6)),
+            relation(2, SIGNED, 0),
         ]);
         let said: Vec<(Id, &str, Id)> = once
             .iter()
             .map(|r| (r.from, r.field.as_str(), r.to))
             .collect();
-        assert_eq!(said.len(), 5, "{said:?}");
+        assert_eq!(said.len(), 6, "{said:?}");
+        assert!(said.contains(&(5, "rel.father", 6)));
         assert!(said.contains(&(0, "rel.mother", 1)));
         assert_eq!(said.iter().filter(|s| s.2 == 4).count(), 2);
     }

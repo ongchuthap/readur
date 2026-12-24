@@ -62,6 +62,9 @@ use crate::{
         crate::routes::documents::bulk::delete_low_confidence_documents,
         crate::routes::documents::bulk::delete_failed_ocr_documents,
         crate::routes::documents::crud::get_user_duplicates,
+        crate::routes::likeness::get_similar_documents,
+        crate::routes::likeness::list_near_duplicates,
+        crate::routes::likeness::decide_near_duplicate,
         // Labels endpoints
         crate::routes::labels::get_labels,
         crate::routes::labels::create_label,

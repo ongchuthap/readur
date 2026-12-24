@@ -466,6 +466,9 @@ Administrators see and manage every user's documents; regular users only their o
 | `GET /api/documents/{id}/debug` | user | Processing details for troubleshooting a document |
 | `GET /api/documents/{id}/validate` | user | Check that the stored file and the database record agree |
 | `GET /api/documents/duplicates` | user | Groups of documents with identical content (`limit`, `offset`) |
+| `GET /api/documents/duplicates/near` | user | Pairs of documents that [may be one paper stored twice](similar-documents.md) and nobody decided on: `pairs` with `first`, `second` and `likeness` (0 to 1), `total`, and how many documents are `pending`. `limit` (1 to 100, default 25) and `offset` |
+| `PUT /api/documents/duplicates/near` | user | Say what a pair is: `{"first_id", "second_id", "decision"}` with `decision` `same` or `different`. It is not listed again, and nothing is deleted |
+| `GET /api/documents/{id}/similar` | user | The ten documents most like it (`similar`), those that may be the same paper (`same_paper`), and whether it has been compared yet (`ready`) |
 | `GET /api/documents/failed` | user | Documents that failed processing (`limit`, `offset`, `stage`, `reason`) |
 | `GET /api/documents/failed/ocr` | user | Documents whose OCR failed, with failure details (`limit`, `offset`) |
 | `GET /api/documents/failed/{id}/view` | user | The file of a failed document, for display |

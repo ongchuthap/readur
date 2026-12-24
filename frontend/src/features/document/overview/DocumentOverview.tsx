@@ -2,10 +2,11 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { apiErrorMessage, groupService, knowledgeService } from '../../../services/api';
-import type { DocumentKnowledge, DocumentLink, DocumentProfile } from '../../../types/generated';
+import type { DocumentKnowledge, DocumentLink, DocumentProfile, SimilarDocuments } from '../../../types/generated';
 import { Button, Card, Facts, IconButton, Notice, Skeleton, StatusMark, TruncatedText, useToast } from '../../../ui';
 import { AutoFixHigh, Close, CreateNewFolder, Edit, Add } from '../../../ui/icons';
 import { AddToGroupDialog, flattenGroups, notifyGroupsChanged, useGroups } from '../../groups';
+import { SimilarList } from '../../likeness';
 import { DocumentParties, WikiText } from '../../parties';
 import { useDocumentDrawer } from '../drawer/DocumentDrawerContext';
 import { EditDetailsDialog } from './EditDetailsDialog';
@@ -17,10 +18,12 @@ export interface DocumentOverviewProps {
   state: UseKnowledgeResult;
   /** The document has a new name. */
   onRenamed: (name: string) => void;
+  /** Documents like this one, once they are known. */
+  similar?: SimilarDocuments | null;
 }
 
 /** What a document is about: summary, metadata, linked documents, groups and names it mentions. */
-export function DocumentOverview({ state, onRenamed }: DocumentOverviewProps) {
+export function DocumentOverview({ state, onRenamed, similar = null }: DocumentOverviewProps) {
   const { t } = useTranslation();
   const { knowledge } = state;
   if (!knowledge) {
@@ -38,10 +41,10 @@ export function DocumentOverview({ state, onRenamed }: DocumentOverviewProps) {
       <Skeleton lines={6} label={t('shell.loading', 'Loading')} />
     );
   }
-  return <Loaded knowledge={knowledge} state={state} onRenamed={onRenamed} />;
+  return <Loaded knowledge={knowledge} state={state} onRenamed={onRenamed} similar={similar} />;
 }
 
-function Loaded({ knowledge, state, onRenamed }: DocumentOverviewProps & { knowledge: DocumentKnowledge }) {
+function Loaded({ knowledge, state, onRenamed, similar = null }: DocumentOverviewProps & { knowledge: DocumentKnowledge }) {
   const { t } = useTranslation();
   const { profile } = knowledge;
   // People and organisations have a section of their own.
@@ -51,6 +54,7 @@ function Loaded({ knowledge, state, onRenamed }: DocumentOverviewProps & { knowl
       <About knowledge={knowledge} state={state} onRenamed={onRenamed} />
       <DocumentParties documentId={profile.document_id} version={profile.analyzed_at} />
       <Links knowledge={knowledge} state={state} />
+      <SimilarList found={similar} />
       <Groups knowledge={knowledge} refresh={state.refresh} />
       {entities.length > 0 ? (
         <Facts

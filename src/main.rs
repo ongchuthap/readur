@@ -571,6 +571,9 @@ async fn main() -> anyhow::Result<()> {
     background_runtime.spawn(readur::services::linking::worker::run(
         background_state.db.clone(),
     ));
+    background_runtime.spawn(readur::services::likeness::worker::run(
+        background_state.db.clone(),
+    ));
     background_runtime.spawn(readur::services::label_learning::worker::run(
         background_state.db.clone(),
     ));

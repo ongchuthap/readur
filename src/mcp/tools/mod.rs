@@ -7,6 +7,7 @@ pub mod groups;
 pub mod knowledge;
 pub mod label_learning;
 pub mod labels;
+pub mod likeness;
 pub mod linking;
 pub mod parties;
 pub mod photos;

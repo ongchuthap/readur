@@ -71,6 +71,8 @@ readur-cli party create person "Nguyễn Văn An" --fact birth.date=12/3/1948
 | `link`, `unlink` | Link two documents, or remove a link |
 | `group` | `list`, `create`, `update`, `delete`, `add`, `remove` ([groups](../ai-analysis.md#groups)) |
 | `filter` | `list`, `open`, `save`, `rename`, `delete`: [saved filters](../advanced-search.md#saved-filters), which fill themselves |
+| `similar` | The documents most like one |
+| `duplicate` | `list`, `near`, `same`, `different`: exact copies, and [papers that may be stored twice](../similar-documents.md) |
 | `labels` | List labels |
 | `label` | `suggest`, `accept`, `refuse`, `status`, `learn`, `mode`: [labels learned from yours](../labels-and-organization.md#labels-readur-learns) |
 | `party` | [People and organisations](../people-and-organisations.md): `list`, `show`, `create`, `add-fact`, `services`, `recognise` and `accounts` for online accounts, `of` and `link` for documents, `review`, `settle`, `accept`, `reject`, `merge`, `dates`, `import`, `export` and more |

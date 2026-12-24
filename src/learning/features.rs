@@ -128,19 +128,36 @@ const STEPS: f32 = 20.0;
 /// A document with next to no known words must not pass for a strong case of the few it has.
 const LEAST_LENGTH: f32 = 15.0;
 
+fn rarity(having: u32, documents: u32) -> f32 {
+    ((1.0 + documents as f32) / (1.0 + having as f32)).ln() + 1.0
+}
+
 impl Rarity {
     pub fn of(documents: &[Sparse]) -> Self {
         let mut having = vec![0u32; BUCKETS];
         for (at, _) in documents.iter().flatten() {
             having[*at as usize] += 1;
         }
-        let all = documents.len() as f32;
+        Self::from_counts(having.into_iter(), documents.len() as u32)
+    }
+
+    /// From the number of documents each word is in, of `documents` in all.
+    pub fn from_counts(having: impl Iterator<Item = u32>, documents: u32) -> Self {
         let step = |n: u32| match n {
             0 | 1 => 0,
-            n => ((((1.0 + all) / (1.0 + n as f32)).ln() + 1.0) * STEPS).round() as u8,
+            n => (rarity(n, documents) * STEPS).round() as u8,
         };
         Self {
-            steps: having.into_iter().map(step).collect(),
+            steps: having.map(step).collect(),
+        }
+    }
+
+    /// How telling a word is when choosing what to keep of a new document: one that no other
+    /// document has may be in the next.
+    pub fn at_first(&self, at: u32) -> f32 {
+        match self.steps[at as usize] {
+            0 => 5.0,
+            step => f32::from(step) / STEPS,
         }
     }
 

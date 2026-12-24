@@ -98,6 +98,9 @@ Every tool acts as the user who owns the key and sees exactly what that user see
 | `list_documents` | List documents, newest first, with optional MIME type and OCR status filters (paginated) |
 | `get_document` | Metadata for one document: filename, size, type, OCR status |
 | `get_document_ocr_text` | The extracted text of a document, in pages (`offset` / `max_chars`) so large documents don't overflow the assistant's context |
+| `find_similar_documents` | The documents most like one, and those that may be the [same paper](similar-documents.md) |
+| `list_near_duplicates` | Pairs of documents that may be one paper stored twice |
+| `decide_near_duplicate` | Remember that a pair is the same paper, or two; nothing is deleted |
 | `upload_document` | Upload a file (base64-encoded), optionally with labels; it is queued for OCR |
 | `retry_document_ocr` | Queue OCR again for a document |
 | `cancel_document_ocr` | Cancel a document's queued or running OCR; it can be queued again with `retry_document_ocr` |

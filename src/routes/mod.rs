@@ -9,6 +9,7 @@ pub mod ignored_files;
 pub mod knowledge;
 pub mod label_learning;
 pub mod labels;
+pub mod likeness;
 pub mod linking;
 pub mod map;
 pub mod metrics;

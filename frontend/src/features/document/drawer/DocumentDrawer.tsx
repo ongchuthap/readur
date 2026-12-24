@@ -24,6 +24,7 @@ import { DeleteDocumentDialog, ProcessedImageDialog } from '../DocumentDialogs';
 import { saveBlob } from '../download';
 import { fileKind, isOcrActive } from '../format';
 import { useDocument } from '../hooks/useDocument';
+import { SamePaperNotice, useSimilar } from '../../likeness';
 import { useDocumentLabels } from '../hooks/useDocumentLabels';
 import { useOcrText } from '../hooks/useOcrText';
 import { useRetryHistory } from '../hooks/useRetryHistory';
@@ -173,6 +174,9 @@ function DocumentBody({
     labels.reload();
     void knowledge.refresh();
   });
+  // Its text or its details are new.
+  const version = `${doc?.ocr_status ?? ''}:${knowledge.knowledge?.profile.analyzed_at ?? ''}`;
+  const similar = useSimilar(id, version);
   const comments = useComments(id, { poll: tab === 'comments' });
 
   const [retrying, setRetrying] = useState(false);
@@ -355,10 +359,19 @@ function DocumentBody({
       <DrawerHead document={doc} ocr={ocr} sourceName={sourceName} />
       <DrawerLabels
         documentId={doc.id}
-        version={`${doc.ocr_status}:${knowledge.knowledge?.profile.analyzed_at ?? ''}`}
+        version={version}
         labels={labels}
         tags={doc.tags ?? []}
         onSave={(next) => void saveLabels(next)}
+      />
+
+      <SamePaperNotice
+        document={doc}
+        similar={similar}
+        onDeleted={(deleted) => {
+          list?.onDeleted?.(deleted);
+          if (deleted === doc.id) onClose();
+        }}
       />
 
       <section
@@ -423,7 +436,7 @@ function DocumentBody({
           />
         </TabPanel>
         <TabPanel id="overview" className={styles.panel}>
-          <DocumentOverview state={knowledge} onRenamed={renamed} />
+          <DocumentOverview state={knowledge} onRenamed={renamed} similar={similar.found} />
         </TabPanel>
         <TabPanel id="details" className={styles.panel}>
           <DocumentDetails

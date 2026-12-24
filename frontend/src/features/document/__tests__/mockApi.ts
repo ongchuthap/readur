@@ -42,6 +42,8 @@ export function createApiMock() {
       getDocumentLabels: vi.fn(),
       bulkAssign: vi.fn(),
     },
+    labelLearningService: { suggestions: vi.fn(), refuse: vi.fn() },
+    likenessService: { similar: vi.fn(), pairs: vi.fn(), decide: vi.fn() },
     sourcesService: {
       list: vi.fn(),
     },
@@ -93,6 +95,8 @@ export function primeApi(m: ApiMock) {
   m.labelService.list.mockResolvedValue({ data: [] });
   m.labelService.getDocumentLabels.mockResolvedValue({ data: [] });
   m.labelService.bulkAssign.mockResolvedValue({ data: {} });
+  m.labelLearningService.suggestions.mockResolvedValue({ data: { document_id: 'doc-1', mode: 'suggest', suggestions: [] } });
+  m.likenessService.similar.mockResolvedValue({ data: { ready: true, similar: [], same_paper: [] } });
   m.sharedLinksService.listByDocument.mockResolvedValue({ data: [] });
   m.sourcesService.list.mockResolvedValue({ data: [] });
   m.knowledgeService.get.mockRejectedValue(new Error('none'));

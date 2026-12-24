@@ -5,6 +5,7 @@ import { documentService } from '../../../services/api';
 import { formatBytes, formatDateTime, shortHash } from '../shared/format';
 import { Notice, sharedStyles } from '../shared/parts';
 import { useLoader } from '../shared/useLoader';
+import { NearDuplicatesList } from '../../likeness';
 import { useDocumentDrawer } from '../../document/drawer/DocumentDrawerContext';
 import { DOCUMENTS_CHANGED_EVENT } from '../../shell/documentEvents';
 
@@ -166,6 +167,7 @@ export function DuplicatesPanel() {
       {total > pageSize ? (
         <Pagination page={page} pageSize={pageSize} total={total} onChange={(p, size) => { setPage(p); setPageSize(size); }} />
       ) : null}
+      <NearDuplicatesList />
     </div>
   );
 }

@@ -87,7 +87,11 @@ fn number(plain: &str) -> String {
         .map(digit)
         .collect();
     let bare = kept.trim_end_matches(['d', 'v', 'n']);
-    if bare.is_empty() { kept } else { bare.to_string() }
+    if bare.is_empty() {
+        kept
+    } else {
+        bare.to_string()
+    }
 }
 
 /// Digits and letters recognition takes for each other.
@@ -121,7 +125,11 @@ fn changes(a: &[char], b: &[char], most: usize) -> usize {
 /// Whether one word may be the other read wrong.
 fn slip(a: &str, b: &str) -> bool {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
-    let (short, long) = if a.len() <= b.len() { (&a, &b) } else { (&b, &a) };
+    let (short, long) = if a.len() <= b.len() {
+        (&a, &b)
+    } else {
+        (&b, &a)
+    };
     if short.len() == long.len() {
         let differ = short.iter().zip(long).filter(|(x, y)| x != y);
         let alike = differ.clone().all(|(x, y)| alike(*x, *y));
@@ -136,7 +144,10 @@ fn slip(a: &str, b: &str) -> bool {
         return short.len() >= 4 && short.len() < long.len() && within(short, long);
     }
     // Two words that ran together.
-    if short.len() >= 3 && long.len() > short.len() && long.windows(short.len()).any(|w| w == *short) {
+    if short.len() >= 3
+        && long.len() > short.len()
+        && long.windows(short.len()).any(|w| w == *short)
+    {
         return true;
     }
     let most = match short.len() {
@@ -210,7 +221,13 @@ fn chance(expected: f32) -> usize {
 pub fn same_paper(a: &[Word], b: &[Word], numbers: [Option<&str>; 2]) -> Option<f32> {
     let part = |words: &[Word], numbers: bool| -> Vec<String> {
         let wanted = words.iter().filter(|w| w.is_number() == numbers);
-        let form = |w: &Word| if numbers { number(&w.plain) } else { w.plain.clone() };
+        let form = |w: &Word| {
+            if numbers {
+                number(&w.plain)
+            } else {
+                w.plain.clone()
+            }
+        };
         wanted.map(form).collect()
     };
     let (words_a, words_b) = (part(a, false), part(b, false));
@@ -239,11 +256,82 @@ pub fn same_paper(a: &[Word], b: &[Word], numbers: [Option<&str>; 2]) -> Option<
     {
         return None;
     }
-    if let [Some(a), Some(b)] = numbers.map(|n| n.map(|n| number(&crate::utils::accents::plain_words(n)))) {
+    if let [Some(a), Some(b)] =
+        numbers.map(|n| n.map(|n| number(&crate::utils::accents::plain_words(n))))
+    {
         // Not even for a slip: decisions 125 and 126 are often two of one day and one text.
         if a != b {
             return None;
         }
     }
     Some(of_longer)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::learning::words::words;
+
+    const DECISION: &str = "ỦY BAN NHÂN DÂN TỈNH SÔNG LAM. Số: 125/QĐ-UBND, ngày 03 tháng 04 năm \
+        2026. QUYẾT ĐỊNH về việc khen thưởng thành tích xuất sắc. Căn cứ Luật Tổ chức chính quyền \
+        địa phương; theo đề nghị của Chánh Văn phòng. Điều 1. Tặng Bằng khen cho ông Trần Đức Hải \
+        kèm theo tiền thưởng 1.250.000 đồng. Điều 2. Quyết định này có hiệu lực kể từ ngày ký. \
+        Điều 3. Các đơn vị liên quan chịu trách nhiệm thi hành quyết định này.";
+
+    fn same(a: &str, b: &str) -> bool {
+        same_paper(&words(a, MAX_WORDS), &words(b, MAX_WORDS), [None, None]).is_some()
+    }
+
+    fn changed(changes: &[(&str, &str)]) -> String {
+        let replace = |text: String, (from, to): &(&str, &str)| {
+            assert!(text.contains(from), "{from}");
+            text.replace(from, to)
+        };
+        changes.iter().fold(DECISION.to_string(), replace)
+    }
+
+    #[test]
+    fn a_reading_with_mistakes_is_the_same_paper() {
+        let scan = changed(&[
+            ("NHÂN DÂN", "NHAN DÀN"),
+            ("thưởng thành", "thưởngthành"),
+            ("Căn cứ", "Căn eứ"),
+            ("Chánh", "Chánb"),
+            ("trách nhiệm", "trách nhlệm"),
+            ("1.250.000", "1.250.00O"),
+            ("liên quan", "liên quan TT"),
+        ]);
+        assert!(same(DECISION, DECISION) && same(DECISION, &scan) && same(&scan, DECISION));
+        let print = |text| print(&words(text, MAX_WORDS)).unwrap();
+        let (a, b) = (print(DECISION), print(&scan));
+        assert!(a.bands.iter().any(|band| b.bands.contains(band)));
+        assert_eq!(shared(&a.marks, &b.marks), 1.0);
+    }
+
+    #[test]
+    fn another_number_amount_or_name_is_another_paper() {
+        for other in [
+            changed(&[("125/QĐ", "126/QĐ")]),
+            changed(&[("1.250.000", "2.310.500")]),
+            changed(&[("ngày 03", "ngày 08")]),
+            changed(&[("Trần Đức Hải", "Phạm Thu Hương")]),
+        ] {
+            assert!(!same(DECISION, &other), "{other}");
+        }
+    }
+
+    #[test]
+    fn a_part_of_a_paper_is_not_the_paper() {
+        let longer = format!(
+            "{DECISION} {}",
+            "Phụ lục kèm theo danh sách đơn vị ".repeat(20)
+        );
+        assert!(!same(DECISION, &longer));
+    }
+
+    #[test]
+    fn short_and_unreadable_texts_take_no_part() {
+        assert_eq!(print(&words("Số 12, ngày 3 tháng 4", MAX_WORDS)), None);
+        assert_eq!(print(&words(&"x q hoa ".repeat(50), MAX_WORDS)), None);
+    }
 }

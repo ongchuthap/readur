@@ -3,6 +3,7 @@ pub mod file_service;
 pub mod ingestion_error;
 pub mod knowledge;
 pub mod label_learning;
+pub mod likeness;
 pub mod linking;
 pub mod local_folder_service;
 pub mod map;

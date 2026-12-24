@@ -228,7 +228,7 @@ impl TestContext {
             300, // Default 300s OCR timeout for tests
         ));
 
-        let max_body_size = config.max_file_size_mb as usize * 1024 * 1024;
+        let max_body_size = crate::routes::documents::upload_body_limit(config.max_file_size_mb);
         let state = Arc::new(AppState {
             db,
             config,

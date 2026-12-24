@@ -41,11 +41,11 @@ pub async fn upload_document(
     mut multipart: Multipart,
 ) -> Result<Json<DocumentUploadResponse>, DocumentError> {
     let mut form = UploadForm::default();
-    while let Some(field) = multipart.next_field().await.map_err(|e| {
-        let error_msg = format!("Failed to get multipart field: {}", e);
-        error!("{}", error_msg);
-        DocumentError::BadRequest(error_msg)
-    })? {
+    while let Some(field) = multipart
+        .next_field()
+        .await
+        .map_err(|e| unreadable_upload("get multipart field", e))?
+    {
         form.add_field(field).await?;
     }
     let response =
@@ -201,12 +201,31 @@ async fn read_file_field(
         .content_type()
         .unwrap_or("application/octet-stream")
         .to_string();
-    let data = field.bytes().await.map_err(|e| {
-        let error_msg = format!("Failed to read file data: {}", e);
-        error!("{}", error_msg);
-        DocumentError::BadRequest(error_msg)
-    })?;
+    let data = field
+        .bytes()
+        .await
+        .map_err(|e| unreadable_upload("read file data", e))?;
     Ok((filename, content_type, data.to_vec()))
+}
+
+/// The error for an upload whose body could not be read: too large for the
+/// server ([`upload_body_limit`]), or malformed or cut off.
+fn unreadable_upload(what: &str, e: axum::extract::multipart::MultipartError) -> DocumentError {
+    if e.status() == axum::http::StatusCode::PAYLOAD_TOO_LARGE {
+        let error_msg = "The file is larger than this server accepts (MAX_FILE_SIZE_MB)";
+        warn!("Upload refused: {}", error_msg);
+        return DocumentError::PayloadTooLarge(error_msg.to_string());
+    }
+    let error_msg = format!("Failed to {}: {}", what, e);
+    error!("{}", error_msg);
+    DocumentError::BadRequest(error_msg)
+}
+
+/// The largest request body to accept when files may have `max_file_size_mb`:
+/// an upload is a little longer than its file, and one just over the limit
+/// should be read far enough for the answer to name the file and its size.
+pub fn upload_body_limit(max_file_size_mb: u64) -> usize {
+    (max_file_size_mb as usize + 1) * 1024 * 1024
 }
 
 /// A trimmed OCR language that tesseract has data for; `None` for a blank

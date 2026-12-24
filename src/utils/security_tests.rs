@@ -112,12 +112,13 @@ fn test_validate_filename() {
     assert!(validate_filename("document.pdf").is_ok());
     assert!(validate_filename("my-file_2023.docx").is_ok());
     assert!(validate_filename("report (final).txt").is_ok());
+    assert!(validate_filename("con.jpg").is_ok());
+    assert!(validate_filename("nul.txt").is_ok());
 
     // Invalid filenames
     assert!(validate_filename("").is_err());
     assert!(validate_filename("../etc/passwd").is_err());
     assert!(validate_filename("file\0name.txt").is_err());
-    assert!(validate_filename("con.txt").is_err());
     assert!(validate_filename("file/name.txt").is_err());
 }
 

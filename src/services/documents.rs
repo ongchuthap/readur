@@ -446,7 +446,7 @@ async fn finish_new_upload(
 }
 
 /// Rejects an upload filename that no storage backend should accept
-/// (control characters, path separators, reserved names, ...), so every
+/// (control characters, path separators, too long, ...), so every
 /// backend gets the same check, not only local storage.
 fn check_upload_filename(filename: &str) -> Result<(), DocumentError> {
     crate::utils::security::validate_filename(filename)

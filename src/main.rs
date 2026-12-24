@@ -645,7 +645,7 @@ async fn main() -> anyhow::Result<()> {
                 .fallback(ServeFile::new(&index_file)),
         )
         .layer(DefaultBodyLimit::max(
-            config.max_file_size_mb as usize * 1024 * 1024,
+            readur::routes::documents::upload_body_limit(config.max_file_size_mb),
         ))
         .layer(readur::http_security::cors_layer(&config))
         .with_state(web_state.clone());

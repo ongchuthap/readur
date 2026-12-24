@@ -164,10 +164,10 @@ mod tests {
         result.unwrap();
     }
 
-    /// Test that error messages are helpful for oversized files
+    /// The answer to a file over the limit says so, however far over it is
     #[tokio::test]
     async fn test_oversized_file_error_handling() {
-        let config = TestConfigBuilder::default().with_max_file_size_mb(50);
+        let config = TestConfigBuilder::default().with_max_file_size_mb(1);
         let ctx = TestContext::with_config(config).await;
 
         let result: Result<()> = async {
@@ -175,20 +175,24 @@ mod tests {
             let user = auth_helper.create_test_user().await;
             let token = auth_helper.login_user(&user.username, "password123").await;
 
-            // Create a file that exceeds the 50MB limit
-            let oversized_content = vec![b'X'; 60 * 1024 * 1024];
-            let (boundary, body) = create_multipart_body(&oversized_content, "huge_file.bin", "application/octet-stream");
-            let response = ctx.app.clone()
-                .oneshot(upload_request(&token, &boundary, body))
-                .await
-                .unwrap();
-
-            assert!(
-                response.status() == StatusCode::PAYLOAD_TOO_LARGE
-                    || response.status() == StatusCode::BAD_REQUEST,
-                "Should return 413 or 400 for oversized files, got: {}",
-                response.status()
-            );
+            const LIMIT: usize = 1024 * 1024;
+            for (size, status) in [
+                (LIMIT, StatusCode::OK),
+                (LIMIT + 1, StatusCode::PAYLOAD_TOO_LARGE),
+                (20 * LIMIT, StatusCode::PAYLOAD_TOO_LARGE),
+            ] {
+                let (boundary, body) = create_multipart_body(&vec![b'X'; size], "huge_file.bin", "application/octet-stream");
+                let response = ctx.app.clone()
+                    .oneshot(upload_request(&token, &boundary, body))
+                    .await
+                    .unwrap();
+                assert_eq!(response.status(), status, "{size} bytes");
+                let answer = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+                let answer: serde_json::Value = serde_json::from_slice(&answer)?;
+                if status != StatusCode::OK {
+                    assert_eq!(answer["code"], "UPLOAD_TOO_LARGE", "{answer}");
+                }
+            }
 
             Ok(())
         }.await;

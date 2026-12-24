@@ -84,13 +84,8 @@ pub fn validate_filename(filename: &str) -> Result<String> {
         return Err(anyhow::anyhow!("Filename contains control characters"));
     }
 
-    // Check for dangerous patterns
-    if is_dangerous_filename(filename) {
-        return Err(anyhow::anyhow!(
-            "Potentially dangerous filename: {}",
-            filename
-        ));
-    }
+    // Names reserved on Windows ("con.jpg") are fine: files are stored under
+    // the document's id, and only their extension comes from this name.
 
     // Sanitize the filename by replacing problematic characters
     let sanitized = sanitize_filename(filename);

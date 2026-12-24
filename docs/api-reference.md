@@ -985,7 +985,7 @@ Names, metadata, links and the [AI analysis](ai-analysis.md) that fills them in.
 
 ### People and Organisation Endpoints
 
-Records of [people and organisations](people-and-organisations.md), called parties here, and their links to documents. Secret values are masked unless `reveal=true`. A fact that holds a password, PIN, one-time code, recovery phrase, private key or full card number is refused with status 400 and the code `SECRET_REFUSED`, and the export of a password manager with `PASSWORD_FILE_REFUSED`.
+Records of [people and organisations](people-and-organisations.md), called parties here, and their links to documents. Secret values are masked unless `reveal=true`. A fact that holds a password, PIN, one-time code, recovery phrase, private key or full card number is refused with status 400 and the code `SECRET_REFUSED`, and the export of a password manager with `PASSWORD_FILE_REFUSED`. [Who Has to Do with Whom](who-is-linked.md) explains what the endpoints for diagrams answer: a link is `stated`, `proposed` (a paper says so and nobody confirmed it) or `together` (often in the same papers).
 
 | Endpoint | Access | What it does |
 |----------|--------|--------------|
@@ -1006,7 +1006,7 @@ Records of [people and organisations](people-and-organisations.md), called parti
 | `GET /api/parties/documents/{document_id}` | user | The parties of a document with their roles, records it may concern, and the names in it without a record |
 | `PUT /api/parties/documents/{document_id}/{id}` | user | Link a document to a party, or change its `roles` |
 | `DELETE /api/parties/documents/{document_id}/{id}` | user | Remove the link; analysis does not make it again |
-| `GET /api/parties/{id}` | user | A record: its facts, the relations others have to it and how many of those are hidden, age and death anniversary |
+| `GET /api/parties/{id}` | user | A record: its facts, the relations others have to it and how many of those are hidden, age and death anniversary, whether it is the user's own (`is_self`) and whether it is left out of the diagrams (`off_diagram`) |
 | `PATCH /api/parties/{id}` | user | Rename; the old name is kept as another name |
 | `DELETE /api/parties/{id}` | user | Delete a record with its facts; documents are kept |
 | `GET /api/parties/{id}/documents` | user | The documents of a party, newest first |

@@ -17,4 +17,12 @@ hidden_incoming: number,
 /**
  * Records merged into this one, which can be separated again.
  */
-merged: Array<PartyRef>, document_count: number, created_at: string, updated_at: string, };
+merged: Array<PartyRef>, document_count: number, 
+/**
+ * Whether the record is left out of the diagrams.
+ */
+off_diagram: boolean, 
+/**
+ * Whether the record is the user.
+ */
+is_self: boolean, created_at: string, updated_at: string, };

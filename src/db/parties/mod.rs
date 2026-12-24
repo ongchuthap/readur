@@ -88,6 +88,8 @@ pub struct PartyHeader {
     pub kind: String,
     pub name: String,
     pub document_count: i64,
+    pub off_diagram: bool,
+    pub is_self: bool,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }
@@ -195,7 +197,9 @@ impl Database {
     /// The record `id` is read through: itself, or the one it was merged into.
     pub async fn party_header(&self, user_id: Uuid, id: Uuid) -> Result<Option<PartyHeader>> {
         Ok(sqlx::query_as(
-            "SELECT p.id, p.kind, p.name, p.created_at, p.updated_at,
+            "SELECT p.id, p.kind, p.name, p.created_at, p.updated_at, p.off_diagram,
+                    p.is_self OR EXISTS (SELECT 1 FROM parties m WHERE m.merged_into = p.id AND m.is_self)
+                        AS is_self,
                     (SELECT COUNT(DISTINCT l.document_id) FROM document_parties l
                      JOIN parties m ON m.id = l.party_id
                      WHERE (m.id = p.id OR m.merged_into = p.id) AND NOT l.dismissed) AS document_count

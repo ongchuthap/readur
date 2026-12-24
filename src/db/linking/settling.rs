@@ -27,6 +27,8 @@ pub(in crate::db) struct Paper<'a> {
 
 /// Records weighed for one name.
 const MAX_WEIGHED: usize = 12;
+/// Papers looked at for how a name is written best.
+const MAX_SPELLINGS: i32 = 200;
 /// Records kept with a name to choose from.
 const MAX_KEPT: usize = 4;
 
@@ -527,6 +529,20 @@ async fn give_tentative(
     )
     .bind(document_id)
     .bind(user_id)
+    .execute(&mut **tx)
+    .await?;
+    // Recognition loses an accent now and then: the commonest way of writing it is right.
+    sqlx::query(
+        "UPDATE parties p SET name = (
+             SELECT o.name FROM (SELECT name FROM document_entities
+                                 WHERE party_id = p.id AND norm = p.norm LIMIT $2) o
+             GROUP BY o.name ORDER BY COUNT(*) DESC, OCTET_LENGTH(o.name) DESC, o.name LIMIT 1)
+         FROM document_entities e
+         WHERE e.document_id = $1 AND p.id = e.party_id AND p.tentative AND p.norm = e.norm
+           AND p.name <> e.name",
+    )
+    .bind(document_id)
+    .bind(MAX_SPELLINGS)
     .execute(&mut **tx)
     .await?;
     Ok(())

@@ -187,6 +187,10 @@ pub struct PartyRecord {
     pub merged: Vec<PartyRef>,
     #[ts(type = "number")]
     pub document_count: i64,
+    /// Whether the record is left out of the diagrams.
+    pub off_diagram: bool,
+    /// Whether the record is the user.
+    pub is_self: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

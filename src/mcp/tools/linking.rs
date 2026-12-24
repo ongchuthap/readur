@@ -118,15 +118,14 @@ fn describe_relation(r: &NetworkRelation) -> String {
 }
 
 fn describe_shared(shared: &Shared) -> Option<String> {
+    let several = |n: u32, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
     let mut parts = Vec::new();
     if shared.papers > 0 {
-        parts.push(format!("{} papers together", shared.papers));
+        parts.push(format!("in {} together", several(shared.papers, "paper")));
     }
     if shared.photo_sessions > 0 {
-        parts.push(format!(
-            "photographed together {} times",
-            shared.photo_sessions
-        ));
+        let occasions = several(shared.photo_sessions, "occasion");
+        parts.push(format!("photographed together on {occasions}"));
     }
     let last = shared.last.map(|day| format!(", last on {day}"));
     (!parts.is_empty()).then(|| parts.join(", ") + &last.unwrap_or_default())
@@ -316,7 +315,7 @@ fn describe_evidence(e: &Evidence) -> String {
     if e.secret > 0 {
         out.push_str(&format!("\n{} secret relations left out", e.secret));
     }
-    out.push_str(&format!("\n{} documents with both:", e.document_total));
+    out.push_str(&format!("\nDocuments with both: {}", e.document_total));
     for d in &e.documents {
         let day = d.date.map(|day| format!(", {day}"));
         out.push_str(&format!(
@@ -398,10 +397,7 @@ impl ReadurMcp {
                 let found = service::around_document(&self.state, user.id, id).await;
                 answer(found, describe_document)
             }
-            _ => Err(McpError::invalid_params(
-                "give party_id or document_id",
-                None,
-            )),
+            _ => Ok(format::tool_error("Give either party_id or document_id")),
         }
     }
 

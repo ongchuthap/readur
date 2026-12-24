@@ -14,7 +14,9 @@ use crate::{
         graph::{Graph, Id, Relation, Standing, Together, SIGNED, SOLD},
         overview,
         paths::{Roads, MAX_STEPS},
+        persons,
         stats::Trust,
+        text::norm,
     },
     models::{
         linking::{
@@ -289,7 +291,7 @@ pub async fn family(
         return Err(bad_request("Only a person has a family"));
     }
     let depth = |rows: Option<i32>| rows.unwrap_or(2).clamp(0, MAX_GENERATIONS);
-    let family = kinship::family(
+    let mut family = kinship::family(
         &graph,
         center,
         depth(query.up),
@@ -310,19 +312,28 @@ pub async fn family(
         known.entry((party, field)).or_insert(value);
     }
     let of = |id: Uuid, field: &str| known.get(&(id, field.to_string())).cloned();
-    let relative = |p: &Id| {
-        let party = shown_party(&graph, *p);
-        let sex = of(party.id, "gender").and_then(|s| match s.as_str() {
+    let female = |p: Id| {
+        let node = &graph.nodes[p];
+        let sex = of(node.id, "gender").and_then(|s| match s.as_str() {
             "nu" | "female" | "f" => Some(true),
             "nam" | "male" | "m" => Some(false),
             _ => None,
         });
+        sex.or_else(|| graph.female_parent(p))
+            .or_else(|| persons::named_female(&norm(&node.name)))
+    };
+    let born = |p: Id| {
+        let day = of(graph.nodes[p].id, "birth.date")?;
+        let years = day.split(|c: char| !c.is_ascii_digit());
+        years.filter(|y| y.len() == 4).find_map(|y| y.parse().ok())
+    };
+    family.arrange(born, female);
+    let relative = |p: &Id| {
+        let party = shown_party(&graph, *p);
         Relative {
             born: of(party.id, "birth.date"),
             died: of(party.id, "death.date"),
-            female: sex.or_else(|| {
-                crate::linking::persons::named_female(&crate::linking::text::norm(&party.name))
-            }),
+            female: female(*p),
             more: family.more.get(p).copied().unwrap_or_default() as u32,
             party,
         }

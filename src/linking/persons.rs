@@ -77,7 +77,7 @@ static AFTER_LABEL: LazyLock<Regex> = LazyLock::new(|| {
       | chu\ (?:ho|tai\ khoan|the|xe|nha|toa|hop\ dong|so\ huu)
       | nguoi\ (?:lap(?:\ phieu|\ bieu)?|nhan(?:\ hang|\ tien)?|gui(?:\ tien)?|mua(?:\ hang)?|ban(?:\ hang)?
             |ky|dong\ vay|vay|thu\ huong|thu\ tien|duoc\ bao\ hiem|benh|huong\ dan(?:\ khoa\ hoc)?|giao|lien\ he
-            |bao\ lanh|lam\ (?:chung|don)(?:\ thu\ [a-z]+)?|(?:duoc\ )?uy\ quyen|khai(?:\ tu)?|yeu\ cau|nop(?:\ tien)?|(?:cho\ )?thue)
+            |bao\ lanh|lam\ (?:chung|don)(?:\ thu\ [a-z]+)?|(?:duoc\ )?uy\ quyen|(?:di\ )?khai(?:\ tu|\ sinh|\ bao)?|nha|yeu\ cau|nop(?:\ tien)?|(?:cho\ )?thue)
       | thanh\ vien | nhan\ vien | tu\ van\ vien | cong\ chung\ vien | giao\ dich\ vien | ky\ thuat\ vien
       | dai\ ly\ [a-z\ ]{0,10} | lai\ xe | tai\ xe | thu\ ky | ke\ toan(?:\ truong)? | thu\ quy
       | ben\ (?:duoc\ )?(?:mua|ban|vay|thue|uy\ quyen|cho|nhan|chuyen|tang)[a-z\ ]{0,14}
@@ -250,6 +250,29 @@ fn around<'t>(text: &'t Text, span: &Range<usize>) -> Around<'t> {
     }
 }
 
+/// Whether the line of a name is that name and one other: "Lê Văn An và Trần Mỹ Lệ".
+fn in_a_couple(text: &Text, span: &Range<usize>) -> bool {
+    static NAME: LazyLock<Regex> = LazyLock::new(|| regex(r"^\W*([a-z]+)(?: [a-z]+){2,3}\W*$"));
+    const AND: &str = " va ";
+    let Around { before, after } = around(text, span);
+    let (start, end) = text.line(span.start);
+    let (other, rest) = if before.ends_with(AND) {
+        (start..span.start - AND.len(), after)
+    } else if after.starts_with(AND) {
+        (span.end + AND.len()..end, before)
+    } else {
+        return false;
+    };
+    let capitals = other
+        .clone()
+        .filter(|i| text.letter(*i) && (*i == other.start || !text.letter(i - 1)))
+        .all(|i| text.upper(i));
+    let name = NAME.captures(&text.plain[other]);
+    capitals
+        && name.is_some_and(|c| is_family_name(&c[1]))
+        && !rest.bytes().any(|b| b.is_ascii_alphanumeric())
+}
+
 fn score(text: &Text, words: &[Range<usize>]) -> f32 {
     let span = words[0].start..words[words.len() - 1].end;
     let plain = &text.plain[span.clone()];
@@ -285,6 +308,9 @@ fn score(text: &Text, words: &[Range<usize>]) -> f32 {
         }
     } else if BARE_NUMBER.is_match(before) {
         score += 1.0;
+    }
+    if in_a_couple(text, &span) {
+        score += 1.5;
     }
     if AFTER_PLACE.is_match(before) && !ROW_NUMBER.is_match(before) {
         score -= 4.0;

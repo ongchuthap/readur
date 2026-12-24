@@ -174,6 +174,11 @@ See [People and Organisations](people-and-organisations.md). Secret values such 
 | `settle_party_name`, `decide_party_facts` | Decide what a name stands for; accept or reject proposed facts |
 | `merge_parties`, `separate_party`, `mark_parties_distinct` | Join two records of the same party, undo it, or remember that they differ |
 | `list_upcoming_dates` | Birthdays, death anniversaries and expiring papers |
+| `get_party_links` | [Who has to do with](who-is-linked.md) someone, or who a document names and how they are linked |
+| `get_party_family` | A person's family in generations |
+| `find_party_connection`, `get_link_evidence` | How two are linked through others; what stands behind a link, with quotes |
+| `get_document_names` | The names in a document's text and who each is |
+| `set_own_party` | Say which record is the user's own |
 
 ### Photos and map
 

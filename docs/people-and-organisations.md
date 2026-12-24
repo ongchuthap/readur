@@ -33,27 +33,32 @@ An account can also have a holder, the name it shows, its state (in use, locked,
 
 ## Linking documents
 
-When a document's text has been read, Readur looks in it for the ID numbers, tax codes and accounts on your records and links what it finds. This needs no AI. With an [AI provider](ai-analysis.md), it also learns the names in the document and the role of each, such as issuer, signer or party A.
+When a document's text has been read, Readur looks in it for the ID numbers, tax codes and accounts on your records and links what it finds. This needs no AI, and neither does [finding the names](who-is-linked.md) in the text and who has to do with whom. An [AI provider](ai-analysis.md) adds names in running text and the role of each, such as issuer, signer or party A.
 
 | Name in a document | What happens |
 |--------------------|--------------|
 | Its ID number or tax code is on a record | Linked |
 | A bank account or a permanent account number that one record has | Linked |
-| A Zalo number, user name or email of an account, with the name of its holder | Linked |
+| A phone number, Zalo number, user name or email address on a record, with the name of its holder | Linked |
 | The same without the name, a number two records share, or the customer number of a home | Offered on the document, not linked |
+| A person whose date of birth, address or company fits one record and no other of that name | Linked |
 | An organisation known by exactly this name | Linked |
 | An organisation printed with a valid tax code, on no record yet | A record is made and linked |
-| A person, or an organisation without a number | You are asked once, under **To decide** |
+| A person, or an organisation without a number | You are asked once, under **To decide**, when the name fits a record or is in three documents or more |
 
 An account is a service and a number together: the same digits at two banks are two accounts. An account with an end date no longer links documents written after it.
 
-People are never linked by name alone the first time, because names repeat. Once you say who a name stands for, all documents with that name follow, later ones too. Remove a link and it is not made again.
+People are never linked by name alone the first time, because names repeat ([how it decides](who-is-linked.md#who-is-who)). Once you say who a name stands for, all documents with that name follow, later ones too. Remove a link and it is not made again.
 
 **To decide** also lists records that look alike, for example two that share a phone number or an account. **Merge** shows them as one; **separate** undoes it with nothing lost.
 
 ### Photos
 
 A person you name in the [photo library](photos-and-map.md#people-in-photos) gets their photos on their record, and their face in the list. **Show on the map** opens the map with their addresses and photos.
+
+## Relations read from papers
+
+Set phrases and labelled fields, such as *Họ và tên vợ* or *Chức vụ: Giám đốc*, are read without AI and proposed with the words of the paper. See [Who Has to Do with Whom](who-is-linked.md).
 
 ## Facts found by AI
 

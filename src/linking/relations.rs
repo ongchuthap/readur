@@ -112,6 +112,10 @@ pattern!(
 pattern!(HUSBAND_FIELD, r"ten (?:nguoi )?chong\s*:?\s*$");
 pattern!(WIFE_FIELD, r"ten (?:nguoi )?vo\s*:?\s*$");
 pattern!(COUPLE, r"(?:vo chong|ong ba)(?: ong)?\s*:?\s*$");
+pattern!(
+    WEDDING,
+    r"(?:thanh hon|vu quy|tan hon|hon le|le cuoi|dam cuoi)[a-z ]*(?:\bcua\b)?[a-z ]*:?\s*$"
+);
 pattern!(MOTHER_FIELD, r"(?:ten (?:nguoi )?me|con ba)\s*:?\s*$");
 pattern!(
     FATHER_FIELD,
@@ -128,11 +132,11 @@ pattern!(
 pattern!(HEAD_FIELD, r"ten chu ho\s*:?\s*$|^\W*chu ho\s*:?\s*$");
 pattern!(
     TO_HEAD,
-    r"quan he voi chu ho\s*:\s*(vo|chong|con|me|cha|bo)(?:$|[^a-z])"
+    r"quan he voi chu ho\s*:\s*(con dau|con re|vo|chong|con|me|cha|bo)(?:$|[^a-z])"
 );
 pattern!(
     TO_NAMED,
-    r"quan he(?: voi (?:nguoi [a-z ]{2,30}))?\s*:\s*(vo|chong|con|me|cha|bo)(?:$|[^a-z])"
+    r"quan he(?: voi (?:nguoi [a-z ]{2,30}))?\s*:\s*(con dau|con re|vo|chong|con|me|cha|bo)(?:$|[^a-z])"
 );
 pattern!(HOUSEHOLD_TABLE, r"ho va ten[^\n]*quan he voi chu ho");
 pattern!(ROW_RELATION, r"(?:^|[^a-z])(vo|chong|con|me|cha|bo)\s*$");
@@ -146,7 +150,7 @@ pattern!(
 );
 pattern!(
     CHILD_OF,
-    r"^\s*,?\s*(?:la )?con (?:trai|gai|ruot)?\s*(?:cua )?(?:ong|ba)\s*$"
+    r"^\s*,?\s*(?:la )?con (?:trai |gai |ruot )?(?:cua )?(?:ong|ba|bac|chu|co|anh|chi|cu)\s*$"
 );
 pattern!(SIBLINGS, r"anh chi em ruot\s*:?|anh, chi, em ruot\s*:?");
 pattern!(
@@ -367,6 +371,15 @@ impl Finder<'_, '_> {
                     }
                 }
             }
+            if WEDDING.is_match(self.before_far(i, 60)) {
+                let next = people.iter().copied().find(|n| *n > i);
+                if let Some(next) = next {
+                    let between = self.places[i].span.end..self.places[next].span.start;
+                    if matches!(self.text.plain[between].trim(), "va" | "&" | "-" | "cung") {
+                        self.state("spouse.couple", "rel.spouse", i, next, None);
+                    }
+                }
+            }
         }
     }
 
@@ -427,7 +440,9 @@ impl Finder<'_, '_> {
             }
             "con" => finder.state("household.child", "rel.child", head, other, None),
             "me" => finder.state("household.parent", "rel.mother", head, other, None),
-            _ => finder.state("household.parent", "rel.father", head, other, None),
+            "cha" | "bo" => finder.state("household.parent", "rel.father", head, other, None),
+            // Children by marriage.
+            _ => {}
         };
         let marks: Vec<(usize, usize, String)> = TO_HEAD
             .captures_iter(&self.text.plain)
@@ -436,11 +451,18 @@ impl Finder<'_, '_> {
                 (whole.start(), whole.end(), c[1].to_string())
             })
             .collect();
+        let first_mark = marks.first().map_or(0, |m| m.0);
         for (start, end, word) in marks {
             let Some(head) = head else { break };
-            // On the card of each member the relation stands above the name; on a request the
-            // person comes first and the head after.
-            let above = self.places[head].span.start < start;
+            // On some cards the relation stands above each name, on others below it; on a request
+            // the person comes first and the head after.
+            let head_end = self.places[head].span.end;
+            let name_first = |p: usize| {
+                let place = &self.places[p];
+                (head_end..first_mark).contains(&place.span.start)
+                    && place.norm != self.places[head].norm
+            };
+            let above = head_end < start && !self.people().any(name_first);
             let next = self.person_after(end);
             let near = |i: &usize| self.places[*i].span.start - end < 60;
             let other = match next.filter(near).filter(|n| *n != head && above) {
@@ -730,6 +752,19 @@ impl Finder<'_, '_> {
         let company = self.heading();
         let contract = CONTRACT.is_match(&self.text.plain);
         let wages = WAGES.is_match(&self.text.plain);
+        if let ([one, other], true) = (&sides(self.text)[..], contract) {
+            let first_in = |side: &Range<usize>| {
+                (0..self.places.len()).find(|i| side.contains(&self.places[*i].span.start))
+            };
+            let sides = [first_in(one), first_in(other)];
+            let of_kind = |person: bool| {
+                let mut sides = sides.iter().flatten().copied();
+                sides.find(|i| self.person(*i) == person)
+            };
+            if let (Some(worker), Some(company)) = (of_kind(true), of_kind(false)) {
+                self.state("employment.form", "employment.org", worker, company, None);
+            }
+        }
         let people: Vec<usize> = self.people().collect();
         for i in people {
             let before = self.before(i);
@@ -856,4 +891,79 @@ pub fn find(text: &Text, places: &[Place]) -> Vec<Stated> {
 /// Whether a note or a quote is really in the text: compared without accents and spacing.
 pub fn is_quoted(text: &str, quote: &str) -> bool {
     norm(text).contains(&norm(quote))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::directory::Directory;
+    use super::super::reader;
+
+    /// "field: subject - object" for everything a text states.
+    fn stated(raw: &str) -> Vec<String> {
+        let read = reader::read(raw, &Directory::default());
+        let name = |place: usize| {
+            let norm = &read.places[place].norm;
+            read.names
+                .iter()
+                .find(|n| n.norm == *norm)
+                .unwrap()
+                .name
+                .as_str()
+        };
+        read.stated
+            .iter()
+            .map(|s| format!("{}: {} - {}", s.field, name(s.subject), name(s.object)))
+            .collect()
+    }
+
+    #[test]
+    fn a_household_card_names_its_members_above_or_below_what_they_are() {
+        let expected = [
+            "rel.spouse: Lê Văn An - Trần Thị Bình",
+            "rel.child: Lê Văn An - Lê Văn Cường",
+        ];
+        let below =
+            "Họ và tên chủ hộ: LÊ VĂN AN\n1. Họ và tên: TRẦN THỊ BÌNH\nQuan hệ với chủ hộ: Vợ\n\
+                     Ngày sinh: 20/10/1952\n2. Họ và tên: LÊ VĂN CƯỜNG\nQuan hệ với chủ hộ: Con";
+        let above =
+            "Họ và tên chủ hộ: LÊ VĂN AN\nQuan hệ với chủ hộ: Vợ\nHọ và tên: TRẦN THỊ BÌNH\n\
+                     Quan hệ với chủ hộ: Con\nHọ và tên: LÊ VĂN CƯỜNG";
+        assert_eq!(stated(below), expected);
+        assert_eq!(stated(above), expected);
+    }
+
+    #[test]
+    fn a_labour_contract_names_the_employer_and_the_worker() {
+        let contract = "HỢP ĐỒNG LAO ĐỘNG\nBên A: TRƯỜNG THCS SAO MAI\n\
+                        Đại diện: Bà Trần Thị Bình Chức vụ: Hiệu trưởng\nBên B: Ông Lê Văn An\n\
+                        Điều 1. Công việc";
+        assert!(stated(contract)
+            .contains(&"employment.org: Lê Văn An - Trường THCS Sao Mai".to_string()));
+    }
+
+    #[test]
+    fn families_are_read_from_a_letter_an_invitation_and_a_death_certificate() {
+        for (text, expected) in [
+            (
+                "Cháu là Lê Văn An, con bác Lê Văn Dũng ở Kiến An.",
+                "rel.child: Lê Văn Dũng - Lê Văn An",
+            ),
+            (
+                "Tới dự lễ thành hôn của\nLê Văn An và Trần Mỹ Lệ\nVào hồi 11 giờ",
+                "rel.spouse: Lê Văn An - Trần Mỹ Lệ",
+            ),
+            (
+                "Họ và tên: LÊ VĂN DŨNG\nNgười đi khai tử: Lê Văn An\n\
+                 Quan hệ với người chết: con",
+                "rel.child: Lê Văn Dũng - Lê Văn An",
+            ),
+            (
+                "Họ và tên người bệnh: TRẦN THỊ BÌNH Tuổi: 70\n\
+                 Người nhà: Lê Thị Hoa (con gái), điện thoại 0936 402 118",
+                "rel.child: Trần Thị Bình - Lê Thị Hoa",
+            ),
+        ] {
+            assert_eq!(stated(text), [expected], "{text}");
+        }
+    }
 }

@@ -197,6 +197,77 @@ pub fn family(
     family
 }
 
+impl Family {
+    /// Puts each row in the order it is drawn: couples side by side, the husband first, and
+    /// children under their parents from the eldest. `born` is a year of birth.
+    pub fn arrange(
+        &mut self,
+        born: impl Fn(Id) -> Option<i32>,
+        female: impl Fn(Id) -> Option<bool>,
+    ) {
+        let mut spouses: HashMap<Id, Vec<Id>> = HashMap::new();
+        for tie in &self.couples {
+            spouses.entry(tie.a).or_default().push(tie.b);
+            spouses.entry(tie.b).or_default().push(tie.a);
+        }
+        let mut parents: HashMap<Id, BTreeSet<Id>> = HashMap::new();
+        for tie in &self.parents {
+            let child = tie.child.expect("parents of a child");
+            parents.entry(child).or_default().extend([tie.a, tie.b]);
+        }
+        let age = |p: &Id| born(*p).unwrap_or(i32::MAX);
+        // A person with those married to them, unless one of the couple stands already.
+        let place = |row: &mut Vec<Id>, person: Id, people: &[Id]| {
+            if row.contains(&person) {
+                return;
+            }
+            let mut others = spouses.get(&person).cloned().unwrap_or_default();
+            others.retain(|o| people.contains(o) && !row.contains(o));
+            let husband_first = female(person) == Some(true) && others.len() == 1;
+            let at = row.len() + usize::from(husband_first);
+            row.extend(others);
+            row.insert(at, person);
+        };
+
+        let mut rows: BTreeMap<i32, Vec<Id>> = BTreeMap::new();
+        let lowest = self.rows.keys().next_back().copied().unwrap_or(0);
+        for (at, people) in self.rows.range(0..=lowest) {
+            let mut row = Vec::with_capacity(people.len());
+            let above = at.checked_sub(1).and_then(|a| rows.get(&a));
+            let mut own: Vec<Id> = people.clone();
+            // Who married into the family comes after who was born into it.
+            let position = |p: &Id| {
+                let mine = parents.get(p)?;
+                match above {
+                    Some(above) => above.iter().position(|a| mine.contains(a)),
+                    None => Some(0),
+                }
+            };
+            own.sort_by_key(|p| (position(p).unwrap_or(usize::MAX), age(p)));
+            for person in own {
+                place(&mut row, person, people);
+            }
+            rows.insert(*at, row);
+        }
+        for (at, people) in self.rows.range(..0).rev() {
+            let mut row = Vec::with_capacity(people.len());
+            for child in &rows[&(at + 1)] {
+                let mut own: Vec<Id> = parents.get(child).into_iter().flatten().copied().collect();
+                own.retain(|p| people.contains(p));
+                own.sort_by_key(|p| female(*p) == Some(true));
+                for person in own {
+                    place(&mut row, person, people);
+                }
+            }
+            for person in people {
+                place(&mut row, *person, people);
+            }
+            rows.insert(*at, row);
+        }
+        self.rows = rows;
+    }
+}
+
 /// How somebody was reached, which says whose relatives are looked at next.
 #[derive(Clone, Copy)]
 enum Reach {
@@ -252,6 +323,39 @@ mod tests {
         );
         // The wife's father and the great-grandmother are only counted.
         assert_eq!(found.more, BTreeMap::from([(4, 1), (7, 1)]));
+    }
+
+    #[test]
+    fn couples_stand_together_and_children_from_the_eldest() {
+        // 6 (father) and 1 (mother) have 5, 2 and 3; 5 is married to the woman 0, 2 to the man
+        // 4. The children of 5 are 8 and 7, of 2 is 9.
+        let relations = vec![
+            relation(6, "rel.spouse", 1),
+            relation(5, "rel.father", 6),
+            relation(5, "rel.mother", 1),
+            relation(2, "rel.father", 6),
+            relation(3, "rel.mother", 1),
+            relation(5, "rel.spouse", 0),
+            relation(2, "rel.spouse", 4),
+            relation(8, "rel.father", 5),
+            relation(7, "rel.mother", 0),
+            relation(9, "rel.mother", 2),
+        ];
+        let graph = graph(people(10), Vec::new(), relations);
+        let arranged = |center| {
+            let mut found = family(&graph, center, 1, 1, true, |_| true);
+            let born = [(5, 1970), (2, 1960), (3, 1980), (7, 2000), (8, 1995)];
+            found.arrange(
+                |p| born.iter().find(|b| b.0 == p).map(|b| b.1),
+                |p| Some([0, 1, 2].contains(&p)),
+            );
+            found.rows
+        };
+        let of_the_son = arranged(5);
+        assert_eq!(of_the_son[&-1], [6, 1]);
+        assert_eq!(of_the_son[&0], [2, 5, 0, 3]);
+        assert_eq!(of_the_son[&1], [8, 7]);
+        assert_eq!(arranged(2)[&0], [4, 2, 5]);
     }
 
     #[test]

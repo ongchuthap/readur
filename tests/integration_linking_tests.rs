@@ -9,123 +9,11 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use readur::knowledge::worker as analysis;
 use readur::services::linking::worker;
-use readur::test_utils::{document_helpers, TestContext};
+use readur::test_utils::TestContext;
 
-struct Session<'a> {
-    ctx: &'a TestContext,
-    user: Uuid,
-    token: String,
-}
-
-impl<'a> Session<'a> {
-    async fn new(ctx: &'a TestContext) -> Self {
-        let auth = ctx.auth_helper();
-        let admin = auth.create_admin_user().await;
-        let token = auth.login_user(&admin.username, &admin.password).await;
-        Self {
-            ctx,
-            user: admin.user_response.id,
-            token,
-        }
-    }
-
-    async fn call(&self, method: &str, uri: &str, body: Value) -> (StatusCode, Value) {
-        let request = axum::http::Request::builder()
-            .method(method)
-            .uri(uri)
-            .header("authorization", format!("Bearer {}", self.token))
-            .header("content-type", "application/json")
-            .body(axum::body::Body::from(body.to_string()))
-            .unwrap();
-        let response = self.ctx.app().clone().oneshot(request).await.unwrap();
-        let status = response.status();
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
-            .await
-            .unwrap();
-        let text = String::from_utf8(bytes.to_vec()).unwrap();
-        (status, serde_json::from_str(&text).unwrap_or(json!(text)))
-    }
-
-    /// The answer of a request that must succeed.
-    async fn ok(&self, method: &str, uri: &str, body: Value) -> Value {
-        let (status, answer) = self.call(method, uri, body).await;
-        assert!(status.is_success(), "{method} {uri}: {status} {answer}");
-        answer
-    }
-
-    async fn get(&self, uri: &str) -> Value {
-        self.ok("GET", uri, Value::Null).await
-    }
-
-    async fn party(&self, kind: &str, name: &str, facts: Value) -> String {
-        let body = json!({ "kind": kind, "name": name, "facts": facts });
-        let made = self.ok("POST", "/api/parties", body).await;
-        made["id"].as_str().unwrap().to_string()
-    }
-
-    /// Puts a document in the archive whose text is still to be read.
-    async fn arrives(&self, name: &str, text: &str) -> Uuid {
-        let mut doc = document_helpers::create_test_document(self.user);
-        doc.file_hash = Some(Uuid::new_v4().simple().to_string());
-        doc.original_filename = name.into();
-        doc.content = None;
-        doc.ocr_text = Some(text.into());
-        self.ctx.state().db.create_document(doc).await.unwrap().id
-    }
-
-    async fn document(&self, name: &str, text: &str) -> Uuid {
-        let id = self.arrives(name, text).await;
-        let db = &self.ctx.state().db;
-        db.read_document_names(id, None).await.unwrap();
-        id
-    }
-
-    /// Lets the background catch up.
-    async fn settle_down(&self) {
-        while worker::look(&self.ctx.state().db).await.unwrap().is_some() {}
-    }
-
-    async fn around(&self, id: &str, query: &str) -> Value {
-        self.get(&format!("/api/parties/{id}/around?{query}")).await
-    }
-
-    /// The names found in a document: `(name, record, decided by)`.
-    async fn names_in(&self, document: Uuid) -> Vec<(String, Value, Value)> {
-        let found = self
-            .get(&format!("/api/parties/documents/{document}/names"))
-            .await;
-        let names = found["names"].as_array().unwrap().iter();
-        names
-            .map(|n| {
-                let name = n["name"].as_str().unwrap().to_string();
-                (name, n["party"]["id"].clone(), n["settled_by"].clone())
-            })
-            .collect()
-    }
-
-    async fn total(&self) -> i64 {
-        self.get("/api/parties").await["total"].as_i64().unwrap()
-    }
-
-    async fn settle(&self, kind: &str, name: &str, action: &str, party: Option<&str>) -> Value {
-        let body = json!({ "kind": kind, "name": name, "action": action, "party_id": party });
-        self.ok("POST", "/api/parties/mentions", body).await
-    }
-}
-
-/// The names of a list of neighbours, or of names in a text.
-fn names(list: &Value) -> Vec<&str> {
-    let list = list.as_array().expect("a list").iter();
-    list.map(|n| {
-        let named = if n["party"]["name"].is_string() {
-            &n["party"]
-        } else {
-            n
-        };
-        named["name"].as_str().expect("a name")
-    })
-    .collect()
-}
+#[path = "support/linking_session.rs"]
+mod linking_session;
+use linking_session::{names, Session};
 
 /// A model that answers `entities` about a text holding `marker`.
 async fn model(server: &MockServer, marker: &'static str, entities: Value) {
@@ -630,112 +518,6 @@ async fn linking_can_be_switched_off_and_on() {
 }
 
 #[tokio::test]
-async fn the_diagram_keeps_secrets_from_both_ends() {
-    let ctx = TestContext::new().await;
-    let me = Session::new(&ctx).await;
-    let parish = me
-        .party("organization", "Giáo xứ Thạch Bích", json!([]))
-        .await;
-    let friend = me.party("person", "Đinh Công Tráng", json!([])).await;
-    let an = me
-        .party(
-            "person",
-            "Nguyễn Văn An",
-            json!([
-                { "field": "congregation", "related_party_id": parish },
-                { "field": "rel.friend", "related_party_id": friend },
-            ]),
-        )
-        .await;
-    for (center, other) in [(&an, 1), (&parish, 0)] {
-        let around = me.around(center, "").await;
-        assert_eq!(around["nodes"].as_array().unwrap().len(), other, "{around}");
-        assert_eq!(around["secret"], 1, "{around}");
-        let around = me.around(center, "reveal=true").await;
-        assert_eq!(around["nodes"].as_array().unwrap().len(), other + 1);
-    }
-    let uri = format!("/api/parties/evidence?a={parish}&b={an}");
-    let hidden = me.get(&uri).await;
-    assert_eq!(
-        (&hidden["facts"], &hidden["secret"]),
-        (&json!([]), &json!(1))
-    );
-    let open = me.get(&format!("{uri}&reveal=true")).await;
-    assert_eq!(open["facts"][0]["field"], "congregation");
-    let way = format!("/api/parties/connection?from={parish}&to={friend}");
-    assert_eq!(me.get(&way).await["ways"], json!([]));
-    let open = me.get(&format!("{way}&reveal=true")).await;
-    assert_eq!(open["ways"][0]["steps"].as_array().unwrap().len(), 3);
-    let groups = me.get("/api/parties/clusters").await;
-    assert!(!groups["node_links"].to_string().contains("congregation"));
-}
-
-#[tokio::test]
-async fn my_own_record_is_no_bridge_between_others() {
-    let ctx = TestContext::new().await;
-    let me = Session::new(&ctx).await;
-    let wife = me.party("person", "Trần Thị Bích", json!([])).await;
-    let firm = me
-        .party("organization", "Công ty Hoà Phát Long", json!([]))
-        .await;
-    let own = me
-        .party(
-            "person",
-            "Nguyễn Văn An",
-            json!([
-                { "field": "rel.spouse", "related_party_id": wife },
-                { "field": "employment.org", "related_party_id": firm, "note": "Kỹ sư" },
-            ]),
-        )
-        .await;
-    let way = format!("/api/parties/connection?from={wife}&to={firm}");
-    let found = me.get(&way).await;
-    let steps = found["ways"][0]["steps"].as_array().unwrap();
-    assert_eq!(
-        names(&json!(steps)),
-        ["Trần Thị Bích", "Nguyễn Văn An", "Công ty Hoà Phát Long"]
-    );
-    let work = &steps[2]["link"]["relations"][0];
-    assert_eq!(
-        (&work["field"], &work["note"]),
-        (&json!("employment.org"), &json!("Kỹ sư"))
-    );
-
-    let set = me
-        .ok("PUT", "/api/parties/self", json!({ "party_id": own }))
-        .await;
-    assert_eq!(set["party"]["name"], "Nguyễn Văn An");
-    let (status, _) = me
-        .call("PUT", "/api/parties/self", json!({ "party_id": firm }))
-        .await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    let found = me.get(&way).await;
-    assert_eq!(found["ways"], json!([]));
-    assert_eq!(found["left_out"][0]["why"], "myself");
-    assert_eq!(found["left_out"][0]["party"]["id"], json!(own));
-    let found = me.get(&format!("{way}&include=myself")).await;
-    assert_eq!(found["ways"].as_array().unwrap().len(), 1);
-    let groups = me.get("/api/parties/clusters").await;
-    assert!(
-        !names(&groups["nodes"]).contains(&"Nguyễn Văn An"),
-        "{groups}"
-    );
-
-    // Left out of the diagram for good, until put back.
-    let uri = format!("/api/parties/{wife}/diagram");
-    me.ok("PUT", &uri, json!({ "off_diagram": true })).await;
-    assert_eq!(
-        names(&me.around(&own, "").await["nodes"]),
-        ["Công ty Hoà Phát Long"]
-    );
-    me.ok("PUT", &uri, json!({ "off_diagram": false })).await;
-    assert_eq!(
-        me.around(&own, "").await["nodes"].as_array().unwrap().len(),
-        2
-    );
-}
-
-#[tokio::test]
 async fn names_are_found_where_they_are_written() {
     let ctx = TestContext::new().await;
     let me = Session::new(&ctx).await;
@@ -839,4 +621,59 @@ async fn another_users_records_and_documents_are_out_of_reach() {
     let groups = other.get("/api/parties/clusters").await;
     assert_eq!(names(&groups["nodes"]), Vec::<&str>::new(), "{groups}");
     assert_eq!(groups["alone"], 1);
+}
+
+#[tokio::test]
+async fn agents_can_ask_who_has_to_do_with_whom() {
+    let ctx = TestContext::new().await;
+    let me = Session::new(&ctx).await;
+    let paper = me.document("hdld.pdf", CONTRACT).await;
+    let tool = |name: &'static str, arguments: Value| {
+        let me = &me;
+        async move {
+            let result = me.ctx.mcp_call_tool(&me.token, name, arguments).await;
+            let text = result["content"][0]["text"].as_str().unwrap_or_default();
+            assert_eq!(result["isError"], json!(false), "{name}: {text}");
+            (text.to_string(), result["structuredContent"].clone())
+        }
+    };
+    let (text, _) = tool("get_document_names", json!({ "document_id": paper })).await;
+    assert!(text.contains("Nguyễn Văn An (person): undecided"), "{text}");
+    let settle = json!({ "kind": "person", "name": "Vũ Đức Long", "action": "create" });
+    let (_, long) = tool("settle_party_name", settle).await;
+    let (text, around) = tool("get_party_links", json!({ "party_id": long["id"] })).await;
+    assert!(
+        text.contains("Holds office at (Giám đốc), unchecked"),
+        "{text}"
+    );
+    assert!(
+        text.contains("only a name in documents") && text.contains("unchecked"),
+        "{text}"
+    );
+    let firm = &around["nodes"][0]["party"]["id"];
+    let pair = json!({ "party_id": long["id"], "other_id": firm });
+    let (text, _) = tool("get_link_evidence", pair).await;
+    assert!(
+        text.contains("hdld.pdf")
+            && text.contains("Đại diện: Ông Vũ Đức Long, chức vụ: Giám đốc\""),
+        "{text}"
+    );
+    let (text, document) = tool("get_party_links", json!({ "document_id": paper })).await;
+    assert_eq!(document["parties"].as_array().unwrap().len(), 3, "{text}");
+    let an = document["parties"].as_array().unwrap().iter();
+    let an = an
+        .map(|p| &p["party"])
+        .find(|p| p["name"] == "Nguyễn Văn An")
+        .unwrap();
+    let way = json!({ "from_id": long["id"], "to_id": an["id"] });
+    let (text, way) = tool("find_party_connection", way).await;
+    assert_eq!(way["ways"].as_array().unwrap().len(), 1, "{text}");
+    let (text, _) = tool("set_own_party", json!({ "party_id": long["id"] })).await;
+    assert!(text.starts_with("The user is Vũ Đức Long"), "{text}");
+    let (text, _) = tool("get_party_family", json!({ "id": long["id"] })).await;
+    assert!(text.contains("Generation 0"), "{text}");
+    let neither = ctx
+        .mcp_call_tool(&me.token, "get_party_links", json!({}))
+        .await;
+    assert_eq!(neither["isError"], json!(true), "{neither}");
 }

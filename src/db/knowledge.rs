@@ -55,7 +55,8 @@ impl Database {
             return Ok(None);
         };
         let entities = sqlx::query_as::<_, DocumentEntity>(
-            "SELECT kind, name, role FROM document_entities WHERE document_id = $1 ORDER BY kind, name",
+            "SELECT kind, name, role FROM document_entities
+             WHERE document_id = $1 AND kind NOT IN ('phone', 'email') ORDER BY kind, name",
         )
         .bind(document_id)
         .fetch_all(&self.pool)

@@ -189,6 +189,7 @@ pub fn read(raw: &str, known: &Directory) -> Reading {
             }
         }
     }
+    tax_code_of_the_registered(&text, &mut names);
     let stated = relations::find(&text, &places);
     let day = numbers::paper_day(&text);
     Reading {
@@ -197,6 +198,31 @@ pub fn read(raw: &str, known: &Directory) -> Reading {
         numbers,
         stated,
         day,
+    }
+}
+
+/// On a certificate of registration the code stands between the office that issues it and the
+/// company it is given to: it is the company's.
+fn tax_code_of_the_registered(text: &Text, names: &mut [Name]) {
+    static OFFICE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^(?:so|phong dang ky|uy ban nhan dan|ubnd|(?:chi )?cuc thue) ")
+            .expect("valid regex")
+    });
+    static REGISTERED: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"ten (?:cong ty|doanh nghiep|nguoi nop thue|ho kinh doanh)[a-z ]*:\s*$")
+            .expect("valid regex")
+    });
+    let registered = names.iter().position(|n| {
+        let line = text.line(n.span.start).0;
+        n.kind == PartyKind::Organization
+            && n.details.tax.is_none()
+            && REGISTERED.is_match(&text.plain[line..n.span.start])
+    });
+    let office = names.iter().position(|n| {
+        n.kind == PartyKind::Organization && n.details.tax.is_some() && OFFICE.is_match(&n.norm)
+    });
+    if let (Some(company), Some(office)) = (registered, office) {
+        names[company].details.tax = names[office].details.tax.take();
     }
 }
 
@@ -310,5 +336,31 @@ fn role(text: &Text, places: &[Place], place: &Place) -> Option<&'static str> {
         PartyKind::Organization if heading && alone => Some("issuer"),
         PartyKind::Person if alone && place.score >= 5.0 && !heading => Some("signer"),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_code_of_a_registration_is_the_companys() {
+        let read = read(
+            "SỞ KẾ HOẠCH VÀ ĐẦU TƯ TỈNH HƯNG YÊN\nGIẤY CHỨNG NHẬN ĐĂNG KÝ DOANH NGHIỆP\n\
+             Mã số doanh nghiệp: 0200638946\nTên công ty: CÔNG TY TNHH SAO MAI",
+            &Directory::default(),
+        );
+        let codes: Vec<_> = read
+            .names
+            .iter()
+            .map(|n| (n.name.as_str(), n.details.tax.as_deref()))
+            .collect();
+        assert_eq!(
+            codes,
+            [
+                ("Sở Kế hoạch và Đầu tư tỉnh Hưng Yên", None),
+                ("Công ty TNHH Sao Mai", Some("0200638946"))
+            ]
+        );
     }
 }

@@ -152,6 +152,8 @@ pub async fn load(
         hidden_incoming,
         merged,
         document_count: header.document_count,
+        off_diagram: header.off_diagram,
+        is_self: header.is_self,
         created_at: header.created_at,
         updated_at: header.updated_at,
     })

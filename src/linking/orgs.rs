@@ -37,7 +37,7 @@ const FUNCTION_WORDS: &str =
     "đã đang sẽ là do tại cho với thuộc trong ngoài khi thì mà hoặc của đến từ theo về có không \
      được bị này kia gần khỏi trước sau năm ngày lương cấp ký làm số ở vừa đồng cộng gồm một hai \
      ba các những mỗi rất cùng báo và chuyển kính hiện kể hỏi thông tôi chịu gửi nộp trả thanh cam \
-     xác thuê bán mua giao nhận phụ phải nên để như nhưng hay";
+     xác thuê bán mua giao nhận phụ phải nên để như nhưng hay khen tặng trao";
 /// Words of two syllables in names of companies whose second looks like one of the above when
 /// the accents are missing.
 const COMPOUNDS: [&str; 14] = [
@@ -290,25 +290,29 @@ pub fn display(name: &str) -> String {
         "TNHH", "MTV", "CP", "TMCP", "UBND", "HTX", "THPT", "THCS", "DNTN", "TP", "TM", "DV", "XD",
         "CTCP",
     ];
-    // Words of the kind keep one capital for each: "Công ty", "Cổ phần", "Ủy ban nhân dân".
-    const PHRASES: [&str; 26] = [
+    // Of a common word only the first syllable has a capital: "Công ty", "Cổ phần", "Cơ khí".
+    const PHRASES: [&str; 48] = [
         "tong cong ty",
         "cong ty",
         "co phan",
+        "trach nhiem huu han",
+        "mot thanh vien",
         "ngan hang",
         "thuong mai",
         "uy ban nhan dan",
+        "hoi dong nhan dan",
         "van phong",
         "cong chung",
+        "luat su",
         "benh vien",
         "da khoa",
+        "phu san",
+        "huu nghi",
         "truong",
         "tieu hoc",
+        "trung hoc co so",
+        "trung hoc pho thong",
         "dai hoc",
-        "phuong",
-        "xa",
-        "quan",
-        "huyen",
         "tram y te",
         "cua hang",
         "nha thuoc",
@@ -318,34 +322,69 @@ pub fn display(name: &str) -> String {
         "dich vu",
         "chi nhanh",
         "dien luc",
+        "co khi",
+        "dong tau",
+        "dau tu",
+        "ke hoach",
+        "giao duc",
+        "dao tao",
+        "tu phap",
+        "tai chinh",
+        "van tai",
+        "thuy san",
+        "nong nghiep",
+        "san xuat",
+        "xuat nhap khau",
+        "bao hiem xa hoi",
+        "cong an",
+        "vat lieu",
+        "thiet bi",
+        "nuoc sach",
+    ];
+    // What a place is, and "và", are written small.
+    const SMALL: [&str; 8] = [
+        "va",
+        "phuong",
+        "xa",
+        "quan",
+        "huyen",
+        "tinh",
+        "thanh pho",
+        "thi tran",
     ];
     let words: Vec<&str> = name.split(' ').collect();
     let plain: Vec<String> = words.iter().map(|w| norm(w)).collect();
+    let longest = |phrases: &[&str], at: usize| -> usize {
+        let fits = |p: &&str| {
+            let phrase = p.split(' ');
+            phrase.clone().count() <= plain.len() - at
+                && phrase.zip(&plain[at..]).all(|(a, b)| a == b)
+        };
+        let lengths = phrases
+            .iter()
+            .filter(|p| fits(p))
+            .map(|p| p.split(' ').count());
+        lengths.max().unwrap_or(0)
+    };
     let mut written = Vec::new();
     let mut at = 0;
     while at < words.len() {
-        let phrase = PHRASES
-            .iter()
-            .map(|p| p.split(' ').collect::<Vec<_>>())
-            .filter(|p| plain[at..].len() >= p.len() && plain[at..at + p.len()] == p[..])
-            .max_by_key(Vec::len);
-        match phrase {
-            Some(phrase) => {
-                written.push(title_case(words[at]));
-                let rest = &words[at + 1..at + phrase.len()];
-                written.extend(rest.iter().map(|w| w.to_lowercase()));
-                at += phrase.len();
-            }
-            None => {
-                let word = words[at];
-                written.push(if KEPT.contains(&word) {
-                    word.into()
-                } else {
-                    title_case(word)
-                });
-                at += 1;
-            }
+        let small = if at == 0 { 0 } else { longest(&SMALL, at) };
+        let common = longest(&PHRASES, at);
+        if small > common {
+            written.extend(words[at..at + small].iter().map(|w| w.to_lowercase()));
+            at += small;
+            continue;
         }
+        let first = words[at];
+        written.push(if KEPT.contains(&first) {
+            first.into()
+        } else {
+            title_case(first)
+        });
+        let rest = &words[at + 1..at + common.max(1)];
+        written.extend(rest.iter().map(|w| w.to_lowercase()));
+        at += common.max(1);
     }
     written.join(" ")
 }
@@ -377,6 +416,10 @@ mod tests {
             ("cho Cty TNHH An Bình là bên thuê", "Cty TNHH An Bình"),
             ("UBND phường An Khê", "UBND phường An Khê"),
             (
+                "Hiệu trưởng Trường THCS Sao Mai khen tặng",
+                "Trường THCS Sao Mai",
+            ),
+            (
                 "ký với Công ty Dược Lâm Viên và Công ty Sữa",
                 "Công ty Dược Lâm Viên",
             ),
@@ -399,7 +442,15 @@ mod tests {
             display("CÔNG TY CỔ PHẦN DƯỢC LÂM VIÊN"),
             "Công ty Cổ phần Dược Lâm Viên"
         );
-        assert_eq!(display("UBND PHƯỜNG AN KHÊ"), "UBND Phường An Khê");
+        assert_eq!(display("UBND PHƯỜNG AN KHÊ"), "UBND phường An Khê");
+        assert_eq!(
+            display("SỞ KẾ HOẠCH VÀ ĐẦU TƯ THÀNH PHỐ HẢI PHÒNG"),
+            "Sở Kế hoạch và Đầu tư thành phố Hải Phòng"
+        );
+        assert_eq!(
+            display("CÔNG TY TNHH CƠ KHÍ THỊNH PHÁT"),
+            "Công ty TNHH Cơ khí Thịnh Phát"
+        );
         assert_eq!(display("Công ty ABC"), "Công ty ABC");
     }
 }

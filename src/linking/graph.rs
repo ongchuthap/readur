@@ -370,6 +370,19 @@ impl Graph {
         self.relations_of[party].iter().map(|i| &self.relations[*i])
     }
 
+    /// Whether somebody is stated to be a mother (`true`) or a father.
+    pub fn female_parent(&self, id: Id) -> Option<bool> {
+        let named = |i: &usize| {
+            let relation = &self.relations[*i];
+            match relation.field.as_str() {
+                "rel.mother" if relation.to == id => Some(true),
+                "rel.father" if relation.to == id => Some(false),
+                _ => None,
+            }
+        };
+        self.relations_of[id].iter().find_map(named)
+    }
+
     /// How many papers name a record.
     pub fn papers_of(&self, party: Id) -> usize {
         self.papers_of[party]

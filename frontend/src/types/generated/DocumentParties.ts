@@ -5,4 +5,9 @@ import type { Mention } from "./Mention";
 /**
  * Who a document concerns, and the names in it nobody has settled yet.
  */
-export type DocumentParties = { parties: Array<DocumentParty>, unsettled: Array<Mention>, };
+export type DocumentParties = { parties: Array<DocumentParty>, 
+/**
+ * Records it mentions something of that is not theirs alone: a phone number without the name,
+ * an account two people share, a customer number of a home.
+ */
+suggested: Array<DocumentParty>, unsettled: Array<Mention>, };

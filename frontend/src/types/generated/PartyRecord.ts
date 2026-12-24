@@ -11,6 +11,10 @@ export type PartyRecord = { id: string, kind: PartyKind, name: string, life: Lif
  */
 incoming: Array<IncomingRelation>, 
 /**
+ * How many more there are that the other party keeps hidden; `reveal=true` shows them.
+ */
+hidden_incoming: number, 
+/**
  * Records merged into this one, which can be separated again.
  */
 merged: Array<PartyRef>, document_count: number, created_at: string, updated_at: string, };

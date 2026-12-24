@@ -3,4 +3,4 @@
 /**
  * Which parts of a fact a field uses.
  */
-export type FieldShape = "text" | "date" | "contact" | "id" | "relation" | "event" | "document";
+export type FieldShape = "text" | "date" | "contact" | "id" | "account" | "relation" | "event" | "document";

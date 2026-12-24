@@ -125,7 +125,7 @@ export default function TrashPage() {
     },
     {
       id: 'actions',
-      label: <span className={styles.srOnly}>{t('trash.columns.actions', 'Actions')}</span>,
+      label: <span className="visually-hidden">{t('trash.columns.actions', 'Actions')}</span>,
       textValue: t('trash.columns.actions', 'Actions'),
       width: 100,
       align: 'end',

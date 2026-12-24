@@ -77,6 +77,20 @@ The database records where each file is stored. A database restored together wit
 - Dump the database **before** copying the files, so the files are at least as new as the database.
 - For a fully consistent pair, stop the Readur server (PostgreSQL can keep running) while you take both, then start it again.
 
+### Checking the stored files
+
+Readur checks every 30 days ([`LIBRARY_CHECK_DAYS`](configuration-reference.md#library-check)) whether the file of each document is there and is still the one that was added, by comparing its SHA-256 with the one recorded then. Admins start a check at **Settings → Stored files**, with `readur-cli check start` or with `POST /api/library/check`, for example after restoring a backup. It reads slowly on purpose, so that nobody waits for a page because of it, and can be stopped.
+
+| Found | What to do |
+|-------|------------|
+| **Missing** or **damaged** file | Copy it back from a backup to its place in the upload directory, or choose the same file in the settings: Readur accepts it only when the content is the same. The next check sees that it is in order |
+| **Damaged**, but the file opens and is fine | **Keep as it is**. Earlier versions stored photos turned upright, which are found once |
+| File **left over** | It belongs to no document, neither in the library nor in the trash. Admins can delete it in the settings. Nothing is deleted by itself, files younger than a day are not listed, and symbolic links are not followed |
+
+Whoever owns a document with a new problem gets a notification, once. Missing thumbnails are made again on the way.
+
+With S3 storage the check looks up each object and compares its size. To compare the content too, choose **Also read every file in the bucket** or `--read-everything`, which transfers the whole library. Left over objects in the bucket are not looked for. Documents in the trash are not checked.
+
 ## Verifying Backups
 
 A backup you have never restored is a guess. At a minimum, check that each dump is readable:

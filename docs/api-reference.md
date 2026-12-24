@@ -464,7 +464,7 @@ Administrators see and manage every user's documents; regular users only their o
 | `GET /api/documents/{id}/ocr/retry/history` | user | Earlier OCR retries of a document |
 | `POST /api/documents/{id}/ocr/stop` | user | Cancel a document's queued or running OCR |
 | `GET /api/documents/{id}/debug` | user | Processing details for troubleshooting a document |
-| `GET /api/documents/{id}/validate` | user | Check that the stored file and the database record agree |
+| `GET /api/documents/{id}/validate` | user | Check one document as the [library check](#library-check) does, and that its OCR status and text agree |
 | `GET /api/documents/duplicates` | user | Groups of documents with identical content (`limit`, `offset`) |
 | `GET /api/documents/failed` | user | Documents that failed processing (`limit`, `offset`, `stage`, `reason`) |
 | `GET /api/documents/failed/ocr` | user | Documents whose OCR failed, with failure details (`limit`, `offset`) |
@@ -1026,6 +1026,22 @@ Deleted documents, which can be [restored](user-guide.md#deleted-documents) unti
 | `DELETE /api/trash` | user | Empty the trash |
 
 `left_out` in the answer to a restore counts what could not come back because the thing it belongs to is gone, such as a label deleted meanwhile. An administrator lists or empties everyone's trash with `?all_users=true`, and can restore or purge any document by its ID.
+
+### Library Check
+
+Whether every stored file is there and [as it was received](backup-recovery.md#checking-the-stored-files).
+
+| Endpoint | Access | What it does |
+|----------|--------|--------------|
+| `GET /api/library/check` | user | The check that is running or the last one (`run`, with `state`, `files_checked` of `files_total`, `files_skipped`, `bytes_read` and `pictures_made`), and how many files are `missing`, `damaged` and `left_over` now |
+| `POST /api/library/check` | admin | Start a check: `202 Accepted`. `{"read_everything": true}` also reads files in a bucket. `409 Conflict` when one is running |
+| `DELETE /api/library/check` | admin | Stop the check that is running; what it found stays |
+| `GET /api/library/findings` | user | What is wrong now, with the document of each file. `kind` (`missing`, `damaged` or `left_over`), `limit` (1 to 1000, default 50), `offset` |
+| `POST /api/library/findings/{id}/file` | user | Put the same file back, as the multipart field `file`. Another content gets `400 Bad Request` |
+| `POST /api/library/findings/{id}/accept` | user | Take a damaged file as it is from now on |
+| `POST /api/library/left-over/remove` | admin | Delete files left over: `{"ids": [...]}`, at most 1000. Answers how many were `removed`, and `kept` because they are in use or new |
+
+Users see findings about their own documents, administrators everyone's and the files left over.
 
 ### Knowledge and AI Analysis Endpoints
 

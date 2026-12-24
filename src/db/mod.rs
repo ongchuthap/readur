@@ -17,6 +17,7 @@ pub mod ignored_files;
 pub mod images;
 pub mod knowledge;
 pub mod labels;
+pub mod library_checks;
 pub mod linking;
 pub mod notifications;
 pub mod ocr_retry;

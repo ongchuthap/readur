@@ -96,6 +96,14 @@ See [Deleted Documents](user-guide.md#deleted-documents).
 |----------|------|---------|-------------|----------|
 | `TRASH_DAYS` | Integer | `30` | Days a deleted document stays in the trash before it is deleted for good with its files. `0` deletes at once, and empties the trash | No |
 
+### Library Check
+
+See [Checking the stored files](backup-recovery.md#checking-the-stored-files).
+
+| Variable | Type | Default | Description | Required |
+|----------|------|---------|-------------|----------|
+| `LIBRARY_CHECK_DAYS` | Integer | `30` | Days between checks that every stored file is there and undamaged. `0` checks only when an admin asks for it | No |
+
 ### Watch Folders
 
 See [Watch Folder](WATCH_FOLDER.md) and [Per-User Watch Directories](per-user-watch-directories.md).

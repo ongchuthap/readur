@@ -373,6 +373,45 @@ fn read_failure_issue(is_admin: bool, e: &impl std::fmt::Display) -> String {
     }
 }
 
+/// What is wrong with the stored file, found as the library check finds it.
+async fn file_issues(
+    state: &AppState,
+    document: &crate::models::Document,
+    is_admin: bool,
+) -> Vec<String> {
+    use crate::services::library_check::{expected, files, Watch};
+
+    let inspected = async {
+        let stored = state.db.stored_file(document.id).await?;
+        let stored = stored.ok_or_else(|| anyhow::anyhow!("the document is gone"))?;
+        let (path, watch) = (&stored.file_path, Watch::default());
+        files::inspect(&state.file_service, path, &expected(&stored), true, &watch).await
+    };
+    match inspected.await {
+        Ok(files::FileState::Good) => Vec::new(),
+        Ok(files::FileState::Missing) => vec!["File does not exist on disk".to_string()],
+        Ok(files::FileState::Damaged { size: None }) => vec!["Cannot read file".to_string()],
+        Ok(files::FileState::Damaged { size: Some(size) }) => {
+            vec![if i64::try_from(size) == Ok(document.file_size) {
+                "File content differs from what was received".to_string()
+            } else {
+                format!(
+                    "File size mismatch: database={}, actual={}",
+                    document.file_size, size
+                )
+            }]
+        }
+        Err(e) => {
+            // The error names the server path, so only admins see it.
+            warn!(
+                "Integrity check cannot read document {}: {}",
+                document.id, e
+            );
+            vec![read_failure_issue(is_admin, &e)]
+        }
+    }
+}
+
 /// OCR status/text and confidence consistency issues for a document.
 fn ocr_consistency_issues(document: &crate::models::Document) -> Vec<String> {
     let mut issues = Vec::new();
@@ -407,41 +446,13 @@ pub async fn validate_document_integrity(
         })?
         .ok_or(StatusCode::NOT_FOUND)?;
 
-    let file_service = &state.file_service;
-    let mut issues = Vec::new();
-    let mut checks = Vec::new();
-
-    // Check file existence
-    checks.push("file_existence".to_string());
-    if tokio::fs::metadata(&document.file_path).await.is_err() {
-        issues.push("File does not exist on disk".to_string());
-    }
-
-    // Check file readability
-    checks.push("file_readability".to_string());
-    match file_service.read_file(&document.file_path).await {
-        Ok(data) => {
-            // Verify file size matches
-            if data.len() as i64 != document.file_size {
-                issues.push(format!(
-                    "File size mismatch: database={}, actual={}",
-                    document.file_size,
-                    data.len()
-                ));
-            }
-        }
-        Err(e) => {
-            // The error names the server path, so only admins see it.
-            warn!(
-                "Integrity check cannot read document {}: {}",
-                document.id, e
-            );
-            issues.push(read_failure_issue(
-                auth_user.user.role == UserRole::Admin,
-                &e,
-            ));
-        }
-    }
+    let is_admin = auth_user.user.role == UserRole::Admin;
+    let mut checks = vec![
+        "file_existence".to_string(),
+        "file_readability".to_string(),
+        "file_content".to_string(),
+    ];
+    let mut issues = file_issues(&state, &document, is_admin).await;
 
     // Check OCR and confidence consistency
     checks.push("ocr_consistency".to_string());

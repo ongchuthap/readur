@@ -5,6 +5,7 @@ export type SectionId =
   | 'ai'
   | 'users'
   | 'server'
+  | 'library'
   | 'api-keys'
   | 'labels'
   | 'debug'
@@ -210,6 +211,15 @@ export const SECTIONS: readonly SectionDef[] = [
         'settings.serverConfiguration.watchFolderConfiguration.title',
         'Watch Folder Configuration',
       ),
+    ],
+  },
+  {
+    id: 'library',
+    label: 'libraryCheck.title',
+    fallback: 'Stored files',
+    entries: [
+      e('library', 'libraryCheck.start', 'Check now'),
+      e('library', 'libraryCheck.leftOver', 'Files left over'),
     ],
   },
   {

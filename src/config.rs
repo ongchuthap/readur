@@ -81,7 +81,7 @@ pub struct Config {
     // Photos and the map
     pub media: MediaConfig,
 
-    // The trash
+    // The trash and checking the stored files
     pub library: LibraryConfig,
 }
 

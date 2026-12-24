@@ -59,6 +59,17 @@ pub trait StorageBackend: Send + Sync {
     /// `retrieve_file` would read the whole file and bound nothing.
     async fn retrieve_file_limited(&self, path: &str, max_bytes: u64) -> Result<LimitedRead>;
 
+    /// How long a stored file is, or `None` when it is not there. An error means that the storage
+    /// gave no answer.
+    async fn file_size(&self, path: &str) -> Result<Option<u64>>;
+
+    /// `len` bytes of a stored file from `offset` on, fewer at its end: for reading a file of any
+    /// length without holding it in memory. `offset` must be before the end.
+    async fn read_range(&self, path: &str, offset: u64, len: u64) -> Result<Vec<u8>>;
+
+    /// Stores `data` under a path that a document already has.
+    async fn overwrite(&self, path: &str, data: &[u8]) -> Result<()>;
+
     /// Delete all files associated with a document (document, thumbnail, processed image).
     ///
     /// `file_path` is the storage path recorded for the document at upload

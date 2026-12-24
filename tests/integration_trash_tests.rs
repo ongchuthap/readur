@@ -122,6 +122,8 @@ async fn fill(library: &Library, id: Uuid, other: Uuid) {
         "INSERT INTO ai_jobs (document_id, status) VALUES ($1, 'completed')",
         "INSERT INTO document_readings (document_id, user_id, paper_number, version) SELECT $1, user_id, '12/QĐ', 1 FROM documents WHERE id = $1
          ON CONFLICT (document_id) DO UPDATE SET paper_number = '12/QĐ'",
+        "INSERT INTO accepted_files (document_id, file_hash) VALUES ($1, 'abc')",
+        "INSERT INTO library_findings (kind, document_id, check_id) VALUES ('missing', $1, gen_random_uuid())",
         "INSERT INTO webdav_files (user_id, webdav_path, etag, document_id) SELECT user_id, '/a', 'b', $1 FROM documents WHERE id = $1",
         "INSERT INTO failed_documents (user_id, filename, failure_reason, failure_stage, ingestion_source, existing_document_id)
          SELECT user_id, 'a', 'other', 'ingestion', 'upload', $1 FROM documents WHERE id = $1",

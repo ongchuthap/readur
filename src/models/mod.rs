@@ -13,6 +13,7 @@ pub mod party_accounts;
 pub mod photos;
 pub mod queue;
 pub mod responses;
+pub mod library_check;
 pub mod saved_filter;
 pub mod trash;
 pub mod search;

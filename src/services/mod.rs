@@ -3,6 +3,7 @@ pub mod file_service;
 pub mod ingestion_error;
 pub mod knowledge;
 pub mod linking;
+pub mod library_check;
 pub mod local_folder_service;
 pub mod map;
 pub mod ocr_languages;

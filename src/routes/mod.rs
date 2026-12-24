@@ -8,6 +8,7 @@ pub mod groups;
 pub mod ignored_files;
 pub mod knowledge;
 pub mod labels;
+pub mod library;
 pub mod linking;
 pub mod map;
 pub mod metrics;
@@ -61,6 +62,7 @@ pub fn mounted_routers() -> Vec<(&'static str, Router<Arc<AppState>>)> {
         ("/api/groups", groups::router()),
         ("/api/saved-filters", saved_filters::router()),
         ("/api/trash", trash::router()),
+        ("/api/library", library::router()),
         ("/api/knowledge", knowledge::router()),
         ("/api/parties", parties::router()),
         ("/api/photos", photos::router()),

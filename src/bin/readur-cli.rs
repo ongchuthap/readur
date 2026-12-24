@@ -11,6 +11,8 @@ use clap::{Args, Parser, Subcommand};
 use reqwest::{multipart, Client, Method, RequestBuilder};
 use serde_json::{json, Map, Value};
 
+#[path = "readur-cli/library.rs"]
+mod library;
 #[path = "readur-cli/linking.rs"]
 mod linking;
 #[path = "readur-cli/parties.rs"]
@@ -79,6 +81,9 @@ enum Command {
     /// Deleted documents: restore them or delete them for good
     #[command(subcommand)]
     Trash(trash::TrashCommand),
+    /// Check that every stored file is there and undamaged
+    #[command(subcommand)]
+    Check(library::CheckCommand),
     /// Analyse a document again, or every document never analysed
     Analyze {
         #[arg(required_unless_present = "all")]
@@ -476,6 +481,7 @@ async fn run(api: &Api, command: Command) -> Result<Value> {
         }
         Command::Delete { id } => api.delete(&format!("/api/documents/{id}")).await,
         Command::Trash(command) => api.trash(command).await,
+        Command::Check(command) => api.check(command).await,
         Command::Analyze { id: Some(id), .. } => {
             api.post(&format!("{}/analyze", document(&id)), json!({}))
                 .await

@@ -78,6 +78,7 @@ describe('SettingsPage admin gating', () => {
       'AI analysis',
       'Users',
       'Server',
+      'Stored files',
       'API keys',
       'Labels',
       'Debug',
@@ -91,7 +92,7 @@ describe('SettingsPage admin gating', () => {
     const names = within(nav())
       .getAllByRole('link')
       .map((a) => a.textContent);
-    expect(names).toEqual(['General', 'Account', 'OCR', 'API keys', 'Labels', 'Appearance']);
+    expect(names).toEqual(['General', 'Account', 'OCR', 'Stored files', 'API keys', 'Labels', 'Appearance']);
   });
 
   it.each(['users', 'server', 'debug'])(
@@ -186,7 +187,7 @@ describe('SettingsPage search', () => {
     const field = screen.getByRole('searchbox', { name: 'Search settings' });
     await user.type(field, 'appear');
     await user.keyboard('{Escape}');
-    expect(within(nav()).getAllByRole('link')).toHaveLength(10);
+    expect(within(nav()).getAllByRole('link')).toHaveLength(11);
   });
 });
 

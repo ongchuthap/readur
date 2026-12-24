@@ -111,6 +111,15 @@ impl StorageBackend for EmptyBackend {
     async fn retrieve_file_limited(&self, _: &str, _: u64) -> Result<LimitedRead> {
         Err(anyhow!("not in storage"))
     }
+    async fn file_size(&self, _: &str) -> Result<Option<u64>> {
+        Ok(None)
+    }
+    async fn read_range(&self, _: &str, _: u64, _: u64) -> Result<Vec<u8>> {
+        Err(anyhow!("not in storage"))
+    }
+    async fn overwrite(&self, _: &str, _: &[u8]) -> Result<()> {
+        Err(anyhow!("not in storage"))
+    }
     async fn delete_document_files(&self, _: Uuid, _: Uuid, _: &str) -> Result<()> {
         Ok(())
     }

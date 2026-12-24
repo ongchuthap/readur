@@ -143,6 +143,13 @@ A [saved filter](advanced-search.md#saved-filters) is a group that fills itself.
 | `save_filter` | Save a filter under a name, or rename or change one |
 | `delete_saved_filter` | Forget a saved filter; its documents are untouched |
 
+### Stored files
+
+| Tool | What it does |
+|------|--------------|
+| `check_library` | Start a [check of every stored file](backup-recovery.md#checking-the-stored-files) in the background. Admins only |
+| `get_library_check` | How far the check is, and which files are missing, damaged or left over |
+
 ### Groups
 
 A [group](ai-analysis.md#groups) holds shortcuts; the documents themselves exist once.

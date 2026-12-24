@@ -33,7 +33,7 @@ test.describe('Document Upload', () => {
     await expect(page.locator('input[type="file"]')).toBeAttached();
     await expect(page.getByRole('group', { name: 'Drop files to add' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Choose files' }).first()).toBeVisible();
-    await expect(page.getByText(/PDF · PNG · JPG/)).toBeVisible();
+    await expect(page.getByText(/PDF · DOC · DOCX · XLSX.* · HEIC/)).toBeVisible();
     await expect(uploadAll(page)).toBeDisabled();
     await expect(queue(page).getByRole('heading', { name: 'No files yet' })).toBeVisible();
   });

@@ -392,10 +392,7 @@ export class TestHelpers {
     } else {
       await dialog.getByRole('radio', { name: /^Local folder/ }).check({ force: true });
       if (options?.watchFolder) {
-        // Replace the placeholder folder with one that exists on the server
         const folders = dialog.getByRole('list', { name: 'Directories to monitor' });
-        const remove = folders.getByRole('button', { name: /^Remove / });
-        while ((await remove.count()) > 0) await remove.first().click();
         await dialog
           .getByRole('textbox', { name: 'Directories to monitor' })
           .fill(options.watchFolder);

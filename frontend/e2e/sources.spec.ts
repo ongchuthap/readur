@@ -35,6 +35,7 @@ test.describe('Source Management', () => {
     const dialog = addDialog(page);
     await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(helpers.uniqueName('Test Local Folder'));
     await dialog.getByRole('radio', { name: /^Local folder/ }).check({ force: true });
+    await dialog.getByRole('textbox', { name: 'Directories to monitor' }).fill('/tmp');
 
     const create = page.waitForResponse((r) => /\/api\/sources$/.test(r.url()) && r.request().method() === 'POST');
     await dialog.getByRole('button', { name: 'Add connection' }).click();

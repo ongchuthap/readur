@@ -26,6 +26,8 @@ test.describe('OCR Multiple Languages', () => {
   });
 
   async function openLanguages(page: Page) {
+    // A click while the group unfolds can land beside the button that moves under it
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/settings/ocr');
     await page.getByRole('button', { name: 'Edit Languages' }).click();
     return page.getByRole('region', { name: 'Languages' });

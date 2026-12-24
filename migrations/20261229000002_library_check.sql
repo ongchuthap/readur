@@ -1,5 +1,5 @@
 -- Checks of the whole library: whether every stored file is there and as it was received.
-CREATE TABLE library_checks (
+CREATE TABLE IF NOT EXISTS library_checks (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     state VARCHAR(10) NOT NULL DEFAULT 'running'
         CHECK (state IN ('running', 'finished', 'stopped', 'failed')),
@@ -17,11 +17,11 @@ CREATE TABLE library_checks (
     bytes_read BIGINT NOT NULL DEFAULT 0,
     pictures_made BIGINT NOT NULL DEFAULT 0
 );
-CREATE UNIQUE INDEX library_checks_one_running ON library_checks (state) WHERE state = 'running';
-CREATE INDEX idx_library_checks_started ON library_checks (started_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS library_checks_one_running ON library_checks (state) WHERE state = 'running';
+CREATE INDEX IF NOT EXISTS idx_library_checks_started ON library_checks (started_at DESC);
 
 -- What is wrong now: a finding goes when a check finds the file in order again.
-CREATE TABLE library_findings (
+CREATE TABLE IF NOT EXISTS library_findings (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     kind VARCHAR(10) NOT NULL CHECK (kind IN ('missing', 'damaged', 'left_over')),
     -- The document whose file it is; NULL for a file left over, which has none.
@@ -40,7 +40,7 @@ CREATE TABLE library_findings (
 
 -- Files that differ from what was received and are fine: earlier versions stored photos turned
 -- upright.
-CREATE TABLE accepted_files (
+CREATE TABLE IF NOT EXISTS accepted_files (
     document_id UUID PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
     file_hash VARCHAR(64) NOT NULL
 );

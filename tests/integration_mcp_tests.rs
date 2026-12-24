@@ -105,12 +105,13 @@ async fn legacy_clients_can_initialize_then_list_tools() {
 }
 
 #[tokio::test]
-async fn delete_tool_hidden_unless_enabled() {
+async fn deleting_for_good_is_hidden_unless_enabled() {
     let ctx = TestContext::new().await;
     let token = user_token(&ctx).await;
     let names = ctx.mcp_tool_names(&token).await;
     assert!(names.contains(&"whoami".to_string()));
-    assert!(!names.contains(&"delete_document".to_string()));
+    assert!(names.contains(&"delete_document".to_string()));
+    assert!(!names.contains(&"purge_trash".to_string()));
 }
 
 #[tokio::test]

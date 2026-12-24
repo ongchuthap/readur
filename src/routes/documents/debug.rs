@@ -389,7 +389,13 @@ async fn file_issues(
     };
     match inspected.await {
         Ok(files::FileState::Good) => Vec::new(),
-        Ok(files::FileState::Missing) => vec!["File does not exist on disk".to_string()],
+        Ok(files::FileState::Missing) => vec![
+            "File does not exist on disk".to_string(),
+            read_failure_issue(
+                is_admin,
+                &format!("File not found: {}", document.file_path),
+            ),
+        ],
         Ok(files::FileState::Damaged { size: None }) => vec!["Cannot read file".to_string()],
         Ok(files::FileState::Damaged { size: Some(size) }) => {
             vec![if i64::try_from(size) == Ok(document.file_size) {

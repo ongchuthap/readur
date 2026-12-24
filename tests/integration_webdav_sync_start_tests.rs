@@ -270,6 +270,10 @@ async fn a_cancelled_sync_keeps_the_claim_until_its_task_exits() {
     let server = slow_server(Duration::from_secs(2)).await;
     h.configure_webdav(&server.uri(), false).await;
     assert_eq!(h.start().await, (StatusCode::OK, started()));
+    // Cancelled before it asks for anything, the task would be gone at once
+    while server.received_requests().await.unwrap().is_empty() {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
 
     let (status, body) = h.post("/api/webdav/sync/cancel").await;
     assert_eq!(status, StatusCode::OK);

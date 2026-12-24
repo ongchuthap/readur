@@ -112,6 +112,7 @@ See [Watch Folder](WATCH_FOLDER.md) and [Per-User Watch Directories](per-user-wa
 | `MAX_FILE_SIZE_MB` | Integer | `50` | Largest accepted request body, and so the largest upload; a user's own Max File Size can only be lower | No |
 | `MAX_PDF_SIZE_MB` | Integer | `100` | Largest PDF that is processed for text | No |
 | `MAX_OFFICE_DOCUMENT_SIZE_MB` | Integer | `100` | Largest Office document that is processed for text | No |
+| `OMP_THREAD_LIMIT` | Integer | `1` | Threads Tesseract uses for one document. See [Performance Tuning](performance-tuning.md#how-processing-works) | No |
 | `TEMP_DIR` | String | the platform temporary directory (`TMPDIR`, else `/tmp`) | Directory for temporary files: OCR scratch images, PDF page renders, ocrmypdf output and thumbnails. Created if missing | No |
 
 ### Photos and Map

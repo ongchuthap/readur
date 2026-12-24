@@ -57,10 +57,6 @@ const READ_BY_OTHER_SOFTWARE: &[(&str, &str)] = &[
     ),
     ("OLLAMA_HOST", "Ollama, for the address it listens on"),
     ("TZ", "the operating system, for the time zone"),
-    (
-        "OMP_THREAD_LIMIT",
-        "OpenMP inside Tesseract, for the threads it starts",
-    ),
 ];
 
 /// Variables the server reads that are not settings for users: test harness switches and

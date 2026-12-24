@@ -239,7 +239,17 @@ Both search endpoints answer with this shape (one document shown, abbreviated va
           "end_offset": 17,
           "highlight_ranges": [{ "start": 0, "end": 7 }]
         }
-      ]
+      ],
+      "glance": {
+        "document_type": "Invoice",
+        "correspondent": null,
+        "document_date": "2024-03-08",
+        "is_photo": false,
+        "width": null,
+        "height": null,
+        "taken_at": null,
+        "place": null
+      }
     }
   ],
   "total": 1,
@@ -248,7 +258,7 @@ Both search endpoints answer with this shape (one document shown, abbreviated va
 }
 ```
 
-`total` is the number of matching documents across all pages. While a document is being OCRed, it also carries `ocr_progress_current` and `ocr_progress_total` (pages done and pages in total). `search_rank` and `snippets` are only filled by enhanced search. `suggestions` are alternative queries (the query as a phrase, and with a trailing `*`) for queries longer than three characters.
+`total` is the number of matching documents across all pages. While a document is being OCRed, it also carries `ocr_progress_current` and `ocr_progress_total` (pages done and pages in total). `search_rank` and `snippets` are only filled by enhanced search. `glance` is what a card says besides the name, see [List Documents](api-reference.md#list-documents). `suggestions` are alternative queries (the query as a phrase, and with a trailing `*`) for queries longer than three characters.
 
 ## Troubleshooting
 

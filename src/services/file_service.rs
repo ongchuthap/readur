@@ -498,7 +498,7 @@ impl FileService {
         let thumbnail_data = self.generate_thumbnail(file_path, filename).await?;
 
         // Save thumbnail to cache
-        fs::write(&thumbnail_path, &thumbnail_data).await?;
+        crate::storage::local::write_durably(&thumbnail_path, &thumbnail_data).await?;
 
         Ok(thumbnail_data)
     }

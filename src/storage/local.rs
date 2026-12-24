@@ -5,7 +5,9 @@ use async_trait::async_trait;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 use tokio::fs;
+use tokio::io::AsyncWriteExt;
 use tokio::sync::RwLock;
 use tracing::{debug, error, info, warn};
 use uuid::Uuid;
@@ -14,6 +16,9 @@ use super::{read_limited, LimitedRead, StorageBackend};
 use crate::utils::security::{
     validate_and_sanitize_path, validate_filename, validate_path_within_base,
 };
+
+/// Starts the name of a file that is still being written; no stored file's does.
+const WRITING_PREFIX: &str = ".writing-";
 
 /// Local filesystem storage backend
 pub struct LocalStorageBackend {
@@ -339,10 +344,64 @@ impl LocalStorageBackend {
             ));
         }
 
-        fs::write(&file_path, data).await?;
+        write_durably(&file_path, data).await?;
 
         Ok(file_path.to_string_lossy().to_string())
     }
+}
+
+/// Writes a file so that after a crash or power cut it is there in full or not
+/// at all, and there once this returns: the database is told only then that
+/// the document is stored, and it must not remember a file the disk forgot.
+/// The data goes to a temporary name first and is on the disk before it gets
+/// its real one.
+pub(crate) async fn write_durably(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    let part = path.with_file_name(format!("{WRITING_PREFIX}{}", Uuid::new_v4()));
+    let written = async {
+        let mut file = fs::File::create(&part).await?;
+        file.write_all(data).await?;
+        file.sync_all().await?;
+        fs::rename(&part, path).await
+    };
+    if let Err(e) = written.await {
+        let _ = fs::remove_file(&part).await;
+        return Err(e);
+    }
+    // The new name is part of the folder, which is synced on its own. Some
+    // network file systems cannot do that, and need not.
+    if let Some(folder) = path.parent() {
+        if let Err(e) = sync_folder(folder).await {
+            debug!("Folder {} not synced: {}", folder.display(), e);
+        }
+    }
+    Ok(())
+}
+
+/// Removes what [`write_durably`] left in `folder` when the server was cut off
+/// in the middle. Another process may be writing there now, so only files that
+/// have been lying for a day go.
+async fn remove_unfinished(folder: &Path) -> std::io::Result<()> {
+    const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+    let mut entries = fs::read_dir(folder).await?;
+    while let Some(entry) = entries.next_entry().await? {
+        let unfinished = entry.file_name().to_string_lossy().starts_with(WRITING_PREFIX);
+        let age = |modified: SystemTime| modified.elapsed().unwrap_or_default();
+        if unfinished && age(entry.metadata().await?.modified()?) > DAY {
+            fs::remove_file(entry.path()).await?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+async fn sync_folder(folder: &Path) -> std::io::Result<()> {
+    fs::File::open(folder).await?.sync_all().await
+}
+
+/// Folders cannot be opened as files elsewhere.
+#[cfg(not(unix))]
+async fn sync_folder(_folder: &Path) -> std::io::Result<()> {
+    Ok(())
 }
 
 /// Outcome of deleting a document's files: what was removed and what failed.
@@ -421,7 +480,7 @@ impl StorageBackend for LocalStorageBackend {
             return Err(anyhow::anyhow!("File too large for storage (max 1GB)"));
         }
 
-        fs::write(&file_path, data).await?;
+        write_durably(&file_path, data).await?;
 
         // Invalidate any cached negative results for this path
         let path_str = file_path.to_string_lossy().to_string();
@@ -452,7 +511,7 @@ impl StorageBackend for LocalStorageBackend {
             return Err(anyhow::anyhow!("Thumbnail too large (max 10MB)"));
         }
 
-        fs::write(&thumbnail_path, data).await?;
+        write_durably(&thumbnail_path, data).await?;
 
         // Invalidate any cached negative results for this path
         let path_str = thumbnail_path.to_string_lossy().to_string();
@@ -483,7 +542,7 @@ impl StorageBackend for LocalStorageBackend {
             return Err(anyhow::anyhow!("Processed image too large (max 50MB)"));
         }
 
-        fs::write(&processed_path, data).await?;
+        write_durably(&processed_path, data).await?;
 
         // Invalidate any cached negative results for this path
         let path_str = processed_path.to_string_lossy().to_string();
@@ -599,6 +658,9 @@ impl StorageBackend for LocalStorageBackend {
                 ));
             }
             info!("Ensured directory exists: {:?}", dir_path);
+            if let Err(e) = remove_unfinished(&dir_path).await {
+                warn!("Could not look for unfinished files in {:?}: {}", dir_path, e);
+            }
         }
 
         Ok(())
@@ -624,5 +686,57 @@ mod tests {
             assert!(!path.chars().any(char::is_control), "{path:?}");
             assert!(path.ends_with(&format!("{document_id}.pdf")), "{path:?}");
         }
+    }
+
+    /// Whatever is stored under a document's name is all of it, at any moment
+    /// the machine might stop.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_file_has_its_name_only_once_it_is_complete() {
+        let dir = tempfile::tempdir().unwrap();
+        let backend = LocalStorageBackend::new(dir.path().to_string_lossy().to_string());
+        let document_id = Uuid::new_v4();
+        let path = backend
+            .get_documents_path()
+            .join(format!("{document_id}.bin"));
+        let data = vec![7u8; 64 * 1024 * 1024];
+        let watched = path.clone();
+        let sizes = tokio::task::spawn_blocking(move || loop {
+            if let Ok(found) = std::fs::metadata(&watched) {
+                return found.len();
+            }
+        });
+        backend
+            .store_document(Uuid::new_v4(), document_id, "a.bin", &data)
+            .await
+            .unwrap();
+        assert_eq!(sizes.await.unwrap(), data.len() as u64);
+        let names = std::fs::read_dir(backend.get_documents_path()).unwrap();
+        assert_eq!(names.count(), 1, "no unfinished file stays behind");
+    }
+
+    #[tokio::test]
+    async fn a_failed_write_leaves_nothing_and_old_leftovers_are_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        // A folder has the name: the file cannot get it
+        let taken = dir.path().join("documents").join("taken");
+        std::fs::create_dir_all(taken.join("x")).unwrap();
+        write_durably(&taken, b"data").await.unwrap_err();
+        let folder = taken.parent().unwrap();
+        assert_eq!(std::fs::read_dir(folder).unwrap().count(), 1);
+
+        let days_ago = SystemTime::now() - Duration::from_secs(3 * 24 * 60 * 60);
+        for (name, modified) in [
+            (".writing-old", days_ago),
+            (".writing-now", SystemTime::now()),
+            ("report.writing-", days_ago),
+        ] {
+            let file = std::fs::File::create(folder.join(name)).unwrap();
+            file.set_modified(modified).unwrap();
+        }
+        let backend = LocalStorageBackend::new(dir.path().to_string_lossy().to_string());
+        backend.initialize().await.unwrap();
+        assert!(!folder.join(".writing-old").exists());
+        assert!(folder.join(".writing-now").exists());
+        assert!(folder.join("report.writing-").exists());
     }
 }

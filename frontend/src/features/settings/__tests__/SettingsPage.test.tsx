@@ -190,7 +190,7 @@ describe('SettingsPage search', () => {
     const field = screen.getByRole('searchbox', { name: 'Search settings' });
     await user.type(field, 'appear');
     await user.keyboard('{Escape}');
-    expect(within(nav()).getAllByRole('link')).toHaveLength(11);
+    expect(within(nav()).getAllByRole('link')).toHaveLength(12);
   });
 });
 

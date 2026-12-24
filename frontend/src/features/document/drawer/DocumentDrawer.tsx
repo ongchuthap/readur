@@ -370,6 +370,7 @@ function DocumentBody({
 
       <SamePaperNotice
         document={doc}
+        known={knowledge.knowledge?.profile}
         similar={similar}
         onDeleted={(deleted) => {
           list?.onDeleted?.(deleted);

@@ -96,9 +96,10 @@ test('a document says when it may be stored twice', async () => {
   const onDeleted = vi.fn();
   const own = { id: 'own', original_filename: 'own.pdf', mime_type: 'application/pdf', file_size: 1, created_at: '2026-03-01T00:00:00Z' };
   const found = { ready: true, similar: [], same_paper: [{ document: brief('scan'), likeness: 0.9 }] };
-  show(<SamePaperNotice document={own} similar={{ found, reload }} onDeleted={onDeleted} />);
+  show(<SamePaperNotice document={own} known={{ document_type: 'Công văn' }} similar={{ found, reload }} onDeleted={onDeleted} />);
   expect(screen.getByText('Also as “scan.pdf”')).toBeInTheDocument();
   await press('Compare');
+  expect(screen.getByText('Công văn')).toBeInTheDocument();
   await press('The same paper');
   await userEvent.click(await screen.findByRole('button', { name: 'Keep both' }));
   expect(reload).toHaveBeenCalled();

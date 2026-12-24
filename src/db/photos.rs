@@ -278,7 +278,8 @@ impl Database {
     }
 
     /// Decides again whether a picture is a photo now that its text is known. Before the picture
-    /// itself was read, reading it decides.
+    /// itself was read, reading it decides. A favourite stays a photo however much is written in
+    /// it, as does one whose faces were named (`kind_locked`).
     pub async fn settle_photo_kind(&self, document_id: Uuid) -> Result<()> {
         let mut tx = self.pool.begin().await?;
         let owner: Option<Uuid> =
@@ -295,6 +296,7 @@ impl Database {
              FROM documents d
              WHERE d.id = p.document_id AND p.document_id = $1 AND NOT p.kind_locked AND p.status = 'done'
                AND p.is_photo = (p.looks_like_paper OR COALESCE(d.ocr_word_count, 0) >= $2)
+               AND NOT (p.is_photo AND p.favorite)
              RETURNING p.user_id, p.is_photo",
         )
         .bind(document_id)

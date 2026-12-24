@@ -39,7 +39,8 @@ pub fn read(data: &[u8]) -> Taken {
         return Taken::default();
     };
     Taken {
-        at: [Tag::DateTimeOriginal, Tag::DateTimeDigitized]
+        // The last is when the picture was edited, or all that some apps write.
+        at: [Tag::DateTimeOriginal, Tag::DateTimeDigitized, Tag::DateTime]
             .into_iter()
             .find_map(|tag| clock(&text(&exif, tag)?)),
         position: position(&exif),

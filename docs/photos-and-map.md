@@ -8,12 +8,12 @@ Open **Photos** or **Map** in the sidebar. The same is available over the [API](
 
 **Library** shows photos under the month they were taken in, newest first. **Years** and **Months** show one cover each, to jump to a time. Search looks in the name, place, people, album, labels and camera, with or without Vietnamese accents.
 
-Add photos with the button, by dropping them on the page, or any other way documents arrive: upload, a [watch folder](WATCH_FOLDER.md), a [source](sources-guide.md), MCP or the CLI. JPEG, PNG, WebP, GIF, TIFF, BMP and HEIC are read, up to 130 megapixels. Watch folders take the types in [`ALLOWED_FILE_TYPES`](configuration-reference.md), which leaves BMP out unless you add it. Videos are not, and Readur does not edit pictures.
+Add photos with the button, by dropping them on the page, or any other way documents arrive: upload, a [watch folder](WATCH_FOLDER.md), a [source](sources-guide.md), MCP or the CLI. JPEG, PNG, WebP, GIF, TIFF, BMP and HEIC are read, up to 130 megapixels. Videos are not, and Readur does not edit pictures.
 
 - **The original file is never changed.** Thumbnails and the picture on screen are separate copies, turned upright.
 - **Date and place** come from what the camera wrote into the file. Without a date, the file name (`IMG_20240105_1530.jpg`) or the file's own date is used, and the photo says so. Change either for one photo or many at once, or move the time of a whole selection when the camera's clock was wrong. *Go back to what the file says* undoes it.
 - **Albums** are the [groups](ai-analysis.md#groups) your documents are in, so a photo can be in several without a second copy.
-- **Pictures of papers** are kept out: a scan or a photographed page with much text on it stays a document. Find them with the filter *Pictures of documents*, and move a picture that landed on the wrong side with *This is a photo* or *This is a document*.
+- **Pictures of papers** are kept out: a scan or a photographed page with much text on it stays a document. A photo you named a face in, moved a face of or marked as a favourite stays a photo, whatever is written in it. Find them with the filter *Pictures of documents*, and move a picture that landed on the wrong side with *This is a photo* or *This is a document*.
 
 A picture that cannot be read, for example because a disk is unreachable, is tried again after a few minutes, and later once a day.
 

@@ -19,25 +19,28 @@ use crate::photos::faces::{Embedding, Face};
 /// The role a person has in a photo of them.
 pub const PICTURED: &str = "pictured";
 
-/// Groups as they are shown. Groups of one person, by record, count as one under the largest.
+/// Groups as they are shown. Groups of one person, by record, count as one under the largest;
+/// `whom` is that record, or the group itself while nobody is named.
 const GROUPS: &str = "
     WITH counted AS (
-        SELECT g.id, g.hidden, COALESCE(p.merged_into, p.id) AS party_id, f.document_id, f.id AS face_id,
-               f.confirmed, f.score * LEAST(f.w * f.h * 40, 1) AS quality, a.favorite
+        SELECT g.id, g.hidden, COALESCE(p.merged_into, p.id) AS party_id,
+               COALESCE(p.merged_into, p.id, g.id) AS whom, f.document_id, f.id AS face_id, f.confirmed,
+               f.score * LEAST(f.w * f.h * 40, 1) AS quality, a.favorite
         FROM faces f JOIN face_groups g ON g.id = f.group_id JOIN photos a ON a.document_id = f.document_id
         LEFT JOIN parties p ON p.id = g.party_id
         WHERE f.user_id = $1
     ), shown AS (
-        SELECT (array_agg(id ORDER BY size DESC, id))[1] AS id, party_id, bool_and(hidden) AS hidden
-        FROM (SELECT id, party_id, hidden, COUNT(*) AS size FROM counted GROUP BY id, party_id, hidden) g
-        GROUP BY COALESCE(party_id, id), party_id
+        SELECT (array_agg(id ORDER BY size DESC, id))[1] AS id, whom, party_id, bool_and(hidden) AS hidden
+        FROM (SELECT id, whom, party_id, hidden, COUNT(*) AS size FROM counted
+              GROUP BY id, whom, party_id, hidden) g
+        GROUP BY whom, party_id
     ), listed AS (
-        SELECT s.id, s.hidden, r.id AS person_id, r.name AS person_name, r.norm AS person_norm,
+        SELECT s.id, s.whom, s.hidden, r.id AS person_id, r.name AS person_name, r.norm AS person_norm,
                COUNT(DISTINCT c.document_id) AS photo_count,
                (array_agg(c.face_id ORDER BY c.quality DESC, c.face_id))[1] AS cover_face_id
-        FROM shown s JOIN counted c ON c.id = s.id OR c.party_id = s.party_id
+        FROM shown s JOIN counted c ON c.whom = s.whom
         LEFT JOIN parties r ON r.id = s.party_id
-        GROUP BY s.id, s.hidden, r.id, r.name, r.norm
+        GROUP BY s.id, s.whom, s.hidden, r.id, r.name, r.norm
     ) ";
 
 #[derive(FromRow)]
@@ -385,6 +388,15 @@ async fn photos_of(tx: &mut Transaction<'_, Postgres>, group_id: Uuid) -> Result
     )
 }
 
+/// Pictures whose faces the user names are photos, however much text is read from them later.
+async fn keep_as_photos(tx: &mut Transaction<'_, Postgres>, documents: &[Uuid]) -> Result<()> {
+    sqlx::query("UPDATE photos SET kind_locked = TRUE WHERE document_id = ANY($1) AND is_photo")
+        .bind(documents)
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
+}
+
 /// The group and the others shown as one person with it: those of the same record, or of records
 /// merged with it.
 async fn same_person(tx: &mut Transaction<'_, Postgres>, group_id: Uuid) -> Result<Vec<Uuid>> {
@@ -512,8 +524,7 @@ impl Database {
     /// The groups with these ids, each as it is shown (see `GROUPS`).
     pub async fn face_groups(&self, user_id: Uuid, ids: &[Uuid]) -> Result<Vec<FaceGroup>> {
         let sql = format!(
-            "{GROUPS} SELECT DISTINCT l.* FROM listed l JOIN counted c ON c.id = l.id OR c.party_id = l.person_id
-             WHERE c.id = ANY($2)"
+            "{GROUPS} SELECT * FROM listed WHERE whom IN (SELECT whom FROM counted WHERE id = ANY($2))"
         );
         let rows: Vec<GroupRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
             .bind(user_id)
@@ -580,6 +591,9 @@ impl Database {
             }
         }
         let documents = photos_of(&mut tx, group_id).await?;
+        if party_id.is_some() {
+            keep_as_photos(&mut tx, &documents).await?;
+        }
         link(&mut tx, user_id, &documents).await?;
         tx.commit().await?;
         Ok(true)
@@ -686,6 +700,7 @@ impl Database {
         }
         tidy(&mut tx, user_id).await?;
         let documents: Vec<Uuid> = moved.iter().map(|(document, _)| *document).collect();
+        keep_as_photos(&mut tx, &documents).await?;
         link(&mut tx, user_id, &documents).await?;
         tx.commit().await?;
         Ok(Some(moved.len() as u64))

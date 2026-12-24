@@ -9,6 +9,7 @@ Readur's Sources feature provides powerful automated document ingestion from mul
   - [WebDAV Sources](#webdav-sources)
   - [Local Folder Sources](#local-folder-sources)
   - [S3 Sources](#s3-sources)
+  - [E-mail Sources](#e-mail-sources)
 - [Getting Started](#getting-started)
 - [Configuration](#configuration)
 - [Sync Operations](#sync-operations)
@@ -20,7 +21,7 @@ Readur's Sources feature provides powerful automated document ingestion from mul
 
 Sources transform Readur from a simple upload-based system into a comprehensive document management platform that automatically stays synchronized with your existing storage. Instead of manually uploading documents, you connect Readur to where your documents already live, and it handles discovery, processing, and indexing automatically.
 
-The Sources feature supports multiple storage protocols including WebDAV (for cloud services like Nextcloud), local folders and network mounts, and S3-compatible storage. Synchronization runs on schedules you configure, with built-in health monitoring to alert you when connections have issues. The system intelligently handles duplicate detection across sources and integrates seamlessly with OCR processing.
+The Sources feature supports multiple storage protocols including WebDAV (for cloud services like Nextcloud), local folders and network mounts, S3-compatible storage, and mailboxes. Synchronization runs on schedules you configure, with built-in health monitoring to alert you when connections have issues. The system intelligently handles duplicate detection across sources and integrates seamlessly with OCR processing.
 
 Real-time status updates keep you informed of sync progress through WebSocket connections, providing immediate feedback when large batches are processing. The latest version adds per-user watch directories, allowing individual users to have their own dedicated document ingestion folders.
 
@@ -274,11 +275,15 @@ Bucket Name: my-documents
 Region: nyc3
 ```
 
+### E-mail Sources
+
+E-mail sources read a mailbox over IMAP and import the files attached to its messages, such as invoices, statements and contracts. You choose the mail folders, the senders, the subjects and the kinds of file; messages are never deleted. Gmail, iCloud, Yahoo and Fastmail need an app password, and Outlook.com and Microsoft 365 do not work because they no longer accept passwords. See the [e-mail guide](email-guide.md).
+
 ## Getting Started
 
 ### Adding Your First Source
 
-Creating your first source begins with accessing the Sources management interface by navigating to Settings → Sources in Readur. From there, choose the source type that matches your storage system - WebDAV for cloud services like Nextcloud, Local Folder for server directories or network mounts, or S3 for cloud object storage.
+Creating your first source begins with accessing the Sources management interface by navigating to Settings → Sources in Readur. From there, choose the source type that matches your storage system - WebDAV for cloud services like Nextcloud, Local Folder for server directories or network mounts, S3 for cloud object storage, or Mailbox for files that arrive by e-mail.
 
 Enter the required connection details and credentials for your chosen source type. Each source type has different requirements, but they generally include authentication information and the location of your documents. Always use the "Test Connection" feature to verify that Readur can successfully connect to your storage before proceeding.
 

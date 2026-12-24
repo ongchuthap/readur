@@ -17,7 +17,7 @@ The interface has to stay approachable for the non-technical filer while still g
 
 ## Product Purpose
 
-Readur turns piles of scanned and digital documents into a searchable archive. Documents get in by upload, a watched folder, or a synced source (WebDAV, S3-compatible storage, local folders). Readur OCRs them (Tesseract and ocrmypdf, multi-language) and makes them findable through PostgreSQL full-text search. Success means someone finds the right document fast and trusts that everything they dropped in was processed.
+Readur turns piles of scanned and digital documents into a searchable archive. Documents get in by upload, a watched folder, or a synced source (WebDAV, S3-compatible storage, mailboxes, local folders). Readur OCRs them (Tesseract and ocrmypdf, multi-language) and makes them findable through PostgreSQL full-text search. Success means someone finds the right document fast and trusts that everything they dropped in was processed.
 
 ## Positioning
 

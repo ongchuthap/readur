@@ -107,7 +107,7 @@ A check starts at a score of 100 and subtracts points for each problem it finds:
 | Check | Problem | Points |
 |-------|---------|--------|
 | Configuration | The source's configuration is invalid (marks the source `critical`) | 30 |
-| Connectivity | The WebDAV server, S3 bucket or local folder cannot be reached | 25 |
+| Connectivity | The WebDAV server, S3 bucket, mailbox or local folder cannot be reached | 25 |
 | Sync pattern | More than 80% of recent syncs found no files | 20 |
 | Sync pattern | Fewer than two syncs, and the source is more than a day old | 10 |
 | Errors | The source reported an error in the last 24 hours | 15 |

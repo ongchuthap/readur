@@ -227,7 +227,7 @@ See [Photos and Map](photos-and-map.md). A photo is a document as well, so the t
 
 | Tool | What it does |
 |------|--------------|
-| `list_sources` | Your WebDAV, local folder and S3 sources (credentials are never returned) |
+| `list_sources` | Your WebDAV, local folder, S3 and e-mail sources (credentials are never returned) |
 | `get_source_sync_status` | Sync progress and last result for one source |
 
 ### Resources

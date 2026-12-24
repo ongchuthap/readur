@@ -1353,7 +1353,7 @@ Authorization: Bearer <token>
 
 ### Source Endpoints
 
-Sources import documents from a WebDAV server, an S3 bucket or a folder on the server (see the [Sources Guide](sources-guide.md)). Responses never include stored secrets: in the returned `config`, WebDAV sources report `has_password` and S3 sources `has_secret_access_key` instead. When updating a source, omit the password or secret access key, or send an empty string, to keep the stored value. Local folder sources must lie inside `LOCAL_SOURCE_ALLOWED_PATHS` when it is set; when it is not, only administrators may create them.
+Sources import documents from a WebDAV server, an S3 bucket, a mailbox or a folder on the server (see the [Sources Guide](sources-guide.md)). Responses never include stored secrets: in the returned `config`, WebDAV and e-mail sources report `has_password` and S3 sources `has_secret_access_key` instead. When updating a source, omit the password or secret access key, or send an empty string, to keep the stored value. Local folder sources must lie inside `LOCAL_SOURCE_ALLOWED_PATHS` when it is set; when it is not, only administrators may create them.
 
 | Endpoint | Access | What it does |
 |----------|--------|--------------|
@@ -1401,7 +1401,7 @@ Content-Type: application/json
 }
 ```
 
-`source_type` is `webdav`, `s3` or `local_folder`, and `config` takes that type's fields (the OpenAPI schemas `WebDAVSourceConfig`, `S3SourceConfig` and `LocalFolderSourceConfig`).
+`source_type` is `webdav`, `s3`, `local_folder` or `email`, and `config` takes that type's fields (the OpenAPI schemas `WebDAVSourceConfig`, `S3SourceConfig`, `LocalFolderSourceConfig` and `EmailSourceConfig`).
 
 **Response:** `201 Created`
 ```json
@@ -1438,11 +1438,30 @@ Content-Type: application/json
 }
 ```
 
-An invalid configuration gets `400 Bad Request`, and a name the user already uses `409 Conflict`. The name is trimmed and must be 1 to 255 characters. WebDAV sources need `server_url`, `username` and at least one watch folder (`server_type`, when sent, is `nextcloud`, `owncloud` or `generic`); S3 sources need `bucket_name`, `access_key_id`, `secret_access_key` and at least one watch folder. `watch_folders` holds at most 100 entries of at most 1024 characters each, and `file_extensions` at most 100 of at most 32 characters. With `auto_sync` on, `sync_interval_minutes` must be 15 to 1440. Configuration keys the source type does not define are dropped, not stored.
+An invalid configuration gets `400 Bad Request`, and a name the user already uses `409 Conflict`. The name is trimmed and must be 1 to 255 characters. WebDAV sources need `server_url`, `username` and at least one watch folder (`server_type`, when sent, is `nextcloud`, `owncloud` or `generic`); S3 sources need `bucket_name`, `access_key_id`, `secret_access_key` and at least one watch folder; e-mail sources need `host`, `username` and `password`, and everything else has a default (see [E-mail sources](#e-mail-sources)). `watch_folders` holds at most 100 entries of at most 1024 characters each, and `file_extensions` at most 100 of at most 32 characters. With `auto_sync` on, `sync_interval_minutes` must be 15 to 1440. Configuration keys the source type does not define are dropped, not stored.
+
+#### E-mail Sources
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `host`, `port` | -, `993` | The IMAP server |
+| `encryption` | `tls` | `tls`, `starttls` or `none` |
+| `username`, `password` | - | The password is stored encrypted |
+| `watch_folders` | `["INBOX"]` | The mail folders to read, without the folders inside them; names of at most 255 characters |
+| `from_contains`, `subject_contains` | `[]` | One of these must be in the sender (name or address) and the subject; accents and case do not matter |
+| `file_patterns`, `exclude_patterns` | `[]` | Names of files to take and to leave out, with `*` and `?` |
+| `max_age_days` | `30` | How far the first sync looks back, up to 3650 days; `0` for the whole mailbox |
+| `min_image_kb` | `20` | Smaller pictures are left out |
+| `inline_images` | `false` | Also take the pictures shown in the text |
+| `after_import` | `nothing` | `nothing`, `mark_read` or `move`, for messages whose files were taken |
+| `move_to_folder` | `null` | Where `move` moves them |
+| `auto_sync`, `sync_interval_minutes` | `false`, `60` | As for the other types |
+
+Testing the connection of an e-mail source also returns the `folders` of the mailbox and, when it fails, a `code`: `unreachable`, `address_not_allowed`, `timeout`, `certificate`, `tls`, `no_starttls`, `wrong_password`, `app_password`, `passwords_off`, `needs_encryption`, `folder_missing`, `dropped`, `unreadable` or `refused`. See the [e-mail guide](email-guide.md).
 
 ### Source Error and WebDAV Endpoints
 
-Folders and files a source could not read are recorded as scan failures, which back off before being retried automatically. The three `/api/webdav/sync/` endpoints run the WebDAV sync configured in the user's settings, which predates sources.
+Folders, files and messages a source could not read are recorded as scan failures, which back off before being retried automatically. The three `/api/webdav/sync/` endpoints run the WebDAV sync configured in the user's settings, which predates sources.
 
 | Endpoint | Access | What it does |
 |----------|--------|--------------|

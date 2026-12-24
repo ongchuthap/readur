@@ -54,7 +54,7 @@ View your documents as a detailed list with sortable columns, or switch to grid 
 
 Readur works with the tools and storage you already use, rather than forcing you to change your workflow.
 
-Sync documents from wherever they currently live. Connect to WebDAV servers (like Nextcloud or ownCloud), mount S3 buckets or compatible storage services, or monitor local directories and network shares. Each source syncs on its own schedule with configurable filters and processing rules.
+Sync documents from wherever they currently live. Connect to WebDAV servers (like Nextcloud or ownCloud), mount S3 buckets or compatible storage services, read the attachments of a mailbox, or monitor local directories and network shares. Each source syncs on its own schedule with configurable filters and processing rules.
 
 Set up watch folders to automatically import documents as they're added. Drop files into a watched directory and they'll be imported, processed, and indexed automatically. Your original files can stay where they are - Readur just maintains a searchable copy.
 

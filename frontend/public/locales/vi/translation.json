@@ -2341,6 +2341,7 @@
       "from": "Từ",
       "order": "Ngày kết thúc trước ngày bắt đầu",
       "to": "Đến",
+      "days_one": "{{count}} ngày qua",
       "days_other": "{{count}} ngày qua"
     },
     "due": {
@@ -4151,9 +4152,11 @@
     "never": "Sẽ tự học khi có nhãn được gắn cho {{count}} tài liệu",
     "sure": "Chắc chắn: thử 100 lần thì đúng {{right}}",
     "suggests": "Chỉ gợi ý: thử 100 lần thì đúng {{right}}",
-    "suggestsOthers": "Chỉ gợi ý: còn {{count}} tài liệu trông giống vậy mà bạn chưa gắn nhãn",
+    "suggestsOthers_one": "Chỉ gợi ý: còn {{count}} tài liệu trông giống vậy mà bạn chưa gắn nhãn",
+    "suggestsOthers_other": "Chỉ gợi ý: còn {{count}} tài liệu trông giống vậy mà bạn chưa gắn nhãn",
     "silent": "Chưa thấy quy luật nên không gợi ý",
-    "tooFew": "Gắn cho thêm {{count}} tài liệu nữa để được gợi ý",
+    "tooFew_one": "Gắn cho thêm {{count}} tài liệu nữa để được gợi ý",
+    "tooFew_other": "Gắn cho thêm {{count}} tài liệu nữa để được gợi ý",
     "notYet": "Chưa học",
     "suggested": "Nhãn gợi ý",
     "because": "vì có: {{words}}",
@@ -4184,7 +4187,8 @@
     "maybeSame": "Có thể là cùng một tờ",
     "first": "Bản lưu trước",
     "second": "Bản lưu sau",
-    "pending": "Còn {{count}} tài liệu chưa so sánh"
+    "pending_one": "Còn {{count}} tài liệu chưa so sánh",
+    "pending_other": "Còn {{count}} tài liệu chưa so sánh"
   },
   "trash": {
     "title": "Thùng rác",

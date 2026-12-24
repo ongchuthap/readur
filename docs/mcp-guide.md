@@ -125,7 +125,7 @@ With `search_mode: "boolean"`, `enhanced_search` (and the web UI's operator mode
 | `inv:*`, `inv*` | Prefix: words starting with `inv` (invoice, inventory) |
 | `total <-> due`, `invoice <2> 17` | Followed by: the second word right after the first, or N words after it |
 
-`AND`, `OR` and `NOT` work in any case (as search words they are stop words that never match). Words are stemmed, so `invoices` also finds `invoice`. Malformed input never fails the search: stray operators and empty groups are ignored, and an unclosed parenthesis or quote is closed at the end of the query. Snippets highlight only the words a match must contain, not negated ones.
+`AND`, `OR` and `NOT` work in any case (in quotes they are search words). Words are stemmed, so `invoices` also finds `invoice`. Malformed input never fails the search: stray operators and empty groups are ignored, and an unclosed parenthesis or quote is closed at the end of the query. Snippets highlight only the words a match must contain, not negated ones.
 
 Both searches take `group_ids` to look only in certain groups. Accents are optional: `hoa don` finds `hóa đơn`.
 
@@ -183,7 +183,8 @@ See [Photos and Map](photos-and-map.md). A photo is a document as well, so the t
 | `get_photo` | When and where it was taken, the camera, and who is in it |
 | `view_photo` | The picture itself, for an assistant that can see |
 | `update_photos` | Set the date, place or favourite of photos, or say that they are papers |
-| `list_photo_people` | The groups of faces, named or not, and pairs that may be one person |
+| `list_photo_people` | The groups of faces, named or not |
+| `list_photo_look_alikes` | Pairs of people who may be one person |
 | `name_photo_person` | Say who a group is, or hide it |
 | `compare_photo_people` | Say that two groups are the same person, or are not |
 | `move_photo_faces` | Take wrong faces out of a group, or into another |

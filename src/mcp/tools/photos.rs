@@ -14,7 +14,7 @@ use uuid::Uuid;
 use super::knowledge::failure;
 use crate::{
     errors::ApiError,
-    mcp::{format, ReadurMcp},
+    mcp::{format, when, ReadurMcp},
     models::photos::{
         ChangeFaceGroup, ChangePhotos, FaceGroup, FaceGroupQuery, MapPlacesQuery, MoveFaces, Photo,
         PhotoDetail, PhotoFilter, PhotoPageQuery, PinAddress, PlaceSearch, Position,
@@ -25,14 +25,17 @@ use crate::{
 };
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct FindPhotosParams {
     /// Words of the name, place, album, label, summary, camera or people in it. Accents do not
     /// matter.
     pub query: Option<String>,
     /// Taken on this day or later, e.g. "2024-05-15".
+    #[serde(default, deserialize_with = "when::day")]
     #[schemars(with = "Option<String>")]
     pub from: Option<chrono::NaiveDate>,
     /// Taken on this day or earlier.
+    #[serde(default, deserialize_with = "when::day")]
     #[schemars(with = "Option<String>")]
     pub to: Option<chrono::NaiveDate>,
     /// Photos of this person, by record ID (see find_parties).
@@ -78,12 +81,14 @@ impl FindPhotosParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct PhotoIdParams {
     /// ID of the photo, which is also its document ID.
     pub id: Uuid,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ViewPhotoParams {
     /// ID of the photo, which is also its document ID.
     pub id: Uuid,
@@ -93,6 +98,7 @@ pub struct ViewPhotoParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdatePhotosParams {
     /// At most 1000 photos.
     pub ids: Vec<Uuid>,
@@ -100,6 +106,7 @@ pub struct UpdatePhotosParams {
     /// False for a picture of a paper, which leaves the photo library; true brings one in.
     pub is_photo: Option<bool>,
     /// When it was taken, in local time: "1998-02-03T08:00:00".
+    #[serde(default, deserialize_with = "when::time")]
     #[schemars(with = "Option<String>")]
     pub taken_at: Option<chrono::NaiveDateTime>,
     /// Moves the time by so many minutes, for a camera whose clock was wrong.
@@ -107,12 +114,16 @@ pub struct UpdatePhotosParams {
     /// Where it was taken; search_places turns a name into latitude and longitude.
     pub latitude: Option<f64>,
     pub longitude: Option<f64>,
+    /// Takes the position away, when it is wrong and the right one is not known.
+    #[serde(default)]
+    pub remove_position: bool,
     /// Goes back to the time and position the file gives.
     #[serde(default)]
     pub reset: bool,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ListPhotoPeopleParams {
     /// Only people with a name, or only those without.
     pub named: Option<bool>,
@@ -127,6 +138,7 @@ pub struct ListPhotoPeopleParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct NamePhotoPersonParams {
     /// Face group ID from list_photo_people.
     pub group_id: Uuid,
@@ -142,6 +154,7 @@ pub struct NamePhotoPersonParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ComparePhotoPeopleParams {
     /// Face group ID; it is kept when they are the same.
     pub group_id: Uuid,
@@ -151,6 +164,7 @@ pub struct ComparePhotoPeopleParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct MovePhotoFacesParams {
     /// Face IDs from get_photo.
     pub face_ids: Vec<Uuid>,
@@ -162,6 +176,7 @@ pub struct MovePhotoFacesParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ListMapPlacesParams {
     /// Only people, or only organisations.
     pub kind: Option<PartyKind>,
@@ -170,6 +185,7 @@ pub struct ListMapPlacesParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct PinAddressParams {
     /// The address as the records have it.
     pub address: String,
@@ -305,7 +321,8 @@ impl ReadurMcp {
         annotations(
             title = "Update Photos",
             read_only_hint = false,
-            destructive_hint = false,
+            // It replaces what was there.
+            destructive_hint = true,
             idempotent_hint = false,
             open_world_hint = false
         )
@@ -327,7 +344,7 @@ impl ReadurMcp {
             taken_at: p.taken_at,
             shift_minutes: p.shift_minutes,
             position,
-            remove_position: None,
+            remove_position: Some(p.remove_position),
             reset: Some(p.reset),
         };
         match service::change(&self.state, user.id, &change).await {
@@ -377,7 +394,8 @@ impl ReadurMcp {
         annotations(
             title = "Name Person in Photos",
             read_only_hint = false,
-            destructive_hint = false,
+            // It replaces what was there.
+            destructive_hint = true,
             idempotent_hint = true,
             open_world_hint = false
         )
@@ -398,11 +416,39 @@ impl ReadurMcp {
     }
 
     #[tool(
+        description = "Pairs of people in the photos who may be one person. Look at a photo of each (find_photos with face_group_id, view_photo), then answer with compare_photo_people; ask the user when it is not clear.",
+        annotations(
+            title = "List Look-alikes in Photos",
+            read_only_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn list_photo_look_alikes(
+        &self,
+        Extension(parts): Extension<Parts>,
+    ) -> Result<CallToolResult, McpError> {
+        let user = Self::caller(&parts)?;
+        match service::questions(&self.state, user.id).await {
+            Ok(pairs) => {
+                let mut out = format!("{} pairs may be one person", pairs.len());
+                for pair in &pairs {
+                    let (first, second) =
+                        (describe_group(&pair.first), describe_group(&pair.second));
+                    out.push_str(&format!("\n- {first}; and {second}"));
+                }
+                format::text_and_json(out, &serde_json::json!({ "pairs": pairs }))
+            }
+            Err(e) => failure(e),
+        }
+    }
+
+    #[tool(
         description = "Say whether two groups of faces are the same person.",
         annotations(
             title = "Compare People in Photos",
             read_only_hint = false,
-            destructive_hint = false,
+            // It replaces what was there.
+            destructive_hint = true,
             idempotent_hint = false,
             open_world_hint = false
         )
@@ -430,7 +476,8 @@ impl ReadurMcp {
         annotations(
             title = "Move Faces",
             read_only_hint = false,
-            destructive_hint = false,
+            // It replaces what was there.
+            destructive_hint = true,
             idempotent_hint = false,
             open_world_hint = false
         )
@@ -523,7 +570,8 @@ impl ReadurMcp {
         annotations(
             title = "Pin Address",
             read_only_hint = false,
-            destructive_hint = false,
+            // It replaces what was there.
+            destructive_hint = true,
             idempotent_hint = true,
             open_world_hint = false
         )

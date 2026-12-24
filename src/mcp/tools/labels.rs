@@ -20,6 +20,7 @@ use crate::{
 };
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ListLabelsParams {
     /// Also report how many documents and sources use each label (slower). Defaults to false.
     #[serde(default)]
@@ -27,6 +28,7 @@ pub struct ListLabelsParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct CreateLabelParams {
     /// Name of the label. Must not be blank or contain commas, and must be unique among your labels.
     pub name: String,
@@ -39,6 +41,7 @@ pub struct CreateLabelParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateLabelParams {
     /// ID of the label to update (from list_labels).
     pub id: Uuid,
@@ -53,12 +56,14 @@ pub struct UpdateLabelParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct DocumentLabelsParams {
     /// ID of the document.
     pub document_id: Uuid,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct DocumentLabelParams {
     /// ID of the document.
     pub document_id: Uuid,

@@ -23,8 +23,8 @@ document's summary, metadata, entities and links to related documents. People an
 records: find_parties and get_party tell what is known about one, list_party_documents its \
 documents, get_document_parties who a document concerns, and add_party_fact records something \
 new with the document that states it. Image documents are photos unless they show papers: \
-find_photos finds them by date, place and person, view_photo shows one, and list_photo_people \
-the faces recognised in them. All results are limited to what the \
+find_photos finds them by date, place and person, view_photo shows one, list_photo_people lists \
+the faces recognised in them, and list_photo_look_alikes who may be one person. All results are limited to what the \
 authenticated user can access.";
 
 /// One MCP server instance. A fresh instance is built per request (the

@@ -22,6 +22,7 @@ use crate::{
 };
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct FindPartiesParams {
     /// Any part of a name, or a whole phone number, email, ID or tax code. Accents do not matter.
     pub query: Option<String>,
@@ -33,6 +34,7 @@ pub struct FindPartiesParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct GetPartyParams {
     /// ID of the person or organisation.
     pub id: Uuid,
@@ -42,11 +44,13 @@ pub struct GetPartyParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct PartyFieldsParams {
     pub kind: PartyKind,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct CreatePartyParams {
     pub kind: PartyKind,
     /// Full name, as papers print it, without titles.
@@ -57,22 +61,19 @@ pub struct CreatePartyParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct RenamePartyParams {
     pub id: Uuid,
     pub name: String,
 }
 
+/// [`FactInput`] with the record it is about, spelled out because a flattened struct cannot
+/// refuse unknown members.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct AddFactParams {
     /// ID of the person or organisation.
     pub party_id: Uuid,
-    #[serde(flatten)]
-    pub fact: Fact,
-}
-
-/// [`FactInput`], spelled out because a flattened struct cannot refuse unknown members.
-#[derive(Debug, Deserialize, schemars::JsonSchema)]
-pub struct Fact {
     /// A field from get_party_fields, e.g. "birth.date", "phone", "rel.father", "id.tax".
     pub field: String,
     /// Name of a custom field ("record.custom" only).
@@ -97,8 +98,8 @@ pub struct Fact {
     pub document_id: Option<Uuid>,
 }
 
-impl From<Fact> for FactInput {
-    fn from(f: Fact) -> Self {
+impl From<AddFactParams> for FactInput {
+    fn from(f: AddFactParams) -> Self {
         Self {
             field: f.field,
             label: f.label,
@@ -116,6 +117,7 @@ impl From<Fact> for FactInput {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateFactParams {
     pub fact_id: Uuid,
     /// The members of the fact to change, e.g. {"end": "1/2/2027"}; null clears one.
@@ -123,16 +125,19 @@ pub struct UpdateFactParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct FactIdParams {
     pub fact_id: Uuid,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct PartyIdParams {
     pub id: Uuid,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct PartyDocumentsParams {
     /// ID of the person or organisation.
     pub id: Uuid,
@@ -142,11 +147,13 @@ pub struct PartyDocumentsParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct DocumentIdParams {
     pub document_id: Uuid,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct LinkPartyParams {
     pub document_id: Uuid,
     pub party_id: Uuid,
@@ -156,12 +163,14 @@ pub struct LinkPartyParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UnlinkPartyParams {
     pub document_id: Uuid,
     pub party_id: Uuid,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct SettleNameParams {
     pub kind: PartyKind,
     /// The name as review_parties gave it.
@@ -172,6 +181,7 @@ pub struct SettleNameParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct DecideFactsParams {
     pub fact_ids: Vec<Uuid>,
     /// true records them; false rejects them for good.
@@ -179,6 +189,7 @@ pub struct DecideFactsParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct PairParams {
     /// The record that stays.
     pub id: Uuid,
@@ -187,6 +198,7 @@ pub struct PairParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpcomingParams {
     /// person or organization; both by default.
     pub kind: Option<PartyKind>,
@@ -502,7 +514,7 @@ impl ReadurMcp {
         Extension(parts): Extension<Parts>,
     ) -> Result<CallToolResult, McpError> {
         let user = Self::caller(&parts)?;
-        answer(service::add_fact(&self.state, user.id, p.party_id, p.fact.into()).await)
+        answer(service::add_fact(&self.state, user.id, p.party_id, p.into()).await)
     }
 
     #[tool(
@@ -510,7 +522,8 @@ impl ReadurMcp {
         annotations(
             title = "Update Fact",
             read_only_hint = false,
-            destructive_hint = false,
+            // It replaces what was there.
+            destructive_hint = true,
             idempotent_hint = true,
             open_world_hint = false
         )
@@ -707,7 +720,8 @@ impl ReadurMcp {
         annotations(
             title = "Decide Proposed Facts",
             read_only_hint = false,
-            destructive_hint = false,
+            // It replaces what was there.
+            destructive_hint = true,
             idempotent_hint = true,
             open_world_hint = false
         )
@@ -826,6 +840,7 @@ impl ReadurMcp {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ReviewParams {
     /// person or organization; both by default.
     pub kind: Option<PartyKind>,

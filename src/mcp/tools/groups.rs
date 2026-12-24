@@ -19,6 +19,7 @@ use crate::{
 };
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct CreateGroupParams {
     /// Name of the group, unique among its siblings.
     pub name: String,
@@ -27,6 +28,7 @@ pub struct CreateGroupParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateGroupParams {
     /// ID of the group (from list_groups).
     pub id: Uuid,
@@ -40,12 +42,14 @@ pub struct UpdateGroupParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct GroupIdParams {
     /// ID of the group (from list_groups).
     pub id: Uuid,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct AddToGroupParams {
     /// ID of the group (from list_groups).
     pub group_id: Uuid,
@@ -54,6 +58,7 @@ pub struct AddToGroupParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct RemoveFromGroupParams {
     /// ID of the group.
     pub group_id: Uuid,

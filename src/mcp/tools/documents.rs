@@ -28,6 +28,7 @@ const DEFAULT_OCR_CHARS: u32 = 20_000;
 const MAX_OCR_CHARS: u32 = 100_000;
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ListDocumentsParams {
     /// Maximum number of documents to return (default 25, max 100).
     pub limit: Option<u32>,
@@ -40,12 +41,14 @@ pub struct ListDocumentsParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct DocumentIdParams {
     /// Document ID (UUID).
     pub id: Uuid,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct OcrTextParams {
     /// Document ID (UUID).
     pub id: Uuid,
@@ -57,6 +60,7 @@ pub struct OcrTextParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UploadDocumentParams {
     /// File name including extension, e.g. "invoice.pdf". The extension is
     /// used to guess the MIME type when `mime_type` is omitted.

@@ -13,18 +13,20 @@ use uuid::Uuid;
 
 use crate::{
     errors::{ApiError, AppError},
-    mcp::{format, ReadurMcp},
+    mcp::{format, when, ReadurMcp},
     models::knowledge::{DocumentKnowledge, UpdateDocumentProfile},
     services::knowledge as service,
 };
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct KnowledgeDocumentParams {
     /// ID of the document.
     pub document_id: Uuid,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateMetadataParams {
     /// ID of the document.
     pub document_id: Uuid,
@@ -37,6 +39,7 @@ pub struct UpdateMetadataParams {
     /// Person or organisation that issued the document.
     pub correspondent: Option<String>,
     /// The date the document carries, as YYYY-MM-DD.
+    #[serde(default, deserialize_with = "when::day")]
     #[schemars(with = "Option<String>")]
     pub document_date: Option<NaiveDate>,
     /// ISO 639-1 code of the main language, e.g. "vi".
@@ -46,6 +49,7 @@ pub struct UpdateMetadataParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct LinkParams {
     /// ID of one document.
     pub document_id: Uuid,
@@ -56,6 +60,7 @@ pub struct LinkParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UnlinkParams {
     /// ID of the link (from get_document_knowledge), not of a document.
     pub link_id: Uuid,

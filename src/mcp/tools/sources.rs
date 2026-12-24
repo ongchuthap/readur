@@ -15,6 +15,7 @@ use crate::{
 };
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct SourceSyncStatusParams {
     /// ID (UUID) of the source, as returned by `list_sources`.
     pub source_id: Uuid,

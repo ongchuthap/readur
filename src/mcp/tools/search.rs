@@ -25,6 +25,7 @@ const MAX_LIMIT: u32 = 100;
 const DEFAULT_SNIPPET_LENGTH: u32 = 200;
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct SearchDocumentsParams {
     /// Text to search for in document content and OCR-extracted text (at
     /// least 2 characters, unless a filter is given).
@@ -74,6 +75,7 @@ impl From<McpSearchMode> for SearchMode {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct EnhancedSearchParams {
     /// Text to search for in document content and OCR-extracted text (at
     /// least 2 characters, unless a filter is given).

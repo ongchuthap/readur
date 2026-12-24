@@ -47,6 +47,7 @@ export type { DocumentDebugInfo } from './DocumentDebugInfo';
 export type { DocumentDuplicatesResponse } from './DocumentDuplicatesResponse';
 export type { DocumentEntity } from './DocumentEntity';
 export type { DocumentFilters } from './DocumentFilters';
+export type { DocumentGlance } from './DocumentGlance';
 export type { DocumentGroup } from './DocumentGroup';
 export type { DocumentKnowledge } from './DocumentKnowledge';
 export type { DocumentLink } from './DocumentLink';

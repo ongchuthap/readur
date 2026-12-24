@@ -15,7 +15,7 @@ use sqlx::{FromRow, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::Database;
-use crate::models::parties::{DuplicatePair, PartyDocument, PartyRef, PartySummary};
+use crate::models::parties::{DuplicatePair, PartyDocument, PartyOrder, PartyRef, PartySummary};
 use crate::parties::catalogue::PartyKind;
 use crate::parties::facts::NewFact;
 
@@ -90,6 +90,7 @@ impl Database {
         kind: Option<PartyKind>,
         query: Option<&str>,
         exact: &[String],
+        order: PartyOrder,
         limit: i64,
         offset: i64,
     ) -> Result<(Vec<PartySummary>, i64)> {
@@ -101,12 +102,22 @@ impl Database {
                   OR p.id IN (SELECT COALESCE(m.merged_into, m.id) FROM party_facts f
                               JOIN parties m ON m.id = f.party_id
                               WHERE f.user_id = $1 AND f.status = 'accepted' AND f.norm = ANY($4)))";
+        const BY_NAME: &str =
+            "CASE WHEN p.kind = 'person' THEN substring(p.norm FROM '[^ ]+$') ELSE p.norm END,
+             p.norm, p.id";
+        const RECENT: &str = "(SELECT COALESCE(SUM(power(0.5, EXTRACT(EPOCH FROM NOW() - d.created_at) / 7776000)), 0)
+              FROM document_parties l JOIN parties m ON m.id = l.party_id
+              JOIN documents d ON d.id = l.document_id
+              WHERE (m.id = p.id OR m.merged_into = p.id) AND NOT l.dismissed) DESC,";
+        let first = match order {
+            PartyOrder::Name => "",
+            PartyOrder::Recent => RECENT,
+        };
         let kind = kind.map(PartyKind::as_str);
         let sql = format!(
             "WITH page AS (
                  SELECT p.* {MATCHING}
-                 ORDER BY CASE WHEN p.kind = 'person' THEN substring(p.norm FROM '[^ ]+$') ELSE p.norm END,
-                          p.norm, p.id
+                 ORDER BY {first} {BY_NAME}
                  LIMIT $5 OFFSET $6
              ), known AS (
                  SELECT page.id AS record_id, f.field, f.value, f.status, f.start_text, f.document_id,
@@ -131,8 +142,7 @@ impl Database {
                     (SELECT COUNT(*) FROM known k WHERE k.record_id = p.id AND k.status = 'proposed')
                         AS proposed_count
              FROM page p
-             ORDER BY CASE WHEN p.kind = 'person' THEN substring(p.norm FROM '[^ ]+$') ELSE p.norm END,
-                      p.norm, p.id"
+             ORDER BY {first} {BY_NAME}"
         );
         let parties = sqlx::query_as(sqlx::AssertSqlSafe(sql))
             .bind(user_id)

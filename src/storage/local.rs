@@ -242,7 +242,7 @@ impl LocalStorageBackend {
 
     /// Thumbnails and OCR review images derived from a document. Their paths
     /// are not recorded, so every name a writer uses is covered:
-    /// `<id>_thumb.jpg` and `<stem of the stored file>_thumb.jpg` (the
+    /// `<id>_page.jpg`, `<id>_thumb.jpg` and `<stem of the stored file>_thumb.jpg` (the
     /// thumbnail cache keys by file stem), `<id>_processed.png`, and the OCR
     /// queue's timestamped `<id>_processed_<ts>.<ext>` review copies.
     async fn derived_file_paths(
@@ -256,6 +256,7 @@ impl LocalStorageBackend {
         paths.extend(
             crate::photos::render::file_names(document_id).map(|name| thumbnails.join(name)),
         );
+        paths.push(thumbnails.join(crate::services::page_picture::file_name(document_id)));
         if let Some(stem) = Path::new(file_path).file_stem().and_then(|s| s.to_str()) {
             if !stem.is_empty() && stem != document_id.to_string() {
                 paths.push(thumbnails.join(format!("{}_thumb.jpg", stem)));
@@ -384,7 +385,10 @@ async fn remove_unfinished(folder: &Path) -> std::io::Result<()> {
     const DAY: Duration = Duration::from_secs(24 * 60 * 60);
     let mut entries = fs::read_dir(folder).await?;
     while let Some(entry) = entries.next_entry().await? {
-        let unfinished = entry.file_name().to_string_lossy().starts_with(WRITING_PREFIX);
+        let unfinished = entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with(WRITING_PREFIX);
         let age = |modified: SystemTime| modified.elapsed().unwrap_or_default();
         if unfinished && age(entry.metadata().await?.modified()?) > DAY {
             fs::remove_file(entry.path()).await?;
@@ -659,7 +663,10 @@ impl StorageBackend for LocalStorageBackend {
             }
             info!("Ensured directory exists: {:?}", dir_path);
             if let Err(e) = remove_unfinished(&dir_path).await {
-                warn!("Could not look for unfinished files in {:?}: {}", dir_path, e);
+                warn!(
+                    "Could not look for unfinished files in {:?}: {}",
+                    dir_path, e
+                );
             }
         }
 

@@ -82,6 +82,10 @@ pub struct DocumentResponse {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     #[ts(optional)]
     pub ocr_progress_total: Option<i32>,
+    /// What a card shows besides the name; in lists only
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[ts(optional)]
+    pub glance: Option<DocumentGlance>,
     /// Original file creation timestamp from source system
     #[serde(skip_serializing_if = "Option::is_none", default)]
     #[ts(optional)]
@@ -118,6 +122,26 @@ pub struct DocumentResponse {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     #[ts(optional)]
     pub source_metadata: Option<serde_json::Value>,
+}
+
+/// What a card says about a document besides its name: who sent it and when, or where and when
+/// a photo was taken.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, ToSchema, TS, sqlx::FromRow)]
+#[ts(export)]
+pub struct DocumentGlance {
+    pub document_type: Option<String>,
+    /// Who sent or issued it
+    pub correspondent: Option<String>,
+    /// The date on the document itself
+    pub document_date: Option<chrono::NaiveDate>,
+    /// A photograph, not a picture of a paper
+    pub is_photo: bool,
+    /// Size of a picture in pixels, upright
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+    /// The clock on the wall where the photo was taken
+    pub taken_at: Option<chrono::NaiveDateTime>,
+    pub place: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema, TS)]
@@ -167,6 +191,10 @@ pub struct EnhancedDocumentResponse {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     #[ts(optional)]
     pub ocr_progress_total: Option<i32>,
+    /// What a card shows besides the name
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[ts(optional)]
+    pub glance: Option<DocumentGlance>,
     /// Search relevance score (0-1, higher is more relevant)
     pub search_rank: Option<f32>,
     /// Text snippets showing search matches with highlights
@@ -202,6 +230,7 @@ impl EnhancedDocumentResponse {
             ocr_status: document.ocr_status,
             ocr_progress_current,
             ocr_progress_total,
+            glance: None,
             search_rank,
             snippets,
         }
@@ -425,6 +454,7 @@ impl From<Document> for DocumentResponse {
             ocr_status: doc.ocr_status,
             ocr_progress_current: None, // Populated from ocr_queue when status is 'processing'
             ocr_progress_total: None,
+            glance: None,
             original_created_at: doc.original_created_at,
             original_modified_at: doc.original_modified_at,
             source_path: doc.source_path,

@@ -12,7 +12,7 @@ use crate::{
     models::parties::{
         DocumentParties, DocumentParty, DuplicatePair, FactDocument, FactInput, ImportOutcome,
         IncomingRelation, Mention, MentionAction, PartyDocumentPage, PartyFact, PartyListQuery,
-        PartyPage, PartyRecord, PartyRef, PartyReview, SettleMention, UpcomingDate,
+        PartyOrder, PartyPage, PartyRecord, PartyRef, PartyReview, SettleMention, UpcomingDate,
     },
     parties::{
         catalogue::{self, Field, FieldShape, PartyKind},
@@ -89,7 +89,15 @@ pub async fn list(
         .collect();
     let (parties, total) = state
         .db
-        .list_parties(user_id, query.kind, wanted, &exact, limit, offset)
+        .list_parties(
+            user_id,
+            query.kind,
+            wanted,
+            &exact,
+            query.order.unwrap_or_default(),
+            limit,
+            offset,
+        )
         .await
         .map_err(|e| internal("list the records", e))?;
     Ok(PartyPage { parties, total })
@@ -720,7 +728,7 @@ pub async fn export(
         let offset = parties.len() as i64;
         let page = state
             .db
-            .list_parties(user_id, kind, None, &[], 200, offset)
+            .list_parties(user_id, kind, None, &[], PartyOrder::Name, 200, offset)
             .await
             .map_err(failed)?
             .0;

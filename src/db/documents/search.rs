@@ -395,12 +395,12 @@ impl Database {
                 )
             })
             .collect();
-        self.attach_labels_to_search_results(&mut results).await?;
+        self.attach_details_to_search_results(&mut results).await?;
         Ok(results)
     }
 
-    /// Batch-loads labels onto search results.
-    pub async fn attach_labels_to_search_results(
+    /// Batch-loads the labels of search results, and what their cards say.
+    pub async fn attach_details_to_search_results(
         &self,
         results: &mut [EnhancedDocumentResponse],
     ) -> Result<()> {
@@ -413,7 +413,9 @@ impl Database {
             .await?
             .into_iter()
             .collect();
+        let mut glances = self.glances(&ids).await?;
         for result in results.iter_mut() {
+            result.glance = glances.remove(&result.id);
             if let Some(doc_labels) = labels.remove(&result.id) {
                 result.labels = doc_labels;
             }

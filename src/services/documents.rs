@@ -71,11 +71,13 @@ pub async fn list_documents(
         .await?
         .into_iter()
         .collect();
+    let mut glances = state.db.glances(&document_ids).await?;
 
     let documents = documents
         .into_iter()
         .map(|item| {
             let mut response = DocumentResponse::for_role(item.document, user.role);
+            response.glance = glances.remove(&response.id);
             if let Some(labels) = labels.remove(&response.id) {
                 response.labels = labels;
             }

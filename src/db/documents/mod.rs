@@ -1,6 +1,7 @@
 // Documents database operations organized into focused modules
 
 mod crud;
+mod glance;
 mod helpers;
 mod management;
 mod operations;

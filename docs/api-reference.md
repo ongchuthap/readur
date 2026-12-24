@@ -457,7 +457,7 @@ Administrators see and manage every user's documents; regular users only their o
 | `DELETE /api/documents/{id}` | user | Delete a document and its file |
 | `GET /api/documents/{id}/download` | user | The original file, as an attachment |
 | `GET /api/documents/{id}/view` | user | The original file, for display in the browser |
-| `GET /api/documents/{id}/thumbnail` | user | A JPEG thumbnail, when one can be made |
+| `GET /api/documents/{id}/thumbnail` | user | A small JPEG thumbnail; with `size=page` the first page or the picture, 720 pixels on its long side, or 404 when the format has none |
 | `GET /api/documents/{id}/processed/image` | user | The preprocessed image OCR read, when one was kept |
 | `GET /api/documents/{id}/ocr` | user | The extracted text and OCR details |
 | `POST /api/documents/{id}/ocr/retry` | user | Run OCR again, optionally with other languages (`{"language": "deu"}` or `{"languages": ["eng", "deu"]}`) |
@@ -969,7 +969,7 @@ Records of [people and organisations](people-and-organisations.md), called parti
 
 | Endpoint | Access | What it does |
 |----------|--------|--------------|
-| `GET /api/parties` | user | The user's records by name; filter with `kind` (`person`, `organization`) and `query`, page with `limit` and `offset` |
+| `GET /api/parties` | user | The user's records by name, or with `order=recent` whoever is in the most documents lately first; filter with `kind` (`person`, `organization`) and `query`, page with `limit` and `offset` |
 | `POST /api/parties` | user | Create a record: `kind`, `name` and optionally `facts` |
 | `GET /api/parties/catalogue` | user | Every field, with its key and what it holds, and the roles a party can have in a document |
 | `GET /api/parties/dates` | user | Birthdays, anniversaries and expiries in the next `days` (default 60, at most 400) |

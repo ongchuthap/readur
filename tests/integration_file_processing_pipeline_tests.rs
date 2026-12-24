@@ -360,44 +360,10 @@ impl FileProcessingTestClient {
                 let paginated_response: PaginatedDocumentsResponse = response.json().await?;
                 let documents = paginated_response.documents;
                 
-                if let Some(doc) = documents.iter().find(|d| d.id.to_string() == document_id) {
+                if let Some(doc) = documents.into_iter().find(|d| d.id.to_string() == document_id) {
                     println!("📄 DEBUG: Found document with OCR status: {:?}", doc.ocr_status);
                     match doc.ocr_status.as_deref() {
-                        Some("completed") => {
-                            // Create a copy of the document since we can't clone it
-                            let doc_copy = DocumentResponse {
-                                id: doc.id,
-                                filename: doc.filename.clone(),
-                                original_filename: doc.original_filename.clone(),
-                                file_path: doc.file_path.clone(),
-                                file_size: doc.file_size,
-                                mime_type: doc.mime_type.clone(),
-                                tags: doc.tags.clone(),
-                                labels: doc.labels.clone(),
-                                created_at: doc.created_at,
-                                updated_at: doc.updated_at,
-                                user_id: doc.user_id,
-                                username: doc.username.clone(),
-                                file_hash: doc.file_hash.clone(),
-                                has_ocr_text: doc.has_ocr_text,
-                                ocr_confidence: doc.ocr_confidence,
-                                ocr_word_count: doc.ocr_word_count,
-                                ocr_processing_time_ms: doc.ocr_processing_time_ms,
-                                ocr_status: doc.ocr_status.clone(),
-                                ocr_progress_current: doc.ocr_progress_current,
-                                ocr_progress_total: doc.ocr_progress_total,
-                                original_created_at: doc.original_created_at,
-                                original_modified_at: doc.original_modified_at,
-                                source_path: doc.source_path.clone(),
-                                source_type: doc.source_type.clone(),
-                                source_id: doc.source_id,
-                                file_permissions: doc.file_permissions,
-                                file_owner: doc.file_owner.clone(),
-                                file_group: doc.file_group.clone(),
-                                source_metadata: doc.source_metadata.clone(),
-                            };
-                            return Ok(doc_copy);
-                        }
+                        Some("completed") => return Ok(doc),
                         Some("failed") => return Err("Processing failed".into()),
                         _ => {
                             sleep(Duration::from_millis(500)).await;

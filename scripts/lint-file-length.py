@@ -130,7 +130,7 @@ BASELINE: dict[str, int] = {
     "src/ocr/enhanced.rs": 1156,
     "tests/webdav_stress_tests.rs": 1879,
     "src/test_utils.rs": 1591,
-    "tests/integration_file_processing_pipeline_tests.rs": 1687,
+    "tests/integration_file_processing_pipeline_tests.rs": 1653,
     "tests/integration_source_sync_cancellation_workflow_tests.rs": 1527,
     "src/ocr/xml_extractor.rs": 1305,
     "tests/integration_ocrmypdf_strategy_validation_tests.rs": 1017,

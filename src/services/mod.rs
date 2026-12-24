@@ -6,6 +6,7 @@ pub mod local_folder_service;
 pub mod map;
 pub mod ocr_languages;
 pub mod ocr_retry_service;
+pub mod page_picture;
 pub mod parties;
 pub mod photos;
 pub mod s3_client;

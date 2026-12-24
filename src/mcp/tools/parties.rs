@@ -357,6 +357,7 @@ impl ReadurMcp {
     ) -> Result<CallToolResult, McpError> {
         let user = Self::caller(&parts)?;
         let query = PartyListQuery {
+            order: None,
             kind: p.kind,
             query: p.query,
             limit: p.limit,

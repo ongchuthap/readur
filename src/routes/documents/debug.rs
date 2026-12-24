@@ -1,13 +1,25 @@
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     response::Json,
 };
+#[cfg(feature = "ocr")]
+use axum::{
+    http::header,
+    response::{IntoResponse, Response},
+};
+use serde::Deserialize;
 use std::sync::Arc;
 use tracing::{debug, error, info, warn};
+use utoipa::{IntoParams, ToSchema};
 
 use super::types::DocumentDebugInfo;
 use crate::{auth::AuthUser, models::UserRole, AppState};
+#[cfg(feature = "ocr")]
+use crate::{
+    models::Document,
+    services::{file_service::FileService, page_picture},
+};
 
 /// Get comprehensive debug information for a document
 #[utoipa::path(
@@ -111,6 +123,49 @@ pub async fn get_document_debug_info(
     Ok(Json(debug_info))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ThumbnailSize {
+    /// 200 pixels, a coloured tile when the format has no picture.
+    #[default]
+    Small,
+    /// The first page or the picture, 720 pixels on its long side. Not found when there is none.
+    Page,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct ThumbnailQuery {
+    #[serde(default)]
+    #[param(inline)]
+    pub size: ThumbnailSize,
+}
+
+/// Most formats have no page to show, so a missing one is not an error worth a log line.
+#[cfg(feature = "ocr")]
+async fn page_picture_response(
+    files: &FileService,
+    document: &Document,
+) -> Result<Response, StatusCode> {
+    if !page_picture::exists_for(&document.mime_type) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let page = page_picture::load(files, document.id, &document.file_path)
+        .await
+        .map_err(|e| {
+            debug!("No page picture for document {}: {}", document.id, e);
+            StatusCode::NOT_FOUND
+        })?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "image/jpeg"),
+            (header::CACHE_CONTROL, "private, max-age=3600"),
+        ],
+        page,
+    )
+        .into_response())
+}
+
 /// Get thumbnail for a document (if available)
 #[utoipa::path(
     get,
@@ -120,11 +175,12 @@ pub async fn get_document_debug_info(
         ("bearer_auth" = [])
     ),
     params(
-        ("id" = uuid::Uuid, Path, description = "Document ID")
+        ("id" = uuid::Uuid, Path, description = "Document ID"),
+        ThumbnailQuery
     ),
     responses(
         (status = 200, description = "Document thumbnail", content_type = "image/jpeg"),
-        (status = 404, description = "Document or thumbnail not found"),
+        (status = 404, description = "Document or thumbnail not found, or no page to show"),
         (status = 401, description = "Unauthorized"),
         (status = 500, description = "Internal server error")
     )
@@ -133,6 +189,7 @@ pub async fn get_document_thumbnail(
     State(state): State<Arc<AppState>>,
     auth_user: AuthUser,
     Path(document_id): Path<uuid::Uuid>,
+    Query(query): Query<ThumbnailQuery>,
 ) -> Result<axum::response::Response, StatusCode> {
     let document = state
         .db
@@ -145,6 +202,11 @@ pub async fn get_document_thumbnail(
         .ok_or(StatusCode::NOT_FOUND)?;
 
     let file_service = &state.file_service;
+
+    #[cfg(feature = "ocr")]
+    if query.size == ThumbnailSize::Page {
+        return page_picture_response(file_service, &document).await;
+    }
 
     // Use the FileService to get or generate thumbnail
     #[cfg(feature = "ocr")]

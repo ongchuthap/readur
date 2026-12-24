@@ -127,13 +127,13 @@ MIN_SCANNED = 300
 BASELINE: dict[str, int] = {
     "tests/integration_documents_database_tests.rs": 2690,
     "src/services/webdav/service.rs": 1870,
-    "src/ocr/enhanced.rs": 1660,
+    "src/ocr/enhanced.rs": 1156,
     "tests/webdav_stress_tests.rs": 1879,
     "src/test_utils.rs": 1591,
     "tests/integration_file_processing_pipeline_tests.rs": 1687,
     "tests/integration_source_sync_cancellation_workflow_tests.rs": 1527,
-    "src/ocr/xml_extractor.rs": 1392,
-    "tests/integration_ocrmypdf_strategy_validation_tests.rs": 1037,
+    "src/ocr/xml_extractor.rs": 1305,
+    "tests/integration_ocrmypdf_strategy_validation_tests.rs": 1017,
 }
 
 

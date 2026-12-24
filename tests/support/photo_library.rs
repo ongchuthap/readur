@@ -132,12 +132,11 @@ impl Library {
 
     /// A photo with these faces in it, found at made-up places.
     pub async fn photo_of(&self, faces: &[Embedding]) -> Uuid {
-        let id = self
-            .add(
-                &format!("{}.jpg", Uuid::new_v4()),
-                &jpeg(&scene(Uuid::new_v4().as_bytes()[0])),
-            )
-            .await;
+        let own = Uuid::new_v4();
+        let mut picture = jpeg(&scene(own.as_bytes()[0]));
+        // One byte makes too few pictures: two alike are one document. A decoder stops before this.
+        picture.extend_from_slice(own.as_bytes());
+        let id = self.add(&format!("{own}.jpg"), &picture).await;
         self.find_faces(id, faces).await;
         id
     }

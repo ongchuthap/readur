@@ -186,6 +186,16 @@ impl Database {
     }
 
     /// Deletes the account. Returns `false` when no account has that id.
+    /// The user's documents, as ID and path of the stored file.
+    pub async fn stored_files_of(&self, user_id: Uuid) -> Result<Vec<(Uuid, String)>> {
+        Ok(
+            sqlx::query_as("SELECT id, file_path FROM documents WHERE user_id = $1")
+                .bind(user_id)
+                .fetch_all(&self.pool)
+                .await?,
+        )
+    }
+
     pub async fn delete_user(&self, id: Uuid) -> Result<bool> {
         let result = sqlx::query("DELETE FROM users WHERE id = $1")
             .bind(id)

@@ -299,19 +299,15 @@ impl From<Settings> for SettingsResponse {
     }
 }
 
-impl UpdateSettings {
-    /// Create an UpdateSettings that only updates language preferences
-    pub fn language_update(
-        preferred_languages: Vec<String>,
-        primary_language: String,
-        ocr_language: String,
-    ) -> Self {
-        Self {
-            preferred_languages: Some(preferred_languages),
-            primary_language: Some(primary_language),
-            ocr_language: Some(ocr_language),
-            ..Self::default()
-        }
+impl Settings {
+    /// Reads in `languages`, the main one first, in place of the preferred ones.
+    pub fn read_in(&mut self, languages: Vec<String>) {
+        let Some(main) = languages.first().cloned() else {
+            return;
+        };
+        self.primary_language.clone_from(&main);
+        self.ocr_language = main;
+        self.preferred_languages = languages;
     }
 }
 

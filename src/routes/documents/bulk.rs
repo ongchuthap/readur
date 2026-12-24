@@ -133,7 +133,7 @@ pub async fn bulk_delete_documents(
     Ok(Json(response))
 }
 
-/// Delete documents with low OCR confidence
+/// Delete documents with low OCR confidence; photos are never among them
 #[utoipa::path(
     delete,
     path = "/api/documents/cleanup/low/confidence",
@@ -201,6 +201,8 @@ pub async fn delete_low_confidence_documents(
         return Ok(Json(serde_json::json!({
             "preview": true,
             "total_found": low_confidence_docs.len(),
+            "matched_count": low_confidence_docs.len(),
+            "document_ids": low_confidence_docs.iter().map(|d| d.id.to_string()).collect::<Vec<_>>(),
             "documents": preview_docs,
             "message": format!("Found {} documents with OCR confidence <= {}",
                 low_confidence_docs.len(), request.max_confidence)
@@ -268,8 +270,8 @@ pub async fn delete_low_confidence_documents(
 }
 
 /// Preview of a failed-OCR cleanup. Same layout as the low-confidence preview
-/// (`ocr_confidence` is swapped for `file_size` and `ocr_status`), plus the
-/// `matched_count` / `document_ids` the intake cleanup panel reads.
+/// (`ocr_confidence` is swapped for `file_size` and `ocr_status`); the intake
+/// cleanup panels read `matched_count` and `document_ids`.
 fn failed_ocr_preview(docs: &[crate::models::Document]) -> serde_json::Value {
     let preview_docs: Vec<_> = docs
         .iter()
@@ -295,7 +297,7 @@ fn failed_ocr_preview(docs: &[crate::models::Document]) -> serde_json::Value {
     })
 }
 
-/// Delete documents with failed OCR
+/// Delete documents with failed OCR; photos are never among them
 #[utoipa::path(
     delete,
     path = "/api/documents/cleanup/failed/ocr",

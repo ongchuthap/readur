@@ -191,7 +191,7 @@ The image includes every Tesseract language pack. Set the server default with `O
 cp ~/my-document.pdf ./readur_watch/
 ```
 
-Readur imports a file once its size has stopped changing. Only extensions in `ALLOWED_FILE_TYPES` (default `pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif`) are imported. See [Watch Folder](../WATCH_FOLDER.md).
+Readur imports a file once its size has stopped changing. Only extensions in `ALLOWED_FILE_TYPES` (default `pdf,doc,docx,xlsx,pptx,odt,ods,odp,txt,md,csv,html,htm,png,jpg,jpeg,webp,gif,bmp,tif,tiff,heic,heif`) are imported. See [Watch Folder](../WATCH_FOLDER.md).
 
 **Sources:** under **Sources** in the web interface, add a WebDAV server, an S3 bucket, or a folder on the server for Readur to sync on a schedule. See the [Sources Guide](../sources-guide.md).
 

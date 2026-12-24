@@ -253,7 +253,7 @@ docker compose config | grep -A3 volumes
 
 ### Files in the watch folder are not imported
 
-- Only extensions in `ALLOWED_FILE_TYPES` are imported (default `pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif`). Add others, such as `bmp`, if needed.
+- Only extensions in `ALLOWED_FILE_TYPES` are imported (default `pdf,doc,docx,xlsx,pptx,odt,ods,odp,txt,md,csv,html,htm,png,jpg,jpeg,webp,gif,bmp,tif,tiff,heic,heif`). Add others, such as `json`, if needed.
 - Files last modified more than `MAX_FILE_AGE_HOURS` ago are skipped when that setting is set.
 - A file is imported once its size has stayed the same for `FILE_STABILITY_CHECK_MS`.
 - On NFS, SMB and similar mounts, changes are found by polling every `WATCH_INTERVAL_SECONDS`. If your mount is not recognised as a network mount, set `FORCE_POLLING_WATCH=1`.

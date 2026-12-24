@@ -8,6 +8,16 @@ use crate::models::label::Label;
 use crate::models::{Document, DocumentFilters, FacetItem, UserRole};
 
 impl Database {
+    /// Has a document read in these languages, the main one first, whatever its owner prefers.
+    pub async fn set_ocr_languages(&self, document_id: Uuid, languages: &[String]) -> Result<()> {
+        sqlx::query("UPDATE documents SET ocr_languages = $2 WHERE id = $1")
+            .bind(document_id)
+            .bind(languages)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
     /// Gets labels for a specific document
     pub async fn get_document_labels(&self, document_id: Uuid) -> Result<Vec<Label>> {
         let rows = sqlx::query_as::<_, Label>(crate::db::labels::DOCUMENT_LABELS_SQL)

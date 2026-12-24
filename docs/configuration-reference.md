@@ -20,7 +20,7 @@ Every variable Readur reads is listed below; anything not listed here is ignored
 | `SERVER_HOST` | String | `0.0.0.0` | Bind host, used when `SERVER_ADDRESS` is not set |
 | `SERVER_PORT` | String | `8000` | Bind port, used when `SERVER_ADDRESS` is not set |
 | `UPLOAD_PATH` | String | `./uploads` | Directory documents are stored in with local storage |
-| `ALLOWED_FILE_TYPES` | String | `pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif` | Comma-separated file extensions imported from watch folders and by batch ingestion; other files there are skipped |
+| `ALLOWED_FILE_TYPES` | String | `pdf,doc,docx,xlsx,pptx,odt,ods,odp,txt,md,csv,html,htm,png,jpg,jpeg,webp,gif,bmp,tif,tiff,heic,heif` | Comma-separated file extensions imported from watch folders and by batch ingestion; other files there are skipped |
 | `RUST_LOG` | String | `info` (with noisy dependencies quietened) | Log filter in [tracing `EnvFilter`](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html) syntax, e.g. `debug` or `readur=debug,sqlx=warn` |
 | `DEBUG` | Boolean | `false` | Extra diagnostic log lines. Any value other than empty, `0` or `false` turns it on |
 

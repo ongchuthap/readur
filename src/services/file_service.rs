@@ -737,15 +737,26 @@ impl FileService {
     /// Files that are already gone are not errors; every other failure is
     /// reported, and both cleanups run even when one fails.
     pub async fn delete_document_files(&self, document: &Document) -> Result<()> {
+        self.delete_files(document.user_id, document.id, &document.file_path)
+            .await
+    }
+
+    /// The same by the document's IDs and the path of its file.
+    pub async fn delete_files(
+        &self,
+        user_id: Uuid,
+        document_id: Uuid,
+        file_path: &str,
+    ) -> Result<()> {
         let backend = self
             .storage
-            .delete_document_files(document.user_id, document.id, &document.file_path)
+            .delete_document_files(user_id, document_id, file_path)
             .await;
         let local = if self.storage.storage_type() == "local" {
             Ok(())
         } else {
             LocalStorageBackend::new(self.upload_path.clone())
-                .delete_document_files(document.user_id, document.id, &document.file_path)
+                .delete_document_files(user_id, document_id, file_path)
                 .await
         };
 
@@ -753,7 +764,7 @@ impl FileService {
             (Ok(()), Ok(())) => {
                 info!(
                     "Deleted files for document {} via {} storage",
-                    document.id,
+                    document_id,
                     self.storage.storage_type()
                 );
                 Ok(())

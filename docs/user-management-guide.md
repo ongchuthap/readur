@@ -142,7 +142,7 @@ Once you've made the necessary changes, **Save changes** to apply them immediate
 
 **Important Notes:**
 - Users cannot delete their own accounts
-- Deleting a user removes all their documents and settings
+- Deleting a user removes all their documents, with the stored files, and settings
 - Consider disabling instead of deleting for user retention
 
 #### Bulk Operations

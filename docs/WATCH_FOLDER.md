@@ -64,7 +64,7 @@ docker compose up -d
 | `WATCH_FOLDER` | `./watch` | Which folder to monitor |
 | `WATCH_INTERVAL_SECONDS` | `30` | Minimum interval between re-processing the same file; also controls polling frequency for network filesystems |
 | `MAX_FILE_AGE_HOURS` | _(none)_ | Ignore files older than this |
-| `ALLOWED_FILE_TYPES` | `pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif` | Which file types to process |
+| `ALLOWED_FILE_TYPES` | `pdf,doc,docx,xlsx,pptx,odt,ods,odp,txt,md,csv,html,htm,png,jpg,jpeg,webp,gif,bmp,tif,tiff,heic,heif` | Which file types to process |
 
 ## Usage
 

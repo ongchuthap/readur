@@ -138,13 +138,14 @@ impl OcrQueueService {
     }
 
     async fn load_job(&self, item: &OcrQueueItem) -> Result<Option<LoadedJob>> {
-        let row: Option<(String, String, Option<Uuid>, String, i64)> = sqlx::query_as(
-            "SELECT file_path, mime_type, user_id, filename, file_size FROM documents WHERE id = $1",
+        let row: Option<(String, String, Option<Uuid>, String, i64, Vec<String>)> = sqlx::query_as(
+            "SELECT file_path, mime_type, user_id, filename, file_size, COALESCE(ocr_languages, '{}')
+             FROM documents WHERE id = $1",
         )
         .bind(item.document_id)
         .fetch_optional(&self.pool)
         .await?;
-        let Some((file_path, mime_type, user_id, filename, file_size)) = row else {
+        let Some((file_path, mime_type, user_id, filename, file_size, languages)) = row else {
             return Ok(None);
         };
         // The owner's OCR settings (timeout, language, engine options), or
@@ -153,8 +154,9 @@ impl OcrQueueService {
             Some(user_id) => self.db.get_user_settings(user_id).await.ok().flatten(),
             None => None,
         };
-        let settings =
+        let mut settings =
             crate::ocr::user_settings::settings_for_processing(stored, self.ocr_timeout_seconds);
+        settings.read_in(languages);
         Ok(Some(LoadedJob {
             claim: item.claim()?,
             attempts: item.attempts,
@@ -288,10 +290,12 @@ impl OcrQueueService {
             }
             WriteFailure::Failed(error_msg) => {
                 warn!("{} for document {}", error_msg, job.claim.document_id);
+                let (reason, _) = classify_ocr_error(&error_msg);
                 let attempt = FailedAttempt {
                     error_message: &error_msg,
-                    document_failure_reason: None,
-                    record_reason: Some(classify_ocr_error(&error_msg).0),
+                    // Without one the document would be "processing" for good.
+                    document_failure_reason: Some(reason),
+                    record_reason: Some(reason),
                     partial: None,
                 };
                 return self.fail(job, attempt).await;

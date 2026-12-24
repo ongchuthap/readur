@@ -647,9 +647,8 @@ async fn ocr_text_flags_stale_text_while_a_new_run_is_queued() {
 }
 
 #[tokio::test]
-async fn retry_ocr_with_languages_stores_them_as_the_users_preference() {
-    // The retry validates the languages once and then saves them; saving
-    // must not be skipped or depend on a second validation pass.
+async fn retry_ocr_with_languages_keeps_them_with_the_document() {
+    // They are for this document; what the user reads other documents in stays.
     let ctx = TestContext::new().await;
     let (alice, token) = login(&ctx).await;
     let doc = insert(
@@ -672,15 +671,17 @@ async fn retry_ocr_with_languages_stores_them_as_the_users_preference() {
     .unwrap();
     assert_eq!(body["success"], json!(true), "{body}");
 
-    let settings = ctx
-        .state()
-        .db
-        .get_user_settings(alice)
-        .await
-        .unwrap()
-        .expect("settings saved");
-    assert_eq!(settings.preferred_languages, vec!["eng".to_string()]);
-    assert_eq!(settings.primary_language, "eng");
+    let (languages, saved): (Vec<String>, bool) = sqlx::query_as(
+        "SELECT ocr_languages, EXISTS (SELECT 1 FROM settings WHERE user_id = $2)
+         FROM documents WHERE id = $1",
+    )
+    .bind(doc.id)
+    .bind(alice)
+    .fetch_one(&ctx.state().db.pool)
+    .await
+    .unwrap();
+    assert_eq!(languages, ["eng"]);
+    assert!(!saved, "a retry is no change of settings");
 }
 
 #[tokio::test]

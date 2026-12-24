@@ -180,6 +180,7 @@ async fn service_upload_rejects_newline_in_filename() {
         data: b"%PDF-1.4\n%placeholder pdf body\n".to_vec(),
         ocr_languages: Vec::new(),
         ocr_language: None,
+        modified_at: None,
         label_ids: Vec::new(),
     };
     let result = upload_document(ctx.state(), &user, request).await;

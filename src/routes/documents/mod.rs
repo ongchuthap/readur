@@ -22,6 +22,7 @@ pub fn router() -> Router<Arc<AppState>> {
         // CRUD operations
         .route("/", post(upload_document))
         .route("/", get(list_documents))
+        .route("/upload/options", get(upload_options))
         .route("/{id}", get(get_document_by_id))
         .route("/{id}", delete(delete_document))
         .route("/{id}/download", get(download_document))

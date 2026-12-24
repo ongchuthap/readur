@@ -386,24 +386,7 @@ impl S3Service {
 
     /// Get MIME type based on file extension
     pub(crate) fn get_mime_type(extension: &str) -> String {
-        match extension {
-            "pdf" => "application/pdf",
-            "txt" => "text/plain",
-            "png" => "image/png",
-            "jpg" | "jpeg" => "image/jpeg",
-            "tiff" | "tif" => "image/tiff",
-            "bmp" => "image/bmp",
-            "gif" => "image/gif",
-            "webp" => "image/webp",
-            "doc" => "application/msword",
-            "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "xls" => "application/vnd.ms-excel",
-            "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "ppt" => "application/vnd.ms-powerpoint",
-            "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            _ => "application/octet-stream",
-        }
-        .to_string()
+        crate::utils::file_types::mime_type_of(extension).to_string()
     }
 
     pub fn get_config(&self) -> &S3SourceConfig {

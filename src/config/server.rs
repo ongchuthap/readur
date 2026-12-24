@@ -70,12 +70,16 @@ pub(super) fn server_address() -> String {
     combined_address
 }
 
+/// Everything the server reads.
+const DEFAULT_FILE_TYPES: &str =
+    "pdf,doc,docx,xlsx,pptx,odt,ods,odp,txt,md,csv,html,htm,png,jpg,jpeg,webp,gif,bmp,tif,tiff,heic,heif";
+
 /// `ALLOWED_FILE_TYPES`: comma-separated extensions, lowercased.
 pub(super) fn allowed_file_types() -> Vec<String> {
     let file_types_str = super::logged::logged_string(
         "ALLOWED_FILE_TYPES",
         env::var("ALLOWED_FILE_TYPES"),
-        "pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif",
+        DEFAULT_FILE_TYPES,
     );
     let types_vec: Vec<String> = file_types_str
         .split(',')
@@ -83,4 +87,16 @@ pub(super) fn allowed_file_types() -> Vec<String> {
         .collect();
     println!("📄 Parsed file types: {:?}", types_vec);
     types_vec
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::utils::file_types::READABLE;
+
+    #[test]
+    fn watch_folders_import_what_the_server_reads() {
+        let readable: Vec<&str> = READABLE.iter().map(|(ext, _)| *ext).collect();
+        assert_eq!(DEFAULT_FILE_TYPES, readable.join(","));
+    }
 }

@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 
 use anyhow::Result;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use tracing::{error, info, warn};
 use uuid::Uuid;
 
@@ -20,13 +20,14 @@ use crate::{
     models::{
         DocumentFilters, DocumentOcrResponse, DocumentPaginationInfo, DocumentResponse,
         DocumentSortField, DocumentUploadResponse, FileIngestionInfo, PaginatedDocumentsResponse,
-        SortOrder, User,
+        SortOrder, UploadOptions, User,
     },
     ocr::{
         priority::user_priority_for_file_size, queue::EnqueueOutcome,
         user_settings::max_upload_bytes,
     },
     services::ingestion_error::categorize_ingestion_error,
+    utils::file_types,
     AppState,
 };
 
@@ -213,10 +214,13 @@ pub struct UploadRequest {
     pub filename: String,
     pub mime_type: String,
     pub data: Vec<u8>,
-    /// Already-validated OCR languages to store as the user's preference.
+    /// The languages to read this document in, the main one first; the uploader's preferred ones
+    /// when empty.
     pub ocr_languages: Vec<String>,
-    /// Legacy single-language preference, used when `ocr_languages` is empty.
+    /// The same as a single language, used when `ocr_languages` is empty.
     pub ocr_language: Option<String>,
+    /// When the file was last changed, as far as the client knows.
+    pub modified_at: Option<DateTime<Utc>>,
     /// Labels (owned by the uploader) to attach to the document.
     pub label_ids: Vec<Uuid>,
 }
@@ -264,10 +268,13 @@ async fn ingest_upload(
         data,
         ocr_languages,
         ocr_language,
+        modified_at,
         label_ids,
     } = request;
 
     check_upload_filename(&filename)?;
+    let languages = one_or_more(ocr_languages, ocr_language);
+    check_ocr_languages(&languages)?;
     let owner_settings = upload_settings(state, user.id).await?;
     check_upload_size_against(
         &filename,
@@ -283,7 +290,10 @@ async fn ingest_upload(
     info!("Uploading document: {} ({} bytes)", filename, data.len());
 
     let mime_type = stored_upload_mime(&data, &filename, &mime_type);
-    let file_info = upload_file_info(user, &filename, &mime_type, &data).await;
+    let mut file_info = upload_file_info(user, &filename, &mime_type, &data).await;
+    if let Some(modified_at) = modified_at.filter(|at| *at < Utc::now()) {
+        file_info.last_modified = Some(modified_at);
+    }
 
     let ingestion_service =
         DocumentIngestionService::new(state.db.clone(), state.file_service.as_ref().clone());
@@ -300,16 +310,9 @@ async fn ingest_upload(
         .await;
 
     match result {
-        Ok(IngestionResult::Created(document)) => Ok(finish_new_upload(
-            state,
-            user,
-            document,
-            &label_ids,
-            &ocr_languages,
-            ocr_language.as_deref(),
-            queue_ocr,
-        )
-        .await),
+        Ok(IngestionResult::Created(document)) => {
+            Ok(finish_new_upload(state, user, document, &label_ids, &languages, queue_ocr).await)
+        }
         Ok(IngestionResult::ExistingDocument(existing)) => {
             Ok(existing_upload(state, user, existing, &label_ids).await)
         }
@@ -351,6 +354,19 @@ async fn upload_settings(
     })
 }
 
+/// What the user may upload, for a client to check before it sends a file.
+pub async fn upload_options(
+    state: &AppState,
+    user_id: Uuid,
+) -> Result<UploadOptions, DocumentError> {
+    let settings = upload_settings(state, user_id).await?;
+    let max_bytes = max_upload_bytes(state.config.max_file_size_mb, settings.as_ref());
+    Ok(UploadOptions {
+        max_file_size_mb: max_bytes / (1024 * 1024),
+        extensions: file_types::uploadable(&state.config.allowed_file_types),
+    })
+}
+
 /// Rejects an upload larger than the user's limit: their own
 /// `max_file_size_mb`, capped by the server's `MAX_FILE_SIZE_MB`.
 pub async fn check_upload_size(
@@ -386,22 +402,22 @@ fn check_upload_size_against(
     Ok(())
 }
 
-/// Post-ingestion steps for a newly stored upload: language preference,
+/// Post-ingestion steps for a newly stored upload: its OCR languages,
 /// OCR queueing and labels. Infallible by design (see the comment inside).
 async fn finish_new_upload(
     state: &AppState,
     user: &User,
     document: crate::models::Document,
     label_ids: &[Uuid],
-    ocr_languages: &[String],
-    ocr_language: Option<&str>,
+    languages: &[String],
     queue_ocr: bool,
 ) -> DocumentUploadResponse {
     info!("Document uploaded successfully: {}", document.id);
     // The document is stored at this point, so nothing below may fail
     // the upload: a retry would only hit deduplication and never queue
     // OCR. Queue OCR first, then label; report failures as warnings.
-    store_language_preference(state, user, ocr_languages, ocr_language).await;
+    // The languages come before the queue, whose worker reads them.
+    set_ocr_languages(state, document.id, languages).await;
 
     // The owner's enable_background_ocr setting decides whether it is queued
     let mut warnings: Vec<String> = if queue_ocr {
@@ -605,65 +621,35 @@ async fn attach_labels(
     })
 }
 
-/// Stores the OCR languages an upload or retry asked for as the user's
-/// preference. Failures are logged, not returned: the document is already
-/// stored and queued.
-async fn store_language_preference(
-    state: &AppState,
-    user: &User,
-    languages: &[String],
-    language: Option<&str>,
-) {
-    if let Some(primary) = languages.first() {
-        store_preferred_languages(state, user, languages, primary).await;
-    } else if let Some(lang) = language {
-        match state.db.update_user_ocr_language(user.id, lang).await {
-            Ok(_) => info!("Updated user {} OCR language to: {}", user.id, lang),
-            Err(e) => warn!("Failed to update user OCR language to {}: {}", lang, e),
-        }
+fn one_or_more(languages: Vec<String>, language: Option<String>) -> Vec<String> {
+    if languages.is_empty() {
+        language.into_iter().collect()
+    } else {
+        languages
     }
 }
 
-/// Stores a multi-language OCR preference with `primary` first, if the
-/// combination is valid.
-async fn store_preferred_languages(
-    state: &AppState,
-    user: &User,
-    languages: &[String],
-    primary: &str,
-) {
-    let health_checker = crate::ocr::health::OcrHealthChecker::new();
-    if let Err(e) = health_checker.validate_preferred_languages(languages) {
-        warn!(
-            "Invalid language combination provided, not updating user settings: {}",
-            e
-        );
+/// Fails for languages Tesseract cannot read a document in. None is fine.
+fn check_ocr_languages(languages: &[String]) -> Result<(), DocumentError> {
+    if languages.is_empty() {
+        return Ok(());
+    }
+    crate::ocr::health::OcrHealthChecker::new()
+        .validate_preferred_languages(languages)
+        .map_err(|e| {
+            warn!("Invalid OCR languages {languages:?}: {e}");
+            DocumentError::BadRequest(format!("Invalid OCR languages: {e}"))
+        })
+}
+
+/// Has a document read in `languages` from now on; with none it keeps what it had. A failure is
+/// logged, not returned: the document is already stored.
+async fn set_ocr_languages(state: &AppState, document_id: Uuid, languages: &[String]) {
+    if languages.is_empty() {
         return;
     }
-    save_preferred_languages(state, user, languages, primary).await;
-}
-
-/// Saves an already validated multi-language OCR preference.
-async fn save_preferred_languages(
-    state: &AppState,
-    user: &User,
-    languages: &[String],
-    primary: &str,
-) {
-    let update = crate::models::UpdateSettings::language_update(
-        languages.to_vec(),
-        primary.to_string(),
-        primary.to_string(),
-    );
-    match state.db.create_or_update_settings(user.id, &update).await {
-        Ok(_) => info!(
-            "Updated user {} preferred languages to: {:?}",
-            user.id, languages
-        ),
-        Err(e) => warn!(
-            "Failed to update user preferred languages to {:?}: {}",
-            languages, e
-        ),
+    if let Err(e) = state.db.set_ocr_languages(document_id, languages).await {
+        warn!("OCR languages of document {document_id} not stored: {e}");
     }
 }
 
@@ -675,8 +661,8 @@ pub struct OcrRetryOutcome {
     pub message: String,
 }
 
-/// Queues a document for another OCR pass, optionally storing new OCR
-/// languages as the user's preference first. Invalid languages are a
+/// Queues a document for another OCR pass, in other languages if any are
+/// given. Invalid languages are a
 /// `BadRequest`; a missing or foreign document is `NotFound`.
 pub async fn retry_document_ocr(
     state: &AppState,
@@ -699,30 +685,12 @@ pub async fn retry_document_ocr(
     // be stale (a worker died mid-job), and a retried 'failed' document stays
     // 'failed' until a worker claims it. Only the queue knows whether a job
     // is active, and the enqueue below asks it atomically.
-    let health_checker = crate::ocr::health::OcrHealthChecker::new();
-    if let Some(languages) = languages {
-        health_checker
-            .validate_preferred_languages(languages)
-            .map_err(|e| {
-                warn!(
-                    "Invalid OCR languages {:?} for document {}: {}",
-                    languages, document_id, e
-                );
-                DocumentError::BadRequest(format!("Invalid OCR languages: {}", e))
-            })?;
-        if let Some(primary) = languages.first() {
-            save_preferred_languages(state, user, languages, primary).await;
-        }
-    } else if let Some(lang) = language {
-        health_checker.validate_language(lang).map_err(|e| {
-            warn!(
-                "Invalid OCR language '{}' for document {}: {}",
-                lang, document_id, e
-            );
-            DocumentError::BadRequest(format!("Invalid OCR language '{}': {}", lang, e))
-        })?;
-        store_language_preference(state, user, &[], Some(lang)).await;
-    }
+    let languages = one_or_more(
+        languages.unwrap_or_default().to_vec(),
+        language.map(str::to_string),
+    );
+    check_ocr_languages(&languages)?;
+    set_ocr_languages(state, document_id, &languages).await;
 
     let outcome = state
         .queue_service

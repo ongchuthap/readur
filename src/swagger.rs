@@ -21,7 +21,7 @@ use crate::{
         Notification, NotificationSummary, PaginationInfo, ProcessedImage, S3SourceConfig,
         SearchFacetsResponse, SearchMode, SearchRequest, SearchResponse, SearchSnippet,
         SettingsResponse, SortOrder, Source, SourceArrivals, SourceResponse, SourceWithStats,
-        UpdateSettings, UpdateSource, UpdateUser, UserResponse, WebDAVSourceConfig,
+        UpdateSettings, UpdateSource, UpdateUser, UploadOptions, UserResponse, WebDAVSourceConfig,
     },
     routes::{
         documents::BulkDeleteRequest,
@@ -44,6 +44,7 @@ use crate::{
         crate::routes::auth::oidc_callback,
         // Document endpoints
         crate::routes::documents::crud::upload_document,
+        crate::routes::documents::crud::upload_options,
         crate::routes::documents::crud::list_documents,
         crate::routes::documents::crud::get_document_by_id,
         crate::routes::documents::crud::delete_document,
@@ -237,7 +238,7 @@ use crate::{
     ),
     components(
         schemas(
-            CreateUser, LoginRequest, LoginResponse, UserResponse, UpdateUser,
+            CreateUser, LoginRequest, LoginResponse, UserResponse, UpdateUser, UploadOptions,
             DocumentResponse, SearchRequest, SearchResponse, EnhancedDocumentResponse,
             SettingsResponse, UpdateSettings, SearchMode, SearchSnippet, HighlightRange,
             DocumentSortField, SortOrder, DocumentFilters, MonthCount, SourceArrivals, DayCount,

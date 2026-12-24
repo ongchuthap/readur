@@ -304,6 +304,16 @@ pub struct BulkDeleteResponse {
     pub warnings: Vec<String>,
 }
 
+/// What the caller may upload.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, ToSchema, TS)]
+#[ts(export)]
+pub struct UploadOptions {
+    /// Largest file, by the caller's own setting and the server's.
+    pub max_file_size_mb: u64,
+    /// File types the server keeps, as lower-case extensions without a dot.
+    pub extensions: Vec<String>,
+}
+
 #[derive(Deserialize, Serialize, ToSchema, TS)]
 #[ts(export)]
 pub struct DocumentUploadResponse {

@@ -8,6 +8,10 @@ use crate::db::Database;
 use crate::db::constraint_validation::ConstraintValidator;
 use crate::db::sanitize::ToDb;
 
+/// A photo is not a badly read paper: it is kept by every clean-up of those, though nothing or
+/// little was read from it.
+const NOT_A_PHOTO: &str = " AND NOT EXISTS (SELECT 1 FROM photos WHERE photos.document_id = documents.id AND photos.is_photo)";
+
 impl Database {
     /// Deletes a single document with role-based access control, recording
     /// nothing else: for discarding a document the server itself created.
@@ -109,6 +113,7 @@ impl Database {
         query.push(DOCUMENT_FIELDS);
         query.push(" FROM documents WHERE ocr_confidence IS NOT NULL AND ocr_confidence <= ");
         query.push_bind(max_confidence);
+        query.push(NOT_A_PHOTO);
 
         apply_role_based_filter(&mut query, user_id, user_role);
         query.push(" ORDER BY ocr_confidence ASC, created_at DESC");
@@ -121,11 +126,12 @@ impl Database {
         Ok(rows.iter().map(map_row_to_document).collect())
     }
 
-    /// Finds documents with failed OCR processing
+    /// Finds documents with failed OCR processing, photos left out
     pub async fn find_failed_ocr_documents(&self, user_id: Uuid, user_role: UserRole, limit: i64, offset: i64) -> Result<Vec<Document>> {
         let mut query = QueryBuilder::<Postgres>::new("SELECT ");
         query.push(DOCUMENT_FIELDS);
         query.push(" FROM documents WHERE ocr_status = 'failed'");
+        query.push(NOT_A_PHOTO);
 
         apply_role_based_filter(&mut query, user_id, user_role);
         query.push(" ORDER BY created_at DESC");
@@ -145,6 +151,7 @@ impl Database {
         query.push(" FROM documents WHERE (ocr_status = 'failed' OR (ocr_confidence IS NOT NULL AND ocr_confidence <= ");
         query.push_bind(max_confidence);
         query.push("))");
+        query.push(NOT_A_PHOTO);
 
         apply_role_based_filter(&mut query, user_id, user_role);
         query.push(" ORDER BY CASE WHEN ocr_status = 'failed' THEN 0 ELSE 1 END, ocr_confidence ASC, created_at DESC");

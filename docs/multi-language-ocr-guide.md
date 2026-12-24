@@ -33,7 +33,7 @@ When uploading documents, you can:
 2. **Override for specific documents:**
    - Click the language selector in the upload area
    - Choose different languages for this upload session
-   - These languages will be applied to all files in the current upload
+   - These languages apply to the files of this upload only, also when OCR is run on them again; your preferred languages stay as they are
 
 ## 📋 Available Languages
 

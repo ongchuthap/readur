@@ -4,6 +4,7 @@ use axum::{
     http::StatusCode,
     response::{Json, Response},
 };
+use chrono::{DateTime, Utc};
 use std::sync::Arc;
 use tracing::{debug, error, warn};
 
@@ -11,7 +12,7 @@ use super::types::{DocumentUploadResponse, PaginatedDocumentsResponse, Paginatio
 use crate::{
     auth::AuthUser,
     errors::document::DocumentError,
-    models::DocumentResponse,
+    models::{DocumentResponse, UploadOptions},
     services::documents as documents_service,
     utils::bounds::{clamp_page, MAX_DOCUMENT_PAGE, MAX_LIST_PAGE},
     AppState,
@@ -52,6 +53,28 @@ pub async fn upload_document(
     Ok(Json(response))
 }
 
+/// What the caller may upload
+#[utoipa::path(
+    get,
+    path = "/api/documents/upload/options",
+    tag = "documents",
+    security(
+        ("bearer_auth" = [])
+    ),
+    responses(
+        (status = 200, description = "Largest file and the file types", body = UploadOptions),
+        (status = 401, description = "Unauthorized")
+    )
+)]
+pub async fn upload_options(
+    State(state): State<Arc<AppState>>,
+    auth_user: AuthUser,
+) -> Result<Json<UploadOptions>, DocumentError> {
+    documents_service::upload_options(&state, auth_user.user.id)
+        .await
+        .map(Json)
+}
+
 /// The multipart fields an upload understands.
 #[derive(Debug, PartialEq, Eq)]
 enum UploadField {
@@ -59,6 +82,7 @@ enum UploadField {
     OcrLanguage,
     OcrLanguages,
     LabelIds,
+    ModifiedAt,
     Unknown,
 }
 
@@ -72,6 +96,7 @@ impl UploadField {
             "ocr_language" if base == name => Self::OcrLanguage,
             "ocr_languages" => Self::OcrLanguages,
             "label_ids" => Self::LabelIds,
+            "original_modified_at" if base == name => Self::ModifiedAt,
             _ => Self::Unknown,
         }
     }
@@ -84,6 +109,7 @@ struct UploadForm {
     ocr_language: Option<String>,
     ocr_languages: Vec<String>,
     label_ids: Vec<uuid::Uuid>,
+    modified_at: Option<DateTime<Utc>>,
 }
 
 impl UploadForm {
@@ -112,6 +138,10 @@ impl UploadForm {
                     &read_text_field(field, "label_ids").await?,
                 )?);
             }
+            UploadField::ModifiedAt => {
+                let text = read_text_field(field, "original_modified_at").await?;
+                self.modified_at = Some(modified_at(&text)?);
+            }
             UploadField::Unknown => {}
         }
         Ok(())
@@ -130,8 +160,19 @@ impl UploadForm {
             ocr_languages: self.ocr_languages,
             ocr_language: self.ocr_language,
             label_ids: self.label_ids,
+            modified_at: self.modified_at,
         })
     }
+}
+
+fn modified_at(text: &str) -> Result<DateTime<Utc>, DocumentError> {
+    DateTime::parse_from_rfc3339(text.trim())
+        .map(|at| at.with_timezone(&Utc))
+        .map_err(|_| {
+            DocumentError::BadRequest(
+                "original_modified_at must be a time such as 2024-05-15T14:30:22Z".into(),
+            )
+        })
 }
 
 async fn read_text_field(
@@ -577,8 +618,10 @@ mod upload_form_tests {
             ocr_language: Some("eng".into()),
             ocr_languages: vec!["eng".into(), "deu".into()],
             label_ids: vec![label],
+            modified_at: Some(chrono::DateTime::UNIX_EPOCH),
         };
         let request = form.into_request().unwrap();
+        assert_eq!(request.modified_at, Some(chrono::DateTime::UNIX_EPOCH));
         assert_eq!(request.filename, "a.pdf");
         assert_eq!(request.mime_type, "application/pdf");
         assert_eq!(request.data, vec![1, 2, 3]);

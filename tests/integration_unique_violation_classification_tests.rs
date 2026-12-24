@@ -429,6 +429,7 @@ async fn rest_upload_conflict_is_identical_with_and_without_the_race() -> Result
         data: data.to_vec(),
         ocr_languages: Vec::new(),
         ocr_language: None,
+        modified_at: None,
         label_ids: Vec::new(),
     };
 

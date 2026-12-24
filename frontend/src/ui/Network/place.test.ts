@@ -79,6 +79,22 @@ describe('placing the cards around somebody', () => {
     expect(place(0, [], { card: options.card })).toEqual({ points: [], left: 0, top: 0, width: 0, height: 0 });
   });
 
+  it('stays within the room there is, with or without somebody in the middle', () => {
+    const links = families(24);
+    for (const centre of [options.centre, undefined]) {
+      const free = place(24, links, { ...options, centre });
+      const { points, width } = place(24, links, { ...options, centre, room: 760 });
+      expect(free.width).toBeGreaterThan(760);
+      expect(width).toBeLessThanOrEqual(761);
+      expect(overlaps(points)).toEqual([]);
+    }
+  });
+
+  it('leaves a picture alone that has room enough', () => {
+    const free = place(12, families(12), options);
+    expect(place(12, families(12), { ...options, room: 4000 })).toEqual(free);
+  });
+
   it('has room for the middle one alone', () => {
     expect(place(0, [], options)).toEqual({ points: [], left: -110, top: -42, width: 220, height: 84 });
   });

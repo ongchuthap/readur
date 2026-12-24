@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { place, type Pair, type Placed, type Point } from './place';
-import { Sheet, useWidth, type LineLook, type NetworkNode, type SheetSizes } from './Sheet';
+import { Sheet, SMALLEST, useWidth, type LineLook, type NetworkNode, type SheetSizes } from './Sheet';
 
 export interface NetworkLine {
   a: string;
@@ -30,10 +30,16 @@ const WIDE: Sizes = { card: { width: 204, height: 60 }, centre: { width: 220, he
 const NARROW: Sizes = { card: { width: 108, height: 104 }, centre: { width: 116, height: 108 }, gap: 8, stretch: 0.62 };
 export const NARROW_BELOW = 620;
 
+/** In less than this a picture that has to fit is harder to follow than one that scrolls. */
+const FITS_FROM = 760;
+
+/** How wide the picture may be to be seen whole; in steps, so that not every pixel moves the cards. */
+const roomIn = (width: number) => (width >= NARROW_BELOW ? Math.max(FITS_FROM, width - (width % 40)) / SMALLEST : undefined);
+
 const roomy = (size: { width: number; height: number }, gap: number) => ({ width: size.width + gap, height: size.height + gap });
 
 /** Places the cards; those already there stay near where they were, also around somebody else. */
-function usePlaces(nodes: readonly NetworkNode[], lines: readonly NetworkLine[], middleId: string | undefined, sizes: Sizes): Placed {
+function usePlaces(nodes: readonly NetworkNode[], lines: readonly NetworkLine[], middleId: string | undefined, sizes: Sizes, room: number | undefined): Placed {
   const before = useRef<{ sizes: Sizes; middleId?: string; at: Map<string, Point> } | null>(null);
   const key = JSON.stringify([middleId, nodes.map((n) => n.id), lines.map((l) => [l.a, l.b])]);
   const placed = useMemo(() => {
@@ -52,10 +58,11 @@ function usePlaces(nodes: readonly NetworkNode[], lines: readonly NetworkLine[],
       card: roomy(sizes.card, sizes.gap),
       centre: middleId ? roomy(sizes.centre, sizes.gap) : undefined,
       stretch: sizes.stretch,
+      room,
       previous: previous.some(Boolean) ? previous : undefined,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, sizes]);
+  }, [key, sizes, room]);
   useEffect(() => {
     before.current = { sizes, middleId, at: new Map(nodes.map((n, i) => [n.id, placed.points[i]])) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -68,7 +75,7 @@ export function Network({ nodes, lines, middle, selectedId = null, ...rest }: Ne
   const [box, width] = useWidth();
   const isNarrow = width > 0 && width < NARROW_BELOW;
   const sizes = isNarrow ? NARROW : WIDE;
-  const placed = usePlaces(nodes, lines, middle?.id, sizes);
+  const placed = usePlaces(nodes, lines, middle?.id, sizes, roomIn(width));
   const at = new Map(nodes.map((n, i) => [n.id, placed.points[i]]));
   if (middle) at.set(middle.id, { x: 0, y: 0 });
   const drawn = lines.flatMap((l) => {

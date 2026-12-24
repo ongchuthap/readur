@@ -19,6 +19,8 @@ export interface PlaceOptions {
   centre?: { width: number; height: number };
   /** How much wider than high the picture should be. */
   stretch?: number;
+  /** How wide the picture may be; cards that would stand further out go above or below others. */
+  room?: number;
   /** Where cards stood before; they move as little as they can. */
   previous?: readonly (Point | undefined)[];
 }
@@ -102,9 +104,23 @@ function settle(points: Point[], steps: number[][], random: () => number, previo
   }
 }
 
-/** Pushes cards that lie over each other, or over the middle one, apart the shorter way. */
-function spread(points: Point[], { card, centre }: PlaceOptions) {
+/** Moves the picture so that it goes as far to the left as to the right. */
+function toMiddle(points: Point[]) {
+  const across = points.map((p) => p.x);
+  const middle = (Math.min(...across) + Math.max(...across)) / 2;
+  for (const point of points) point.x -= middle;
+}
+
+/** How far from the middle a card may stand sideways. */
+const reachOf = ({ card, centre, room = Infinity }: PlaceOptions) => Math.max(room / 2, (centre ? centre.width / 2 : 0) + card.width) - card.width / 2;
+
+/** Pushes cards that lie over each other, or over the middle one, apart the shorter way that is free. */
+function spread(points: Point[], options: PlaceOptions) {
+  const { card, centre } = options;
+  const reach = reachOf(options);
   const sideOf = (value: number) => (value < 0 ? -1 : 1);
+  const isOut = (x: number) => Math.abs(x) > reach + 0.5;
+  for (const point of points) point.x = Math.max(-reach, Math.min(reach, point.x));
   for (let round = 0; round < 400; round++) {
     let touched = false;
     for (let i = 0; i < points.length; i++) {
@@ -113,7 +129,7 @@ function spread(points: Point[], { card, centre }: PlaceOptions) {
       const fromMiddleY = centre ? (card.height + centre.height) / 2 - Math.abs(here.y) : 0;
       if (fromMiddleX > 0.5 && fromMiddleY > 0.5) {
         touched = true;
-        if (fromMiddleX / card.width < fromMiddleY / card.height) here.x += sideOf(here.x) * fromMiddleX;
+        if (fromMiddleX / card.width < fromMiddleY / card.height && !isOut(here.x + sideOf(here.x) * fromMiddleX)) here.x += sideOf(here.x) * fromMiddleX;
         else here.y += sideOf(here.y) * fromMiddleY;
       }
       for (let j = i + 1; j < points.length; j++) {
@@ -122,8 +138,8 @@ function spread(points: Point[], { card, centre }: PlaceOptions) {
         const overY = card.height - Math.abs(here.y - there.y);
         if (overX <= 0.5 || overY <= 0.5) continue;
         touched = true;
-        if (overX / card.width < overY / card.height) {
-          const push = (sideOf(here.x - there.x) * overX) / 2;
+        const push = (sideOf(here.x - there.x) * overX) / 2;
+        if (overX / card.width < overY / card.height && !isOut(here.x + push) && !isOut(there.x - push)) {
           here.x += push;
           there.x -= push;
         } else {
@@ -183,12 +199,15 @@ function placesNear(from: Point, stretch: number): Point[] {
 }
 
 /** Moves a card whose line to the middle is hidden to where it can be seen, if there is such a place. */
-function uncover(points: Point[], { card, centre, stretch = 1.4, previous }: PlaceOptions) {
+function uncover(points: Point[], options: PlaceOptions) {
+  const { card, centre, stretch = 1.4, previous } = options;
   if (!centre) return;
+  const reach = reachOf(options);
   points.forEach((point, index) => {
     if (previous?.[index] || !isHidden(points, index, card)) return;
     const others = points.filter((_, i) => i !== index);
     const isFree = (at: Point) =>
+      Math.abs(at.x) <= reach &&
       others.every((p) => Math.abs(p.x - at.x) >= card.width || Math.abs(p.y - at.y) >= card.height) &&
       (Math.abs(at.x) >= (card.width + centre.width) / 2 || Math.abs(at.y) >= (card.height + centre.height) / 2) &&
       others.every((p) => !runsBehind(MIDDLE, at, p, card) && !runsBehind(MIDDLE, p, at, card));
@@ -226,6 +245,7 @@ export function place(count: number, links: readonly Pair[], options: PlaceOptio
     });
     settle(points, steps, randomFrom(attempt + 1), previous);
     for (const point of points) point.x *= stretch;
+    if (!centre) toMiddle(points);
     spread(points, options);
     uncover(points, options);
     const measured = tangle(points, links, options);

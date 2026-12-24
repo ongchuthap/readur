@@ -61,7 +61,7 @@ export interface SheetProps {
 }
 
 /** Smaller than this the words can no longer be read; the picture scrolls instead. */
-const SMALLEST = 0.84;
+export const SMALLEST = 0.84;
 
 const DIRECTIONS: Record<string, Point> = {
   ArrowRight: { x: 1, y: 0 },

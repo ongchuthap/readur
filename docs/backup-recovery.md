@@ -84,7 +84,7 @@ Readur checks every 30 days ([`LIBRARY_CHECK_DAYS`](configuration-reference.md#l
 | Found | What to do |
 |-------|------------|
 | **Missing** or **damaged** file | Copy it back from a backup to its place in the upload directory, or choose the same file in the settings: Readur accepts it only when the content is the same. The next check sees that it is in order |
-| **Damaged**, but the file opens and is fine | **Keep as it is**. Earlier versions stored photos turned upright, which are found once |
+| **Damaged**, but the file opens and is fine | **Keep as it is**. Earlier versions stored photos turned upright, which are found once; select them all to keep them together |
 | File **left over** | It belongs to no document, neither in the library nor in the trash. Admins can delete it in the settings. Nothing is deleted by itself, files younger than a day are not listed, and symbolic links are not followed |
 
 Whoever owns a document with a new problem gets a notification, once. Missing thumbnails are made again on the way.

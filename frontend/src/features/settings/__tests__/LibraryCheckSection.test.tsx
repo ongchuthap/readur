@@ -114,6 +114,17 @@ describe('the library check', () => {
     expect(service.accept).toHaveBeenCalledWith('2');
   });
 
+  test('several changed files are kept at once, but not those that are gone', async () => {
+    const user = userEvent.setup();
+    server(run('finished'), [finding('1', 'missing', 'lease.pdf', null), finding('2', 'damaged', 'a.jpg', 7), finding('3', 'damaged', 'b.jpg', 7)]);
+    open();
+    const table = await screen.findByRole('grid', { name: 'Files to look at' });
+    await user.click(within(table).getAllByRole('checkbox')[0]);
+    await user.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'Keep as it is' }));
+    await waitFor(() => expect(service.accept.mock.calls).toEqual([['2'], ['3']]));
+    expect(await screen.findByText('Kept as it is')).toBeInTheDocument();
+  });
+
   test('files left over are deleted only when chosen and confirmed', async () => {
     const user = userEvent.setup();
     server(run('finished'), [finding('1', 'left_over', 'documents/a.pdf', 5), finding('2', 'left_over', 'documents/b.pdf', 5)]);

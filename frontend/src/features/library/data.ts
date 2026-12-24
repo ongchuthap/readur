@@ -11,7 +11,8 @@ import type {
 } from '../../types/generated';
 import { toLabelData, type LabelData } from '../labels';
 import { dayBoundary } from './format';
-import { UPLOADED, WATCHED, isSearch, type LibraryQuery } from './urlState';
+import { apiSources } from './sources';
+import { isSearch, type LibraryQuery } from './urlState';
 
 /** One board row: the fields shared by the list and search responses. */
 export interface LibraryRow {
@@ -33,11 +34,6 @@ export interface LibraryRow {
   glance?: DocumentGlance;
   snippets?: SearchSnippet[];
 }
-
-/** `source_type` of documents picked up from the watch folder (they have no `source_id`). */
-export const WATCH_SOURCE_TYPE = 'watch_folder';
-/** `source_type` of documents uploaded through the app. */
-export const UPLOAD_SOURCE_TYPE = 'direct_upload';
 
 export interface LibrarySource {
   id: string;
@@ -76,13 +72,8 @@ export const displayName = (row: Pick<LibraryRow, 'original_filename' | 'filenam
   row.original_filename || row.filename;
 
 /** Filters shared by the list and search requests. */
-function filterParams(query: LibraryQuery, mimeTypes: string[]) {
-  // Uploads and the watch folder are source types; the API cannot mix them with connection ids.
-  const kinds = [
-    ...(query.sources.includes(UPLOADED) ? [UPLOAD_SOURCE_TYPE] : []),
-    ...(query.sources.includes(WATCHED) ? [WATCH_SOURCE_TYPE] : []),
-  ];
-  const connections = query.sources.filter((s) => s !== UPLOADED && s !== WATCHED);
+function filterParams(query: LibraryQuery) {
+  const { source_ids, source_types } = apiSources(query.sources);
   const from = query.from ? dayBoundary(query.from, 'start') : null;
   // An end before the start is rejected by the API; the Added panel flags it, so ignore it here.
   const inverted = Boolean(query.from && query.to && query.from > query.to);
@@ -91,13 +82,14 @@ function filterParams(query: LibraryQuery, mimeTypes: string[]) {
     limit: query.size,
     offset: (query.page - 1) * query.size,
     ocr_status: query.status ?? undefined,
-    mime_types: mimeTypes.length ? mimeTypes : undefined,
+    file_types: query.types.length ? query.types : undefined,
     label_ids: query.labels.length ? query.labels : undefined,
     group_ids: query.group ? [query.group] : undefined,
-    source_ids: kinds.length ? undefined : connections.length ? connections : undefined,
-    source_types: kinds.length ? kinds : undefined,
+    source_ids: source_ids ?? undefined,
+    source_types: source_types ?? undefined,
     created_from: from ?? undefined,
     created_to: to ?? undefined,
+    added_within_days: query.addedWithin ?? undefined,
     ...paperParams(query),
   };
 }
@@ -113,16 +105,17 @@ function paperParams(query: LibraryQuery) {
     name: query.name ?? undefined,
     dated_from: query.datedFrom ?? undefined,
     dated_to: inverted ? undefined : (query.datedTo ?? undefined),
+    dated_within_days: query.datedWithin ?? undefined,
   };
 }
 
-export function listParams(query: LibraryQuery, mimeTypes: string[]): DocumentListParams {
-  return { ...filterParams(query, mimeTypes), sort_by: query.sort, sort_order: query.order };
+export function listParams(query: LibraryQuery): DocumentListParams {
+  return { ...filterParams(query), sort_by: query.sort, sort_order: query.order };
 }
 
-export function searchParams(query: LibraryQuery, mimeTypes: string[]): EnhancedSearchParams {
+export function searchParams(query: LibraryQuery): EnhancedSearchParams {
   return {
-    ...filterParams(query, mimeTypes),
+    ...filterParams(query),
     query: query.q.trim(),
     include_snippets: true,
     search_mode: query.mode ?? undefined,
@@ -135,13 +128,13 @@ export function searchParams(query: LibraryQuery, mimeTypes: string[]): Enhanced
  * Params for the month histogram: the same search and filters, but every date, so the chart keeps
  * showing the whole spread of matches while a month is picked.
  */
-export function timelineParams(query: LibraryQuery, mimeTypes: string[]): EnhancedSearchParams {
-  const filters = filterParams(query, mimeTypes);
+export function timelineParams(query: LibraryQuery): EnhancedSearchParams {
+  const filters = filterParams(query);
   return {
     query: query.q.trim(),
     search_mode: query.mode ?? undefined,
     ocr_status: filters.ocr_status,
-    mime_types: filters.mime_types,
+    file_types: filters.file_types,
     label_ids: filters.label_ids,
     group_ids: filters.group_ids,
     source_ids: filters.source_ids,
@@ -150,11 +143,8 @@ export function timelineParams(query: LibraryQuery, mimeTypes: string[]): Enhanc
   };
 }
 
-export async function fetchTimeline(
-  query: LibraryQuery,
-  mimeTypes: string[],
-): Promise<MonthCount[]> {
-  const res = await searchService.getTimeline(timelineParams(query, mimeTypes));
+export async function fetchTimeline(query: LibraryQuery): Promise<MonthCount[]> {
+  const res = await searchService.getTimeline(timelineParams(query));
   return Array.isArray(res.data) ? res.data : [];
 }
 
@@ -162,12 +152,8 @@ export async function fetchTimeline(
 const ID_PAGE = 1000;
 
 /** The ids of every match of the search (not just the current page), for acting on all of them. */
-export async function fetchAllMatchIds(
-  query: LibraryQuery,
-  mimeTypes: string[],
-  total: number,
-): Promise<string[]> {
-  const base = searchParams(query, mimeTypes);
+export async function fetchAllMatchIds(query: LibraryQuery, total: number): Promise<string[]> {
+  const base = searchParams(query);
   const ids: string[] = [];
   for (let offset = 0; offset < total; offset += ID_PAGE) {
     const res = await searchService.enhancedSearch({
@@ -183,12 +169,12 @@ export async function fetchAllMatchIds(
   return Array.from(new Set(ids));
 }
 
-export async function fetchRows(query: LibraryQuery, mimeTypes: string[]): Promise<RowsPage> {
+export async function fetchRows(query: LibraryQuery): Promise<RowsPage> {
   if (isSearch(query)) {
-    const res = await searchService.enhancedSearch(searchParams(query, mimeTypes));
+    const res = await searchService.enhancedSearch(searchParams(query));
     return { rows: (res.data.documents ?? []).map(toRow), total: res.data.total ?? 0 };
   }
-  const res = await documentService.listFiltered(listParams(query, mimeTypes));
+  const res = await documentService.listFiltered(listParams(query));
   return { rows: (res.data.documents ?? []).map(toRow), total: res.data.pagination?.total ?? 0 };
 }
 
@@ -213,15 +199,11 @@ export interface PaperFacets {
   signers: FacetItem[];
 }
 
-/** The values documents can be filtered by, as far as the library has them. */
-export async function fetchFacets(): Promise<{ mimeTypes: string[]; paper: PaperFacets }> {
+export async function fetchPaperFacets(): Promise<PaperFacets> {
   const { data } = await documentService.getFacets();
   return {
-    mimeTypes: (data?.mime_types ?? []).map((f) => f.value),
-    paper: {
-      kinds: data?.document_types ?? [],
-      issuers: data?.correspondents ?? [],
-      signers: data?.signers ?? [],
-    },
+    kinds: data?.document_types ?? [],
+    issuers: data?.correspondents ?? [],
+    signers: data?.signers ?? [],
   };
 }

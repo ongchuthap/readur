@@ -4,7 +4,7 @@ use uuid::Uuid;
 use super::paper_filters::apply_paper_filters;
 use crate::db::sanitize::strip_nul_vec;
 
-use crate::models::{Document, DocumentFilters, DocumentSortField, SortOrder, UserRole};
+use crate::models::{Document, DocumentFilters, DocumentSortField, FileType, SortOrder, UserRole};
 
 /// Standard document fields for SELECT queries
 pub const DOCUMENT_FIELDS: &str = r#"
@@ -125,6 +125,11 @@ pub fn apply_document_filters(query: &mut QueryBuilder<Postgres>, filters: &Docu
         query.push(")");
     }
 
+    if let Some(types) = filters.file_types.as_ref().filter(|v| !v.is_empty()) {
+        let any: Vec<&str> = types.iter().map(FileType::sql).collect();
+        query.push(format!(" AND ({})", any.join(" OR ")));
+    }
+
     if let Some(label_ids) = filters.label_ids.as_ref().filter(|v| !v.is_empty()) {
         query.push(" AND documents.id IN (SELECT dl.document_id FROM document_labels dl WHERE dl.label_id = ANY(");
         query.push_bind(label_ids.clone());
@@ -169,6 +174,12 @@ pub fn apply_document_filters(query: &mut QueryBuilder<Postgres>, filters: &Docu
     if let Some(to) = filters.created_to {
         query.push(" AND created_at <= ");
         query.push_bind(to);
+    }
+
+    if let Some(days) = filters.added_within_days {
+        query.push(" AND created_at >= NOW() - make_interval(days => ");
+        query.push_bind(days);
+        query.push(")");
     }
 
     apply_paper_filters(query, filters);
@@ -296,6 +307,9 @@ mod tests {
             source_types: Some(vec![hostile.clone(), "direct_upload".to_string()]),
             created_from: Some(chrono::Utc::now()),
             created_to: Some(chrono::Utc::now()),
+            file_types: None,
+            added_within_days: Some(7),
+            dated_within_days: Some(7),
             document_types: Some(vec![hostile.clone()]),
             correspondents: Some(vec![hostile.clone()]),
             signers: Some(vec![hostile.clone()]),

@@ -2,13 +2,14 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { LabelResponse } from '../../services/api';
 import { BrandMark } from '../../ui';
+import { useSavedFilters } from '../savedFilters';
 import { AlertsButton } from './AlertsButton';
-import { GroupsList, LabelsList } from './BrowseLists';
+import { GroupsList, LabelsList, SavedFiltersList } from './BrowseLists';
 import { HOME_PATH, TOOLS, activeDestination } from './destinations';
 import { UserMenu } from './UserMenu';
 import styles from './MenuPanel.module.css';
 
-/** What the phone's drawer holds: groups and labels to browse, the tools, and the account at the foot. */
+/** What the phone's drawer holds: saved filters, groups and labels to browse, the tools, and the account at the foot. */
 export function MenuPanel({ labels }: { labels: LabelResponse[] | null }) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
@@ -20,6 +21,7 @@ export function MenuPanel({ labels }: { labels: LabelResponse[] | null }) {
         <span aria-hidden="true">{t('common.appName', 'Readur')}</span>
       </Link>
       <div className={styles.scroll}>
+        <SavedFiltersList filters={useSavedFilters()} />
         <GroupsList />
         <LabelsList labels={labels} />
         <nav aria-label={t('shell.user.tools', 'Tools')} className={styles.tools}>

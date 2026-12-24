@@ -32,13 +32,18 @@ pub fn bad_request(message: impl Into<String>) -> ApiError {
 
 /// A group name as stored: trimmed, not blank, on one line.
 pub fn group_name(name: &str) -> Result<String, String> {
+    one_line_name(name, "group")
+}
+
+/// The name of a `thing` as stored: trimmed, not blank, on one line.
+pub fn one_line_name(name: &str, thing: &str) -> Result<String, String> {
     let name = name.trim();
     if name.is_empty() {
-        return Err("The group needs a name".into());
+        return Err(format!("The {thing} needs a name"));
     }
     if !check_text(name, MAX_NAME_CHARS) || name.contains(['\n', '\r', '\t']) {
         return Err(format!(
-            "A group name is one line of at most {MAX_NAME_CHARS} characters"
+            "A {thing} name is one line of at most {MAX_NAME_CHARS} characters"
         ));
     }
     Ok(name.to_string())

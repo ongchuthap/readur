@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LABELS_CHANGED_EVENT, type LabelData } from '../labels';
 import {
-  fetchFacets,
   fetchLabels,
+  fetchPaperFacets,
   fetchRows,
   fetchSources,
   listParams,
@@ -12,10 +12,9 @@ import {
   type LibrarySource,
   type PaperFacets,
   type RowsPage,
-  WATCH_SOURCE_TYPE,
 } from './data';
 import { ocrState } from './format';
-import { mimeTypesFor } from './mime';
+import { WATCH_SOURCE_TYPE } from './sources';
 import { isSearch, type LibraryQuery } from './urlState';
 
 export type RowsStatus = 'loading' | 'ready' | 'error';
@@ -30,12 +29,10 @@ const inOcr = (row: Pick<LibraryRow, 'ocr_status'>) => {
 
 const NO_PAPER: PaperFacets = { kinds: [], issuers: [], signers: [] };
 
-/** Filter values: labels, connections, and the MIME types and kinds of paper in the library. */
+/** Filter values: labels, connections, and what the papers in the library say of themselves. */
 export function useFacets() {
   const [labels, setLabels] = useState<LabelData[]>([]);
   const [sources, setSources] = useState<LibrarySource[]>([]);
-  const [mimeTypes, setMimeTypes] = useState<string[] | null>(null);
-  const [mimeReady, setMimeReady] = useState(false);
   const [paper, setPaper] = useState(NO_PAPER);
 
   useEffect(() => {
@@ -46,14 +43,9 @@ export function useFacets() {
     fetchSources()
       .then((s) => live && setSources(s))
       .catch(() => undefined);
-    fetchFacets()
-      .then((found) => {
-        if (!live) return;
-        setMimeTypes(found.mimeTypes);
-        setPaper(found.paper);
-      })
-      .catch(() => undefined)
-      .finally(() => live && setMimeReady(true));
+    fetchPaperFacets()
+      .then((p) => live && setPaper(p))
+      .catch(() => undefined);
     return () => {
       live = false;
     };
@@ -79,7 +71,7 @@ export function useFacets() {
     [],
   );
 
-  return { labels, addLabel, sources, mimeTypes, mimeReady, paper };
+  return { labels, addLabel, sources, paper };
 }
 
 /**
@@ -89,8 +81,6 @@ export function useFacets() {
  */
 export function useRows(
   query: LibraryQuery,
-  knownMimeTypes: string[] | null,
-  mimeReady: boolean,
   toPage: (page: number) => void,
   enabled = true,
 ) {
@@ -103,14 +93,11 @@ export function useRows(
   // it was sent, so a slow poll cannot bring back older rows or undo a change made in the drawer.
   const changes = useRef(0);
 
-  const mimes = useMemo(() => mimeTypesFor(query.types, knownMimeTypes), [query.types, knownMimeTypes]);
   // Everything that changes the request, as one comparable key.
   const requestKey = useMemo(
-    () => JSON.stringify(isSearch(query) ? ['s', searchParams(query, mimes)] : ['l', listParams(query, mimes)]),
-    [query, mimes],
+    () => JSON.stringify(isSearch(query) ? ['s', searchParams(query)] : ['l', listParams(query)]),
+    [query],
   );
-  // A Type filter needs the MIME list first, so wait for the facets in that case.
-  const waiting = !enabled || (query.types.length > 0 && !mimeReady);
 
   const show = (page: RowsPage) => {
     const last = Math.max(1, Math.ceil(page.total / query.size));
@@ -124,11 +111,11 @@ export function useRows(
   };
 
   useEffect(() => {
-    if (waiting) return;
+    if (!enabled) return;
     const id = ++latest.current;
     changes.current += 1;
     setStatus('loading');
-    fetchRows(query, mimes)
+    fetchRows(query)
       .then((page) => {
         if (id === latest.current) show(page);
       })
@@ -138,25 +125,25 @@ export function useRows(
         setTotal(0);
         setStatus('error');
       });
-    // requestKey captures query and mimes, which is all `show` depends on.
-  }, [requestKey, waiting, reloadTick]);
+    // requestKey captures query, which is all `show` depends on.
+  }, [requestKey, enabled, reloadTick]);
 
   // While a row is pending or in OCR, re-read the same page in the background (no loading state)
   // so its status and OCR n/m progress move without a manual refresh.
-  const polling = status === 'ready' && !waiting && rows.some(inOcr);
+  const polling = status === 'ready' && enabled && rows.some(inOcr);
   useEffect(() => {
     if (!polling) return undefined;
     const timer = window.setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       const id = ++changes.current;
-      fetchRows(query, mimes)
+      fetchRows(query)
         .then((page) => {
           if (id === changes.current) show(page);
         })
         .catch(() => undefined);
     }, LIBRARY_OCR_POLL_MS);
     return () => window.clearInterval(timer);
-    // requestKey captures query and mimes, which is all `show` depends on.
+    // requestKey captures query, which is all `show` depends on.
   }, [polling, requestKey]);
 
   const reload = useCallback(() => setReloadTick((n) => n + 1), []);
@@ -165,7 +152,7 @@ export function useRows(
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   }, []);
 
-  return { rows, total, status, reload, patchRow, mimes };
+  return { rows, total, status, reload, patchRow };
 }
 
 /** A row's source as people know it: the connection's name, or "Upload". */

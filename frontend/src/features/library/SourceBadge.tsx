@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { sourceHue } from '../../lib/sourceColor';
-import { WATCH_SOURCE_TYPE, type LibraryRow } from './data';
+import type { LibraryRow } from './data';
+import { WATCH_SOURCE_TYPE } from './sources';
 import { SourceBadge as UiSourceBadge } from '../../ui/SourceBadge';
 
 /** The colour slot family for a row: uploads, the watch folder, or the connection by id. */

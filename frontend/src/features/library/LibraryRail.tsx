@@ -1,13 +1,21 @@
-import { AllDocuments, GroupsList, LabelsList } from '../shell/BrowseLists';
+import type { SavedFilter } from '../../services/api';
+import { AllDocuments, GroupsList, LabelsList, SavedFiltersList } from '../shell/BrowseLists';
 import { useCollections } from '../shell/useCollections';
 import styles from './Library.module.css';
 
-/** Groups and labels beside the documents, on screens wide enough for both. */
-export function LibraryRail() {
+interface LibraryRailProps {
+  savedFilters: SavedFilter[] | null;
+  /** The saved filter whose documents are on screen. */
+  current: SavedFilter | null;
+}
+
+/** Saved filters, groups and labels beside the documents, on screens wide enough for both. */
+export function LibraryRail({ savedFilters, current }: LibraryRailProps) {
   const labels = useCollections();
   return (
     <aside className={styles.rail}>
       <AllDocuments />
+      <SavedFiltersList filters={savedFilters} current={current} />
       <GroupsList />
       <LabelsList labels={labels} />
     </aside>

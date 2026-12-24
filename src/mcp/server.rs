@@ -63,6 +63,7 @@ impl ReadurMcp {
                     + Self::search_router()
                     + Self::labels_router()
                     + Self::groups_router()
+                    + Self::saved_filters_router()
                     + Self::knowledge_router()
                     + Self::parties_router()
                     + Self::accounts_router()

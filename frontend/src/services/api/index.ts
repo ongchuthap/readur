@@ -24,6 +24,7 @@ export * from './comments';
 export * from './apiKeys';
 export * from './labels';
 export * from './groups';
+export * from './savedFilters';
 export * from './knowledge';
 export * from './parties';
 export * from './relations';

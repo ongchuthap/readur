@@ -2338,7 +2338,8 @@
       "7d": "7 ngày qua",
       "from": "Từ",
       "order": "Ngày kết thúc trước ngày bắt đầu",
-      "to": "Đến"
+      "to": "Đến",
+      "days_other": "{{count}} ngày qua"
     },
     "bulk": {
       "addLabel": "Thêm nhãn",
@@ -4051,5 +4052,22 @@
     },
     "alreadyThere": "Hồ sơ đã có tài khoản này rồi, hoặc bạn từng bỏ nó.",
     "until": "đến {{year}}"
+  },
+  "savedFilters": {
+    "title": "Bộ lọc đã lưu",
+    "save": "Lưu bộ lọc",
+    "rename": "Đổi tên bộ lọc",
+    "delete": "Xoá bộ lọc",
+    "actions": "Thao tác với bộ lọc",
+    "name": "Tên",
+    "hint": "Tài liệu mới tự có mặt ở đây ngay khi khớp",
+    "replace": "Thay thế",
+    "replaces": "“{{name}}” đã được lưu. Từ giờ nó sẽ tìm những tài liệu này.",
+    "saved": "Đã lưu bộ lọc",
+    "saveFailed": "Không lưu được bộ lọc",
+    "deleted": "Đã xoá bộ lọc",
+    "deleteFailed": "Không xoá được bộ lọc",
+    "deleteTitle": "Xoá “{{name}}”?",
+    "deleteBody": "Chỉ xoá bộ lọc. Các tài liệu nó tìm thấy vẫn còn."
   }
 }

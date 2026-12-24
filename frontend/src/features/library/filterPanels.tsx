@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { Button, Checkbox, SearchField, TextField } from '../../ui';
 import type { LabelData } from '../labels';
 import type { LibrarySource } from './data';
-import { isoDay } from './format';
 import { TYPE_GROUPS, TYPE_GROUP_LABELS, type TypeGroup } from './mime';
 import { STATUSES, UPLOADED, WATCHED, type OcrStatus } from './urlState';
 import styles from './Library.module.css';
@@ -142,40 +141,35 @@ export function SourcePanel({
   );
 }
 
-export const ADDED_PRESETS = [
+export const DAY_PRESETS = [
   { id: '7d', days: 7, key: 'library.added.7d', fallback: 'Last 7 days' },
   { id: '30d', days: 30, key: 'library.added.30d', fallback: 'Last 30 days' },
   { id: '1y', days: 365, key: 'library.added.1y', fallback: 'Last year' },
 ] as const;
 
-export function presetFrom(days: number, now = new Date()): string {
-  const d = new Date(now);
-  d.setDate(d.getDate() - days);
-  return isoDay(d);
-}
-
-interface DayRange {
+/** Days from one to another, or the last so many: one or the other, never both. */
+export interface DayWindow {
   from: string | null;
   to: string | null;
+  within: number | null;
 }
 
-interface DayRangeProps extends DayRange {
-  onChange: (range: DayRange) => void;
-}
+export const ANY_DAY: DayWindow = { from: null, to: null, within: null };
 
-export function AddedPanel({ from, to, onChange }: DayRangeProps) {
+export function DaysPanel({ value, onChange }: { value: DayWindow; onChange: (window: DayWindow) => void }) {
   const { t } = useTranslation();
   const close = useClosePopover();
   return (
     <div className={styles.panel}>
       <div className={styles.presets}>
-        {ADDED_PRESETS.map((p) => (
+        {DAY_PRESETS.map((p) => (
           <Button
             key={p.id}
             size="sm"
             variant="secondary"
+            aria-pressed={value.within === p.days}
             onPress={() => {
-              onChange({ from: presetFrom(p.days), to: null });
+              onChange({ ...ANY_DAY, within: p.days });
               close();
             }}
           >
@@ -183,13 +177,18 @@ export function AddedPanel({ from, to, onChange }: DayRangeProps) {
           </Button>
         ))}
       </div>
-      <DayRangeFields from={from} to={to} onChange={onChange} />
+      <DayRangeFields from={value.from} to={value.to} onChange={(range) => onChange({ ...range, within: null })} />
     </div>
   );
 }
 
+interface DayRange {
+  from: string | null;
+  to: string | null;
+}
+
 /** The first and the last day of a range, either of which may be left open. */
-export function DayRangeFields({ from, to, onChange }: DayRangeProps) {
+function DayRangeFields({ from, to, onChange }: DayRange & { onChange: (range: DayRange) => void }) {
   const { t } = useTranslation();
   return (
     <div className={styles.dateRow}>

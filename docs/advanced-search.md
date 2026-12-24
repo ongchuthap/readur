@@ -151,7 +151,8 @@ Filters narrow a search (or the whole library, with no query) by properties of t
 
 | Filter | API parameter | Values |
 |--------|---------------|--------|
-| File type | `mime_types` | Comma-separated MIME types, e.g. `application/pdf,image/png`. The library's type groups (PDF, images, ...) expand to these |
+| File type | `file_types` | Comma-separated families of formats: `pdf`, `image`, `office`, `text` and `other` |
+| MIME type | `mime_types` | Comma-separated MIME types, e.g. `application/pdf,image/png`. API only |
 | Labels | `label_ids` | Comma-separated label IDs; matches documents carrying any of them. An invalid ID is a 400 error |
 | Labels by name | `tags` | Comma-separated label names (exact, case-sensitive) |
 | OCR status | `ocr_status` | One of `pending` (also documents without a status), `processing`, `completed`, `failed` |
@@ -164,8 +165,15 @@ Filters narrow a search (or the whole library, with no query) by properties of t
 | Number | `document_number` | Any part of the number. Capitals, accents and the marks between the parts do not count: `1953 qd ttg` finds "1953/QĐ-TTg" |
 | Name | `name` | Words the file name must all contain, in any order, with or without accents |
 | Dated between | `dated_from`, `dated_to` | The date on the paper as `YYYY-MM-DD`, both inclusive. Documents without a date never match |
+| The last days | `added_within_days`, `dated_within_days` | A number of days, for a window that moves with today |
 
 There are no size filters, and no filters on modification or access time.
+
+### Saved filters
+
+**Save filter**, beside the filters, keeps what is on screen under a name: the words searched for, the filters and the order. A saved filter works like a group that fills itself. It appears beside the documents with the number of documents that match now, and a new document is in it as soon as it matches. Pick **Last 30 days** rather than a start date to keep a window that moves with today. Saving under a name in use changes that filter. Deleting a filter never touches a document.
+
+Programs reach saved filters at `/api/saved-filters` ([API reference](api-reference.md#saved-filters)), over [MCP](mcp-guide.md#saved-filters) and with `readur-cli filter`.
 
 ## Sorting and Paging
 

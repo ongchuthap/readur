@@ -127,7 +127,18 @@ With `search_mode: "boolean"`, `enhanced_search` (and the web UI's operator mode
 
 `AND`, `OR` and `NOT` work in any case (in quotes they are search words). Words are stemmed, so `invoices` also finds `invoice`. Malformed input never fails the search: stray operators and empty groups are ignored, and an unclosed parenthesis or quote is closed at the end of the query. Snippets highlight only the words a match must contain, not negated ones.
 
-Both searches take `group_ids` to look only in certain groups. Accents are optional: `hoa don` finds `hóa đơn`.
+Both searches take `group_ids` to look only in certain groups, and `added_within_days` and `dated_within_days` for the last days. Accents are optional: `hoa don` finds `hóa đơn`.
+
+### Saved filters
+
+A [saved filter](advanced-search.md#saved-filters) is a group that fills itself.
+
+| Tool | What it does |
+|------|--------------|
+| `list_saved_filters` | Your saved filters, what each finds and how many documents match now |
+| `open_saved_filter` | The documents a saved filter finds now |
+| `save_filter` | Save a filter under a name, or rename or change one |
+| `delete_saved_filter` | Forget a saved filter; its documents are untouched |
 
 ### Groups
 

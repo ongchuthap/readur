@@ -2338,7 +2338,9 @@
       "7d": "7 derniers jours",
       "from": "Du",
       "order": "La date de fin précède la date de début",
-      "to": "Au"
+      "to": "Au",
+      "days_one": "Dernier jour",
+      "days_other": "{{count}} derniers jours"
     },
     "bulk": {
       "addLabel": "Ajouter une étiquette",
@@ -4051,5 +4053,22 @@
     },
     "alreadyThere": "Ce compte est déjà dans la fiche, ou vous l’avez rejeté auparavant.",
     "until": "jusqu’en {{year}}"
+  },
+  "savedFilters": {
+    "title": "Filtres enregistrés",
+    "save": "Enregistrer le filtre",
+    "rename": "Renommer le filtre",
+    "delete": "Supprimer le filtre",
+    "actions": "Actions du filtre",
+    "name": "Nom",
+    "hint": "Les nouveaux documents y apparaissent dès qu’ils correspondent",
+    "replace": "Remplacer",
+    "replaces": "« {{name}} » est déjà enregistré. Il trouvera désormais ces documents.",
+    "saved": "Filtre enregistré",
+    "saveFailed": "Impossible d’enregistrer le filtre",
+    "deleted": "Filtre supprimé",
+    "deleteFailed": "Impossible de supprimer le filtre",
+    "deleteTitle": "Supprimer « {{name}} » ?",
+    "deleteBody": "Seul le filtre est supprimé. Les documents qu’il trouve sont conservés."
   }
 }

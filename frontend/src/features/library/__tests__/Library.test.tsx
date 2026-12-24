@@ -132,7 +132,7 @@ describe('Library', () => {
       await loaded();
       const p = lastListParams();
       expect(p).toMatchObject({
-        mime_types: ['application/pdf', 'image/png'],
+        file_types: ['pdf', 'image'],
         label_ids: ['l-tax', 'l-home'],
         ocr_status: 'failed',
         source_ids: ['s1'],
@@ -152,19 +152,11 @@ describe('Library', () => {
       expect(lastListParams().source_ids).toBeUndefined();
     });
 
-    test('maps the Office group to the office types in the library', async () => {
-      documentService.getFacets.mockResolvedValue({
-        data: {
-          mime_types: [
-            { value: 'application/pdf', count: 1 },
-            { value: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', count: 1 },
-          ],
-          tags: [],
-        },
-      });
-      renderLibrary('/documents?type=office');
+    test('a window of days goes to the server as such, so it moves with today', async () => {
+      renderLibrary('/documents?added=30&dated=365');
       await loaded();
-      expect(lastListParams().mime_types).toEqual(['application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
+      expect(lastListParams()).toMatchObject({ added_within_days: 30, dated_within_days: 365 });
+      expect(lastListParams().created_from).toBeUndefined();
     });
 
     test('drops an end date that is before the start date', async () => {
@@ -210,7 +202,7 @@ describe('Library', () => {
       await user.click(screen.getByRole('button', { name: 'File type' }));
       await user.click(await screen.findByRole('checkbox', { name: 'Images' }));
       await waitFor(() => expect(currentUrl()).toBe('/documents?type=image'));
-      await waitFor(() => expect(lastListParams()).toMatchObject({ mime_types: ['image/png'] }));
+      await waitFor(() => expect(lastListParams()).toMatchObject({ file_types: ['image'] }));
     });
 
     test('papers are filtered by what they say of themselves', async () => {
@@ -273,14 +265,13 @@ describe('Library', () => {
       await waitFor(() => expect(currentUrl()).toBe('/documents?source=uploaded'));
     });
 
-    test('an Added preset sets the start date', async () => {
+    test('an Added preset replaces the dates', async () => {
       const user = userEvent.setup();
-      renderLibrary();
+      renderLibrary('/documents?from=2026-01-01&to=2026-02-01');
       await loaded();
-      await user.click(screen.getByRole('button', { name: 'More filters' }));
-      await user.click(screen.getByRole('button', { name: 'Added' }));
+      await user.click(screen.getByRole('button', { name: /^Added 2026/ }));
       await user.click(await screen.findByRole('button', { name: 'Last 30 days' }));
-      await waitFor(() => expect(currentUrl()).toMatch(/^\/documents\?from=\d{4}-\d{2}-\d{2}$/));
+      await waitFor(() => expect(currentUrl()).toBe('/documents?added=30'));
       expect(screen.getByRole('button', { name: /added last 30 days/i })).toBeInTheDocument();
     });
 

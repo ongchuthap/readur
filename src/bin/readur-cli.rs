@@ -93,6 +93,9 @@ enum Command {
     /// Groups of shortcuts to documents
     #[command(subcommand)]
     Group(GroupCommand),
+    /// Saved filters: groups that fill themselves
+    #[command(subcommand)]
+    Filter(search::FilterCommand),
     /// People and organisations
     #[command(subcommand)]
     Party(parties::PartyCommand),
@@ -478,6 +481,7 @@ async fn run(api: &Api, command: Command) -> Result<Value> {
         }
         Command::Unlink { link_id } => api.delete(&format!("/api/knowledge/links/{link_id}")).await,
         Command::Group(command) => api.group(command).await,
+        Command::Filter(command) => api.filter(command).await,
         Command::Party(command) => api.party(command).await,
         Command::Diagram(command) => api.diagram(command).await,
         Command::Photo(command) => api.photo(command).await,

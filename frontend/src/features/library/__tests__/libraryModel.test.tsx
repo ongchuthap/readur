@@ -2,7 +2,6 @@ import { describe, test, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { HighlightedText, SnippetLine, bestSnippet, byteRangesToUtf16, matchRanges } from '../Highlight';
 import { shortType } from '../../../lib/fileType';
-import { NO_MIME_MATCH, groupOf, mimeTypesFor } from '../mime';
 import { DEFAULT_SIZE, NO_FILTERS, hasFilters, parseQuery, toParams, withQuery, type LibraryQuery } from '../urlState';
 import { formatBytes, formatRelative } from '../format';
 
@@ -82,31 +81,6 @@ describe('URL state next to other params', () => {
 });
 
 describe('file types', () => {
-  test.each([
-    ['application/pdf', 'pdf'],
-    ['image/tiff', 'image'],
-    ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'office'],
-    ['application/msword', 'office'],
-    ['text/csv', 'text'],
-    ['application/zip', 'other'],
-  ])('%s is in the %s group', (mime, group) => {
-    expect(groupOf(mime)).toBe(group);
-  });
-
-  test('expands groups using the types present in the library', () => {
-    expect(mimeTypesFor(['image'], ['application/pdf', 'image/png', 'image/jpeg'])).toEqual(['image/png', 'image/jpeg']);
-    expect(mimeTypesFor(['other'], ['application/pdf', 'application/zip'])).toEqual(['application/zip']);
-  });
-
-  test('falls back to common types without facets', () => {
-    expect(mimeTypesFor(['pdf'], null)).toEqual(['application/pdf']);
-  });
-
-  test('matches nothing when a group has no types', () => {
-    expect(mimeTypesFor(['other'], ['application/pdf'])).toEqual([NO_MIME_MATCH]);
-    expect(mimeTypesFor([], ['application/pdf'])).toEqual([]);
-  });
-
   test.each([
     ['application/pdf', 'PDF'],
     ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'DOCX'],

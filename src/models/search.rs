@@ -1,5 +1,8 @@
 use chrono::{DateTime, NaiveDate, Utc};
-use serde::{de::Error as _, Deserialize, Deserializer, Serialize};
+use serde::{
+    de::{Error as _, IntoDeserializer},
+    Deserialize, Deserializer, Serialize,
+};
 use ts_rs::TS;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
@@ -10,6 +13,8 @@ use super::responses::EnhancedDocumentResponse;
 const MAX_COMMA_SEPARATED_LENGTH: usize = 2000;
 /// Maximum number of items in a comma-separated list (DoS protection)
 const MAX_COMMA_SEPARATED_ITEMS: usize = 50;
+/// Longest window of days a filter takes, a century.
+const MAX_DAYS: i32 = 36_525;
 /// Longest number or name a filter takes, in characters.
 const MAX_FILTER_TEXT: usize = 200;
 
@@ -39,6 +44,23 @@ where
 {
     let opt: Option<String> = Option::deserialize(deserializer)?;
     Ok(opt.and_then(|s| split_list(&s, '|')))
+}
+
+/// Deserializes a comma-separated string into file types; an unknown one is an error.
+pub(crate) fn deserialize_file_types<'de, D>(
+    deserializer: D,
+) -> Result<Option<Vec<FileType>>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let Some(names) = deserialize_comma_separated(deserializer)? else {
+        return Ok(None);
+    };
+    let types: Result<Vec<FileType>, D::Error> = names
+        .iter()
+        .map(|name| FileType::deserialize(name.as_str().into_deserializer()))
+        .collect();
+    types.map(Some)
 }
 
 fn split_list(s: &str, separator: char) -> Option<Vec<String>> {
@@ -88,7 +110,9 @@ where
 }
 
 /// Whitelisted columns that document lists and searches can be sorted by.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, TS)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, TS, schemars::JsonSchema,
+)]
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum DocumentSortField {
@@ -135,7 +159,9 @@ impl DocumentSortField {
 }
 
 /// Sort direction.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, TS)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, TS, schemars::JsonSchema,
+)]
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum SortOrder {
@@ -152,19 +178,57 @@ impl SortOrder {
     }
 }
 
+/// Families of file formats, as people tell them apart.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, TS, schemars::JsonSchema,
+)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum FileType {
+    Pdf,
+    Image,
+    /// Text documents, spreadsheets and presentations
+    Office,
+    Text,
+    /// Anything that is none of these
+    Other,
+}
+
+impl FileType {
+    /// Whether a row of `documents` is of this family.
+    pub fn sql(&self) -> &'static str {
+        match self {
+            FileType::Pdf => "mime_type = 'application/pdf'",
+            FileType::Image => "mime_type LIKE 'image/%'",
+            FileType::Office => {
+                "mime_type ~ '^application/(msword|rtf|vnd\\.(ms-|openxmlformats-officedocument\\.|oasis\\.opendocument\\.))'"
+            }
+            FileType::Text => {
+                "(mime_type LIKE 'text/%' OR mime_type IN ('application/json', 'application/xml'))"
+            }
+            FileType::Other => {
+                "mime_type !~ '^(image/|text/|application/(pdf$|json$|xml$|msword|rtf|vnd\\.(ms-|openxmlformats-officedocument\\.|oasis\\.opendocument\\.)))'"
+            }
+        }
+    }
+}
+
 /// OCR statuses accepted by the `ocr_status` filter.
 pub const FILTERABLE_OCR_STATUSES: [&str; 4] = ["pending", "processing", "completed", "failed"];
 
 /// Filters shared by the document list and search endpoints.
 ///
 /// All values are passed to SQL as bind parameters only.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema, TS)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema, TS, schemars::JsonSchema)]
+#[serde(default, deny_unknown_fields)]
 #[ts(export)]
 pub struct DocumentFilters {
     /// OCR status: pending (also matches documents with no status), processing, completed, failed
     pub ocr_status: Option<String>,
     /// Match any of these MIME types
     pub mime_types: Option<Vec<String>>,
+    /// Match any of these families of formats
+    pub file_types: Option<Vec<FileType>>,
     /// Match documents carrying any of these label IDs
     pub label_ids: Option<Vec<Uuid>>,
     /// Match documents filed in any of these groups, not counting nested groups
@@ -179,6 +243,8 @@ pub struct DocumentFilters {
     pub created_from: Option<DateTime<Utc>>,
     /// Only documents created at or before this instant
     pub created_to: Option<DateTime<Utc>>,
+    /// Only documents added in the last this many days
+    pub added_within_days: Option<i32>,
     /// Match any of these kinds of paper ("Quyết định", "Hóa đơn")
     pub document_types: Option<Vec<String>>,
     /// Match documents issued by any of these people or organisations
@@ -193,6 +259,8 @@ pub struct DocumentFilters {
     pub dated_from: Option<NaiveDate>,
     /// Only documents that carry this date or an earlier one
     pub dated_to: Option<NaiveDate>,
+    /// Only documents dated in the last this many days, up to today
+    pub dated_within_days: Option<i32>,
 }
 
 impl DocumentFilters {
@@ -221,13 +289,23 @@ impl DocumentFilters {
                 return Err("dated_from must not be later than dated_to".to_string());
             }
         }
+        for (field, days) in [
+            ("added_within_days", self.added_within_days),
+            ("dated_within_days", self.dated_within_days),
+        ] {
+            if days.is_some_and(|days| !(1..=MAX_DAYS).contains(&days)) {
+                return Err(format!("{field} must be between 1 and {MAX_DAYS}"));
+            }
+        }
         for (field, value) in [
             ("document_number", &self.document_number),
             ("name", &self.name),
         ] {
             let Some(value) = value else { continue };
             if value.chars().count() > MAX_FILTER_TEXT {
-                return Err(format!("{field} accepts at most {MAX_FILTER_TEXT} characters"));
+                return Err(format!(
+                    "{field} accepts at most {MAX_FILTER_TEXT} characters"
+                ));
             }
             if !value.chars().any(char::is_alphanumeric) {
                 return Err(format!("{field} needs a letter or a digit"));
@@ -244,6 +322,7 @@ impl DocumentFilters {
         }
         let lists = [
             ("mime_types", count(&self.mime_types)),
+            ("file_types", count(&self.file_types)),
             ("label_ids", count(&self.label_ids)),
             ("group_ids", count(&self.group_ids)),
             ("tags", count(&self.tags)),
@@ -268,6 +347,7 @@ impl DocumentFilters {
         }
         self.ocr_status.is_some()
             || non_empty(&self.mime_types)
+            || non_empty(&self.file_types)
             || non_empty(&self.label_ids)
             || non_empty(&self.group_ids)
             || non_empty(&self.tags)
@@ -275,6 +355,7 @@ impl DocumentFilters {
             || non_empty(&self.source_types)
             || self.created_from.is_some()
             || self.created_to.is_some()
+            || self.added_within_days.is_some()
             || self.is_about_the_paper()
     }
 
@@ -288,6 +369,7 @@ impl DocumentFilters {
             || self.name.is_some()
             || self.dated_from.is_some()
             || self.dated_to.is_some()
+            || self.dated_within_days.is_some()
     }
 }
 
@@ -343,6 +425,13 @@ pub struct SearchRequest {
     pub created_from: Option<DateTime<Utc>>,
     /// Only documents created at or before this RFC 3339 timestamp
     pub created_to: Option<DateTime<Utc>>,
+    /// Only documents added in the last this many days
+    pub added_within_days: Option<i32>,
+    /// Filter by families of formats: `pdf`, `image`, `office`, `text`, `other` (comma-separated,
+    /// matches any)
+    #[serde(default, deserialize_with = "deserialize_file_types")]
+    #[ts(optional = nullable, type = "string")]
+    pub file_types: Option<Vec<FileType>>,
     /// Filter by kind of paper as shown on the document, e.g. `Quyết định` (`|`-separated, matches
     /// any). Case does not count, nor do accents when the value has none.
     #[serde(default, deserialize_with = "deserialize_bar_separated")]
@@ -365,6 +454,8 @@ pub struct SearchRequest {
     pub dated_from: Option<NaiveDate>,
     /// Only documents that carry this date (`YYYY-MM-DD`) or an earlier one
     pub dated_to: Option<NaiveDate>,
+    /// Only documents dated in the last this many days, up to today
+    pub dated_within_days: Option<i32>,
 }
 
 impl SearchRequest {
@@ -380,6 +471,8 @@ impl SearchRequest {
             source_types: self.source_types.clone(),
             created_from: self.created_from,
             created_to: self.created_to,
+            added_within_days: self.added_within_days,
+            file_types: self.file_types.clone(),
             document_types: self.document_types.clone(),
             correspondents: self.correspondents.clone(),
             signers: self.signers.clone(),
@@ -387,11 +480,14 @@ impl SearchRequest {
             name: self.name.clone(),
             dated_from: self.dated_from,
             dated_to: self.dated_to,
+            dated_within_days: self.dated_within_days,
         }
     }
 }
 
-#[derive(Debug, Default, Serialize, Deserialize, ToSchema, TS)]
+#[derive(
+    Debug, Clone, Copy, Default, Serialize, Deserialize, ToSchema, TS, schemars::JsonSchema,
+)]
 #[ts(export)]
 pub enum SearchMode {
     /// Simple text search with basic word matching
@@ -532,6 +628,7 @@ mod sort_filter_tests {
             ("ocr_status", DocumentSortField::OcrStatus),
             ("mime_type", DocumentSortField::MimeType),
             ("ocr_confidence", DocumentSortField::OcrConfidence),
+            ("document_date", DocumentSortField::DocumentDate),
         ];
         assert_eq!(names.len(), DocumentSortField::ALL.len());
         for (name, field) in names {

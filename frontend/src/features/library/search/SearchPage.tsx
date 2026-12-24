@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { BulkActionBar, Button, Checkbox, EmptyState, Pagination } from '../../../ui';
 import { BookmarkBorder, Schedule, Sort } from '../../../ui/icons';
+import { SavedFilterActions, currentFilter, useSavedFilters } from '../../savedFilters';
 import { PageHeader } from '../../shell';
 import { BulkActions } from '../BulkActions';
 import { fetchAllMatchIds } from '../data';
@@ -41,18 +42,14 @@ export function SearchPage() {
   const { query, update, clearFilters } = useLibraryQuery();
   const facets = useFacets();
   const searching = isSearch(query);
-  const { rows, total, status, reload, patchRow, mimes } = useRows(
+  const { rows, total, status, reload, patchRow } = useRows(
     query,
-    facets.mimeTypes,
-    facets.mimeReady,
     (page) => update({ page }, { replace: true }),
     searching,
   );
-  const timeline = useTimeline(
-    query,
-    mimes,
-    searching && (query.types.length === 0 || facets.mimeReady),
-  );
+  const timeline = useTimeline(query, searching);
+  const savedFilters = useSavedFilters();
+  const saved = currentFilter(query, savedFilters);
   const sourceName = useSourceName(facets.sources);
 
   // Selection is per page of results; "every match" is a separate, explicit step.
@@ -85,9 +82,9 @@ export function SearchPage() {
   const resolveIds = useCallback(
     () =>
       allMatches
-        ? fetchAllMatchIds(query, mimes, total)
+        ? fetchAllMatchIds(query, total)
         : Promise.resolve(selectedRows.map((r) => r.id)),
-    [allMatches, query, mimes, total, selectedRows],
+    [allMatches, query, total, selectedRows],
   );
 
   // Results open in the document drawer over this page; ↑/↓ walks the results.
@@ -95,10 +92,14 @@ export function SearchPage() {
 
   const pickMonths = (range: { start: string; end: string } | null) => {
     if (!range) {
-      update({ from: null, to: null });
+      update({ from: null, to: null, addedWithin: null });
       return;
     }
-    update({ from: monthRange(range.start)?.from ?? null, to: monthRange(range.end)?.to ?? null });
+    update({
+      from: monthRange(range.start)?.from ?? null,
+      to: monthRange(range.end)?.to ?? null,
+      addedWithin: null,
+    });
   };
   const pickedLabel = pickedMonths(query.from, query.to, i18n.language);
 
@@ -108,7 +109,10 @@ export function SearchPage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader title={t('library.search.title', 'Advanced search')} />
+      <PageHeader
+        title={saved?.name ?? t('library.search.title', 'Advanced search')}
+        actions={saved ? <SavedFilterActions filter={saved} filters={savedFilters ?? []} /> : undefined}
+      />
       <div className={styles.searchRow}>
         <SearchBox
           value={query.q}
@@ -133,6 +137,7 @@ export function SearchPage() {
         labels={facets.labels}
         sources={facets.sources}
         paper={facets.paper}
+        savedFilters={savedFilters}
         controls={
           searching ? (
             <Segmented<Order>

@@ -10,7 +10,7 @@ export type CommaList = string | readonly string[]
 /** `created_from` / `created_to` are RFC 3339 strings on the wire. */
 export type DateInput = string | Date
 
-const COMMA_KEYS = ['tags', 'mime_types', 'label_ids', 'group_ids', 'source_ids', 'source_types'] as const
+const COMMA_KEYS = ['tags', 'mime_types', 'file_types', 'label_ids', 'group_ids', 'source_ids', 'source_types'] as const
 /** Lists of names, which contain commas, so these are joined with a bar. */
 const BAR_KEYS = ['document_types', 'correspondents', 'signers'] as const
 const LIST_KEYS = [...COMMA_KEYS, ...BAR_KEYS] as const

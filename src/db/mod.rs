@@ -24,6 +24,7 @@ pub mod parties;
 pub mod photos;
 pub mod places;
 pub mod sanitize;
+pub mod saved_filters;
 pub mod server_secrets;
 pub mod settings;
 pub mod shared_links;

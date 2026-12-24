@@ -45,6 +45,8 @@ export interface LibraryQuery {
   /** YYYY-MM-DD, inclusive. */
   from: string | null;
   to: string | null;
+  /** Added in the last this many days; a window that moves with today. */
+  addedWithin: number | null;
   /** What the paper says of itself: its kind, who issued and signed it, its number. */
   kinds: string[];
   issuers: string[];
@@ -55,6 +57,8 @@ export interface LibraryQuery {
   /** The date on the paper: YYYY-MM-DD, inclusive. */
   datedFrom: string | null;
   datedTo: string | null;
+  /** Dated in the last this many days. */
+  datedWithin: number | null;
   page: number;
   size: number;
   /** Search syntax; unset means simple. */
@@ -70,6 +74,9 @@ const list = (value: string | null, separator = ',') =>
 
 const oneOf = <T extends string>(value: string | null, allowed: readonly T[]): T | null =>
   value !== null && (allowed as readonly string[]).includes(value) ? (value as T) : null;
+
+/** A number of days, up to a century. */
+const days = (value: string | null) => (value && /^[1-9]\d{0,4}$/.test(value) && Number(value) <= 36525 ? Number(value) : null);
 
 const day = (value: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null);
 
@@ -93,6 +100,7 @@ export function parseQuery(params: URLSearchParams): LibraryQuery {
     sources: list(params.get('source')),
     from: day(params.get('from')),
     to: day(params.get('to')),
+    addedWithin: days(params.get('added')),
     kinds: list(params.get('kind'), '|'),
     issuers: list(params.get('issuer'), '|'),
     signers: list(params.get('signer'), '|'),
@@ -100,6 +108,7 @@ export function parseQuery(params: URLSearchParams): LibraryQuery {
     name: params.get('name') || null,
     datedFrom: day(params.get('dated_from')),
     datedTo: day(params.get('dated_to')),
+    datedWithin: days(params.get('dated')),
     page: Number.isFinite(page) && page > 1 ? page : 1,
     size: (PAGE_SIZES as readonly number[]).includes(size) ? size : DEFAULT_SIZE,
     mode: oneOf(params.get('mode'), SEARCH_MODES),
@@ -123,6 +132,7 @@ export function toParams(query: LibraryQuery): URLSearchParams {
   if (query.sources.length) p.set('source', query.sources.join(','));
   if (query.from) p.set('from', query.from);
   if (query.to) p.set('to', query.to);
+  if (query.addedWithin) p.set('added', String(query.addedWithin));
   if (query.kinds.length) p.set('kind', query.kinds.join('|'));
   if (query.issuers.length) p.set('issuer', query.issuers.join('|'));
   if (query.signers.length) p.set('signer', query.signers.join('|'));
@@ -130,13 +140,14 @@ export function toParams(query: LibraryQuery): URLSearchParams {
   if (query.name) p.set('name', query.name);
   if (query.datedFrom) p.set('dated_from', query.datedFrom);
   if (query.datedTo) p.set('dated_to', query.datedTo);
+  if (query.datedWithin) p.set('dated', String(query.datedWithin));
   if (query.mode && query.mode !== 'simple') p.set('mode', query.mode);
   if (query.page > 1) p.set('page', String(query.page));
   if (query.size !== DEFAULT_SIZE) p.set('size', String(query.size));
   return p;
 }
 
-const FILTER_KEYS = ['type', 'labels', 'label', 'group', 'status', 'source', 'from', 'to', 'kind', 'issuer', 'signer', 'number', 'name', 'dated_from', 'dated_to'] as const;
+const FILTER_KEYS = ['type', 'labels', 'label', 'group', 'status', 'source', 'from', 'to', 'added', 'kind', 'issuer', 'signer', 'number', 'name', 'dated_from', 'dated_to', 'dated'] as const;
 /** Every URL key the Library owns; anything else (an open drawer, say) belongs to someone else. */
 export const LIBRARY_KEYS = ['q', 'sort', 'order', ...FILTER_KEYS, 'page', 'size', 'mode'] as const;
 
@@ -159,6 +170,7 @@ export const NO_FILTERS: QueryPatch = {
   sources: [],
   from: null,
   to: null,
+  addedWithin: null,
   kinds: [],
   issuers: [],
   signers: [],
@@ -166,6 +178,7 @@ export const NO_FILTERS: QueryPatch = {
   name: null,
   datedFrom: null,
   datedTo: null,
+  datedWithin: null,
 };
 
 export function hasFilters(query: LibraryQuery): boolean {

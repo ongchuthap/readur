@@ -554,9 +554,10 @@ fn phrase_and_simple_mode_conditions() {
         format!(
             "(({DOC} @@ plainto_tsquery('public.readur_search', $<total due>)) AND \
              (({CONTENT} @@ phraseto_tsquery('public.readur_search', $<total due>)) OR \
-             ({OCR} @@ phraseto_tsquery('public.readur_search', $<total due>))))"
+             ({OCR} @@ phraseto_tsquery('public.readur_search', $<total due>)) OR \
+             ({NAME} @@ phraseto_tsquery('public.readur_search', $<total due>))))"
         )
     );
-    assert_eq!(binds.len(), 3);
+    assert_eq!(binds.len(), 4);
     assert_eq!(TO_TSQUERY, "to_tsquery('public.readur_search', ");
 }

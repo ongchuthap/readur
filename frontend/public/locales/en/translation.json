@@ -2338,7 +2338,9 @@
       "7d": "Last 7 days",
       "from": "From",
       "order": "The end date is before the start date",
-      "to": "To"
+      "to": "To",
+      "days_one": "Last day",
+      "days_other": "Last {{count}} days"
     },
     "bulk": {
       "addLabel": "Add label",
@@ -4051,5 +4053,22 @@
     },
     "alreadyThere": "This account is already on the record, or you rejected it before.",
     "until": "to {{year}}"
+  },
+  "savedFilters": {
+    "title": "Saved filters",
+    "save": "Save filter",
+    "rename": "Rename filter",
+    "delete": "Delete filter",
+    "actions": "Filter actions",
+    "name": "Name",
+    "hint": "New documents appear in it as soon as they match",
+    "replace": "Replace",
+    "replaces": "“{{name}}” is already saved. It will find these documents instead.",
+    "saved": "Filter saved",
+    "saveFailed": "Could not save the filter",
+    "deleted": "Filter deleted",
+    "deleteFailed": "Could not delete the filter",
+    "deleteTitle": "Delete “{{name}}”?",
+    "deleteBody": "Only the filter goes. The documents it finds are kept."
   }
 }

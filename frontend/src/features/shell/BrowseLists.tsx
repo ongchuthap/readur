@@ -1,12 +1,13 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import type { LabelResponse } from '../../services/api';
+import type { LabelResponse, SavedFilter } from '../../services/api';
 import { IconButton } from '../../ui';
-import { CreateNewFolder, Description, Folder } from '../../ui/icons';
+import { CreateNewFolder, Description, FilterList, Folder } from '../../ui/icons';
 import { cx } from '../../ui/shared/FieldParts';
 import { GroupDialog, useGroups, visibleNodes } from '../groups';
 import { swatchStyle } from '../labels/labelData';
+import { savedFilterPath } from '../savedFilters';
 import { topCollections } from './useCollections';
 import styles from './BrowseLists.module.css';
 
@@ -79,6 +80,26 @@ export function AllDocuments() {
         name={t('shell.collections.everything', 'All documents')}
         mark={<Description fontSize="small" aria-hidden="true" />}
       />
+    </BrowseList>
+  );
+}
+
+/** The user's saved filters, with how many documents each finds now. Not shown until there is one. */
+export function SavedFiltersList({ filters, current }: { filters: SavedFilter[] | null; current?: SavedFilter | null }) {
+  const { t } = useTranslation();
+  if (!filters?.length) return null;
+  return (
+    <BrowseList title={t('savedFilters.title', 'Saved filters')}>
+      {filters.map((filter) => (
+        <BrowseItem
+          key={filter.id}
+          to={savedFilterPath(filter)}
+          isCurrent={filter.id === current?.id}
+          name={filter.name}
+          mark={<FilterList fontSize="small" aria-hidden="true" />}
+          trailing={<Count of={filter.document_count ?? 0} />}
+        />
+      ))}
     </BrowseList>
   );
 }

@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use crate::models::search::{
     deserialize_bar_separated, deserialize_comma_separated, deserialize_comma_separated_uuids,
+    deserialize_file_types, FileType,
 };
 use crate::models::{DocumentFilters, DocumentSortField, SortOrder};
 
@@ -55,6 +56,13 @@ pub struct PaginationQuery {
     pub created_from: Option<DateTime<Utc>>,
     /// Only documents created at or before this RFC 3339 timestamp
     pub created_to: Option<DateTime<Utc>>,
+    /// Only documents added in the last this many days
+    pub added_within_days: Option<i32>,
+    /// Filter by families of formats: `pdf`, `image`, `office`, `text`, `other` (comma-separated,
+    /// matches any)
+    #[serde(default, deserialize_with = "deserialize_file_types")]
+    #[ts(optional = nullable, type = "string")]
+    pub file_types: Option<Vec<FileType>>,
     /// Filter by kind of paper as shown on the document, e.g. `Quyết định` (`|`-separated, matches
     /// any). Case does not count, nor do accents when the value has none.
     #[serde(default, deserialize_with = "deserialize_bar_separated")]
@@ -77,6 +85,8 @@ pub struct PaginationQuery {
     pub dated_from: Option<NaiveDate>,
     /// Only documents that carry this date (`YYYY-MM-DD`) or an earlier one
     pub dated_to: Option<NaiveDate>,
+    /// Only documents dated in the last this many days, up to today
+    pub dated_within_days: Option<i32>,
 }
 
 impl PaginationQuery {
@@ -92,6 +102,8 @@ impl PaginationQuery {
             source_types: self.source_types.clone(),
             created_from: self.created_from,
             created_to: self.created_to,
+            added_within_days: self.added_within_days,
+            file_types: self.file_types.clone(),
             document_types: self.document_types.clone(),
             correspondents: self.correspondents.clone(),
             signers: self.signers.clone(),
@@ -99,6 +111,7 @@ impl PaginationQuery {
             name: self.name.clone(),
             dated_from: self.dated_from,
             dated_to: self.dated_to,
+            dated_within_days: self.dated_within_days,
         }
     }
 }
@@ -245,6 +258,8 @@ impl Default for PaginationQuery {
             source_types: None,
             created_from: None,
             created_to: None,
+            added_within_days: None,
+            file_types: None,
             document_types: None,
             correspondents: None,
             signers: None,
@@ -252,6 +267,7 @@ impl Default for PaginationQuery {
             name: None,
             dated_from: None,
             dated_to: None,
+            dated_within_days: None,
         }
     }
 }

@@ -507,6 +507,9 @@ The two cleanup endpoints act on the caller's own documents, administrators incl
 | `name` | string | | Documents whose file name contains every one of these words, in any order, with or without accents |
 | `dated_from` | date (`YYYY-MM-DD`) | | Documents that carry this date or a later one |
 | `dated_to` | date (`YYYY-MM-DD`) | | Documents that carry this date or an earlier one |
+| `file_types` | comma-separated strings | | Documents of any of these families of formats: `pdf`, `image`, `office`, `text`, `other` |
+| `added_within_days` | integer | | Documents added in the last this many days |
+| `dated_within_days` | integer | | Documents dated in the last this many days, up to today |
 
 Filters combine with AND. An unknown `sort_by` or `ocr_status`, `created_from` later than `created_to`, `dated_from` later than `dated_to`, or a `document_number` or `name` without a letter or digit gets `400 Bad Request`.
 
@@ -744,6 +747,9 @@ All search endpoints only see the documents the caller may see (their own; admin
 | `name` | string | | Documents whose file name contains every one of these words, in any order, with or without accents |
 | `dated_from` | date (`YYYY-MM-DD`) | | Documents that carry this date or a later one |
 | `dated_to` | date (`YYYY-MM-DD`) | | Documents that carry this date or an earlier one |
+| `file_types` | comma-separated strings | | Documents of any of these families of formats: `pdf`, `image`, `office`, `text`, `other` |
+| `added_within_days` | integer | | Documents added in the last this many days |
+| `dated_within_days` | integer | | Documents dated in the last this many days, up to today |
 
 Filters combine with AND. A query that is too short or too long, an out-of-range `limit`, `offset` or `snippet_length`, an unknown `search_mode`, `sort_by` or `ocr_status`, `created_from` later than `created_to`, `dated_from` later than `dated_to`, or a `document_number` or `name` without a letter or digit is a `400 Bad Request`. Errors have the usual [error body](#errors). `GET /api/search` gives them specific codes such as `SEARCH_QUERY_TOO_SHORT`.
 
@@ -979,6 +985,30 @@ A [group](ai-analysis.md#groups) holds shortcuts to documents. Groups belong to 
 | `DELETE /api/groups/{id}` | user | Delete a group and those nested in it; the documents are kept |
 | `POST /api/groups/{id}/documents` | user | File documents in a group: `{"document_ids": [...]}` |
 | `DELETE /api/groups/{id}/documents/{document_id}` | user | Take a document out of a group |
+
+### Saved Filters
+
+Filters kept under a name: groups that fill themselves ([guide](advanced-search.md#saved-filters)). Every user has their own, at most 100.
+
+| Endpoint | Access | What it does |
+|----------|--------|--------------|
+| `GET /api/saved-filters` | user | Every saved filter by name: `id`, `name`, `query` and `document_count`, how many documents match now |
+| `POST /api/saved-filters` | user | Save one: `{"name", "query"}`. A name in use gets `409 Conflict` |
+| `PUT /api/saved-filters/{id}` | user | Change `name`, `query` or both; `query` is replaced as a whole |
+| `DELETE /api/saved-filters/{id}` | user | Forget it; its documents are untouched |
+| `GET /api/saved-filters/{id}/documents` | user | The documents that match now, in the filter's order, like a search. `limit` (1 to 1000, default 25) and `offset` |
+
+`query` holds `text` (words to search for), `search_mode`, `sort_by`, `sort_order` and `filters`, an object with the filters of the [document list](#document-list-parameters) as JSON: lists are arrays. It needs words or at least one filter, takes at most one group, and takes `file_types` and `label_ids` rather than `mime_types` and `tags`:
+
+```json
+{
+  "name": "Decisions of the last year",
+  "query": {
+    "sort_by": "document_date",
+    "filters": { "document_types": ["Quyết định"], "dated_within_days": 365 }
+  }
+}
+```
 
 ### Knowledge and AI Analysis Endpoints
 

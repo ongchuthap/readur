@@ -17,10 +17,10 @@ const IDLE: TimelineState = { status: 'idle', bars: [], total: 0 };
  * keeps its shape while a month is picked). Only the newest request may update the chart; the
  * previous bars stay up while the next ones load.
  */
-export function useTimeline(query: LibraryQuery, mimeTypes: string[], enabled: boolean): TimelineState {
+export function useTimeline(query: LibraryQuery, enabled: boolean): TimelineState {
   const [state, setState] = useState<TimelineState>(IDLE);
   const latest = useRef(0);
-  const key = useMemo(() => JSON.stringify(timelineParams(query, mimeTypes)), [query, mimeTypes]);
+  const key = useMemo(() => JSON.stringify(timelineParams(query)), [query]);
 
   useEffect(() => {
     if (!enabled) {
@@ -30,7 +30,7 @@ export function useTimeline(query: LibraryQuery, mimeTypes: string[], enabled: b
     }
     const id = ++latest.current;
     setState((prev) => ({ ...prev, status: 'loading' }));
-    fetchTimeline(query, mimeTypes)
+    fetchTimeline(query)
       .then((months) => {
         if (id !== latest.current) return;
         const bars = fillMonths(months);

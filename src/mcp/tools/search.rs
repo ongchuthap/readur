@@ -57,11 +57,13 @@ pub struct SearchDocumentsParams {
     pub name: Option<String>,
     /// Only documents that carry this date (YYYY-MM-DD) or a later one. This is the date on the
     /// paper, not the day it was added.
-    #[schemars(with = "Option<String>")]
     pub dated_from: Option<NaiveDate>,
     /// Only documents that carry this date (YYYY-MM-DD) or an earlier one.
-    #[schemars(with = "Option<String>")]
     pub dated_to: Option<NaiveDate>,
+    /// Only documents dated in the last this many days, up to today.
+    pub dated_within_days: Option<i32>,
+    /// Only documents added in the last this many days.
+    pub added_within_days: Option<i32>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema)]
@@ -130,11 +132,13 @@ pub struct EnhancedSearchParams {
     pub name: Option<String>,
     /// Only documents that carry this date (YYYY-MM-DD) or a later one. This is the date on the
     /// paper, not the day it was added.
-    #[schemars(with = "Option<String>")]
     pub dated_from: Option<NaiveDate>,
     /// Only documents that carry this date (YYYY-MM-DD) or an earlier one.
-    #[schemars(with = "Option<String>")]
     pub dated_to: Option<NaiveDate>,
+    /// Only documents dated in the last this many days, up to today.
+    pub dated_within_days: Option<i32>,
+    /// Only documents added in the last this many days.
+    pub added_within_days: Option<i32>,
 }
 
 /// Empty filter lists mean "no filter", as an omitted REST query parameter does.
@@ -166,6 +170,8 @@ impl From<SearchDocumentsParams> for SearchRequest {
             name: p.name,
             dated_from: p.dated_from,
             dated_to: p.dated_to,
+            dated_within_days: p.dated_within_days,
+            added_within_days: p.added_within_days,
             ..Default::default()
         }
     }
@@ -196,6 +202,8 @@ impl From<EnhancedSearchParams> for SearchRequest {
             name: p.name,
             dated_from: p.dated_from,
             dated_to: p.dated_to,
+            dated_within_days: p.dated_within_days,
+            added_within_days: p.added_within_days,
             ..Default::default()
         }
     }
@@ -220,7 +228,11 @@ fn search_failure(tool: &str, error: SearchError) -> Result<CallToolResult, McpE
 }
 
 /// One line per hit (filename, id, score), then the snippets indented below.
-fn format_results(heading: &str, request: &SearchRequest, response: &SearchResponse) -> String {
+pub(super) fn format_results(
+    heading: &str,
+    request: &SearchRequest,
+    response: &SearchResponse,
+) -> String {
     let offset = request.offset.unwrap_or(0);
     let mut lines = vec![if response.documents.is_empty() {
         format!(
@@ -489,7 +501,10 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("MIME types (your documents)"), "{text}");
-        assert!(text.contains("Signers (your documents):\n  - Nguyễn Văn An (1 document)"), "{text}");
+        assert!(
+            text.contains("Signers (your documents):\n  - Nguyễn Văn An (1 document)"),
+            "{text}"
+        );
         assert!(!text.contains("Issuers"), "{text}");
     }
 

@@ -1,19 +1,21 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, FilterChip, Select, SelectItem, type FilterChipProps } from '../../ui';
+import type { SavedFilter } from '../../services/api';
 import { useGroups } from '../groups';
 import type { LabelData } from '../labels';
+import { SaveFilterButton } from '../savedFilters';
 import type { LibrarySource, PaperFacets } from './data';
 import {
-  ADDED_PRESETS,
-  AddedPanel,
-  DayRangeFields,
+  ANY_DAY,
+  DAY_PRESETS,
+  DaysPanel,
+  type DayWindow,
   LabelPanel,
   SourcePanel,
   STATUS_WORDS,
   StatusPanel,
   TypePanel,
-  presetFrom,
 } from './filterPanels';
 import { TYPE_GROUP_LABELS } from './mime';
 import { TextPanel, ValuePanel } from './paperPanels';
@@ -37,6 +39,7 @@ interface FilterStripProps {
   labels: LabelData[];
   sources: LibrarySource[];
   paper: PaperFacets;
+  savedFilters: SavedFilter[] | null;
   /** The search field (and its help), at the start of the strip. */
   search?: ReactNode;
   /** View controls at the end of the strip (order, layout, density). */
@@ -52,7 +55,10 @@ function summarize(names: string[]): string | undefined {
 /** Documents by what the paper says of itself: its kind, who issued it and its date. */
 function PaperChips({ query, update, paper }: { query: LibraryQuery; update: (patch: QueryPatch) => void; paper: PaperFacets }) {
   const { t } = useTranslation();
-  const dated = { from: query.datedFrom, to: query.datedTo };
+  const daysText = useDaysText();
+  const dated = { from: query.datedFrom, to: query.datedTo, within: query.datedWithin };
+  const setDated = ({ from, to, within }: DayWindow) =>
+    update({ datedFrom: from, datedTo: to, datedWithin: within });
   return (
     <>
       <FilterChip
@@ -85,28 +91,31 @@ function PaperChips({ query, update, paper }: { query: LibraryQuery; update: (pa
       />
       <FilterChip
         label={t('library.filters.dated', 'Document date')}
-        value={rangeText(dated)}
-        isActive={Boolean(dated.from || dated.to)}
-        onClear={() => update({ datedFrom: null, datedTo: null })}
-        popover={
-          <DayRangeFields
-            {...dated}
-            onChange={(range) => update({ datedFrom: range.from, datedTo: range.to })}
-          />
-        }
+        value={daysText(dated)}
+        isActive={daysText(dated) !== undefined}
+        onClear={() => setDated(ANY_DAY)}
+        popover={<DaysPanel value={dated} onChange={setDated} />}
       />
     </>
   );
 }
 
-const rangeText = ({ from, to }: { from: string | null; to: string | null }) =>
-  from || to ? `${from ?? '…'} – ${to ?? '…'}` : undefined;
+/** What a chip says of the days picked, or nothing when any day will do. */
+function useDaysText() {
+  const { t } = useTranslation();
+  return ({ from, to, within }: DayWindow): string | undefined => {
+    const preset = DAY_PRESETS.find((p) => p.days === within);
+    if (preset) return t(preset.key, preset.fallback);
+    if (within) return t('library.added.days', { count: within, defaultValue: 'Last {{count}} days' });
+    return from || to ? `${from ?? '…'} – ${to ?? '…'}` : undefined;
+  };
+}
 
 /**
  * Search, the filter chips and view controls. The chips used less stay behind "More filters"
  * until they are asked for or in use.
  */
-export function FilterStrip({ query, update, clearFilters, labels, sources, paper, search, controls }: FilterStripProps) {
+export function FilterStrip({ query, update, clearFilters, labels, sources, paper, savedFilters, search, controls }: FilterStripProps) {
   const { t } = useTranslation();
   const groups = useGroups();
   const [more, setMore] = useState(false);
@@ -150,6 +159,7 @@ export function FilterStrip({ query, update, clearFilters, labels, sources, pape
             {t('library.filters.clearAll', 'Clear all')}
           </button>
         ) : null}
+        <SaveFilterButton query={query} filters={savedFilters} />
       </div>
       {controls ? <div className={styles.viewControls}>{controls}</div> : null}
     </div>
@@ -172,7 +182,9 @@ function MoreChips({
         ? t('library.source.watch', 'Watch folder')
         : (sources.find((s) => s.id === id)?.name ?? '…'),
   );
-  const preset = ADDED_PRESETS.find((p) => !query.to && query.from === presetFrom(p.days));
+  const daysText = useDaysText();
+  const added = { from: query.from, to: query.to, within: query.addedWithin };
+  const setAdded = ({ from, to, within }: DayWindow) => update({ from, to, addedWithin: within });
   const number = t('knowledge.number', 'Number');
   const name = t('library.filters.name', 'File name');
   const chips: FilterChipProps[] = [
@@ -227,10 +239,10 @@ function MoreChips({
     },
     {
       label: t('library.filters.added', 'Added'),
-      value: preset ? t(preset.key, preset.fallback) : rangeText(query),
-      isActive: Boolean(query.from || query.to),
-      onClear: () => update({ from: null, to: null }),
-      popover: <AddedPanel from={query.from} to={query.to} onChange={(range) => update(range)} />,
+      value: daysText(added),
+      isActive: daysText(added) !== undefined,
+      onClear: () => setAdded(ANY_DAY),
+      popover: <DaysPanel value={added} onChange={setAdded} />,
     },
     {
       label: t('library.filters.status', 'Status'),

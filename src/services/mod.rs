@@ -13,6 +13,7 @@ pub mod photos;
 pub mod s3_client;
 pub mod s3_listing;
 pub mod s3_service;
+pub mod saved_filters;
 pub mod search;
 pub mod settings;
 pub mod source_error_tracker;

@@ -2338,7 +2338,9 @@
       "7d": "Últimos 7 días",
       "from": "Desde",
       "order": "La fecha final es anterior a la inicial",
-      "to": "Hasta"
+      "to": "Hasta",
+      "days_one": "Último día",
+      "days_other": "Últimos {{count}} días"
     },
     "bulk": {
       "addLabel": "Añadir etiqueta",
@@ -4051,5 +4053,22 @@
     },
     "alreadyThere": "Esta cuenta ya está en la ficha, o la rechazaste antes.",
     "until": "hasta {{year}}"
+  },
+  "savedFilters": {
+    "title": "Filtros guardados",
+    "save": "Guardar filtro",
+    "rename": "Cambiar nombre del filtro",
+    "delete": "Eliminar filtro",
+    "actions": "Acciones del filtro",
+    "name": "Nombre",
+    "hint": "Los documentos nuevos aparecen en cuanto coinciden",
+    "replace": "Reemplazar",
+    "replaces": "«{{name}}» ya está guardado. Ahora encontrará estos documentos.",
+    "saved": "Filtro guardado",
+    "saveFailed": "No se pudo guardar el filtro",
+    "deleted": "Filtro eliminado",
+    "deleteFailed": "No se pudo eliminar el filtro",
+    "deleteTitle": "¿Eliminar «{{name}}»?",
+    "deleteBody": "Solo se elimina el filtro. Los documentos que encuentra se conservan."
   }
 }

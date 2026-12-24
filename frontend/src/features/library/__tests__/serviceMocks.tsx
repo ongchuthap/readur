@@ -29,6 +29,7 @@ export const documentService = {
   getDocumentRetryHistory: vi.fn(),
   getProcessedImage: vi.fn(),
 };
+export const savedFilterService = { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() };
 export const commentsService = { list: vi.fn(), create: vi.fn() };
 export const sourcesService = { list: vi.fn() };
 export const searchService = { enhancedSearch: vi.fn(), getTimeline: vi.fn() };
@@ -53,6 +54,7 @@ export function apiModule() {
     labelService,
     commentsService,
     sourcesService,
+    savedFilterService,
     // Names and links in the text never arrive here: the text is shown without them.
     relationService: { namesIn: () => new Promise(() => undefined), resolve: () => new Promise(() => undefined) },
   };
@@ -214,6 +216,7 @@ export function setupLibraryMocks() {
       tags: [],
     },
   });
+  savedFilterService.list.mockResolvedValue({ data: [] });
   documentService.getOcrText.mockResolvedValue({
     data: {
       id: 'd1',

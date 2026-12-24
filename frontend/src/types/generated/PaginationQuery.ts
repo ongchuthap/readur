@@ -56,6 +56,15 @@ created_from?: string,
  */
 created_to?: string, 
 /**
+ * Only documents added in the last this many days
+ */
+added_within_days?: number, 
+/**
+ * Filter by families of formats: `pdf`, `image`, `office`, `text`, `other` (comma-separated,
+ * matches any)
+ */
+file_types?: string, 
+/**
  * Filter by kind of paper as shown on the document, e.g. `Quyết định` (`|`-separated, matches
  * any). Case does not count, nor do accents when the value has none.
  */
@@ -84,4 +93,8 @@ dated_from?: string,
 /**
  * Only documents that carry this date (`YYYY-MM-DD`) or an earlier one
  */
-dated_to?: string, };
+dated_to?: string, 
+/**
+ * Only documents dated in the last this many days, up to today
+ */
+dated_within_days?: number, };

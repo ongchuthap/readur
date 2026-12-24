@@ -7,6 +7,7 @@ import { useLitCount } from '../board/litStore';
 import { MarkAllSeen } from '../board/MarkAllSeen';
 import { GroupActions, flattenGroups, notifyGroupsChanged, useGroups } from '../groups';
 import { swatchStyle } from '../labels/labelData';
+import { SavedFilterActions, currentFilter, useSavedFilters } from '../savedFilters';
 import { PageHeader } from '../shell';
 import { BulkActions } from './BulkActions';
 import { FilterStrip, SortSelect } from './FilterStrip';
@@ -44,7 +45,7 @@ function LibraryBoard() {
   const navigate = useNavigate();
   const { query, update, clearFilters } = useLibraryQuery();
   const facets = useFacets();
-  const { rows, total, status, reload, patchRow } = useRows(query, facets.mimeTypes, facets.mimeReady, (page) =>
+  const { rows, total, status, reload, patchRow } = useRows(query, (page) =>
     update({ page }, { replace: true }),
   );
   const [compact, setCompact] = useCompactRows();
@@ -75,6 +76,8 @@ function LibraryBoard() {
 
   // A single collection (label) filter makes this the collection's page.
   const collection = query.labels.length === 1 ? (facets.labels.find((l) => l.id === query.labels[0]) ?? null) : null;
+  const savedFilters = useSavedFilters();
+  const saved = currentFilter(query, savedFilters);
   const groups = useGroups();
   const group = query.group ? (flattenGroups(groups ?? []).find((n) => n.group.id === query.group) ?? null) : null;
   // A deleted document leaves its groups too, so their counts change.
@@ -101,7 +104,7 @@ function LibraryBoard() {
 
   return (
     <div className={styles.withRail}>
-      <LibraryRail />
+      <LibraryRail savedFilters={savedFilters} current={saved} />
       <div className={styles.page}>
         <PageHeader
           title={
@@ -113,7 +116,7 @@ function LibraryBoard() {
                 {collection.name}
               </span>
             ) : (
-              t('library.title', 'Documents')
+              (saved?.name ?? t('library.title', 'Documents'))
             )
           }
           meta={
@@ -137,6 +140,7 @@ function LibraryBoard() {
           }
           actions={
             <>
+              {saved && !group && !collection ? <SavedFilterActions filter={saved} filters={savedFilters ?? []} /> : null}
               {group ? <GroupActions group={group.group} groups={groups ?? []} onDeleted={() => update({ group: null })} /> : null}
               <MarkAllSeen kinds={SEEN_KINDS} />
               <ButtonLink href="/search" variant="ghost" icon={<Search fontSize="inherit" />}>
@@ -152,6 +156,7 @@ function LibraryBoard() {
           labels={facets.labels}
           sources={facets.sources}
           paper={facets.paper}
+          savedFilters={savedFilters}
           controls={
             <ViewControls view={view} onViewChange={setView} compact={compact} onCompactChange={setCompact} query={query} update={update} />
           }

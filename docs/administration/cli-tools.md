@@ -70,6 +70,7 @@ readur-cli party create person "Nguyễn Văn An" --fact birth.date=12/3/1948
 | `analyze` | Analyse a document again, or with `--all` every one not analysed yet |
 | `link`, `unlink` | Link two documents, or remove a link |
 | `group` | `list`, `create`, `update`, `delete`, `add`, `remove` ([groups](../ai-analysis.md#groups)) |
+| `filter` | `list`, `open`, `save`, `rename`, `delete`: [saved filters](../advanced-search.md#saved-filters), which fill themselves |
 | `labels` | List labels |
 | `party` | [People and organisations](../people-and-organisations.md): `list`, `show`, `create`, `add-fact`, `services`, `recognise` and `accounts` for online accounts, `of` and `link` for documents, `review`, `settle`, `accept`, `reject`, `merge`, `dates`, `import`, `export` and more |
 | `diagram` | [Who has to do with whom](../who-is-linked.md): `around`, `document`, `family`, `connection`, `evidence`, `groups`, `names`, `mentions`, `me`, `hide`, `status`, `on`, `off` and more |

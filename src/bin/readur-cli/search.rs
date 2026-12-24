@@ -1,6 +1,12 @@
-//! `readur-cli search` and `list`: finding documents by their words and by what they are.
+//! `readur-cli search`, `list` and `filter`: finding documents by their words and by what they
+//! are, now or again and again.
 
-use clap::Args;
+use anyhow::Result;
+use clap::{Args, Subcommand};
+use reqwest::Method;
+use serde_json::{json, Value};
+
+use super::Api;
 
 type Params = Vec<(&'static str, String)>;
 
@@ -55,6 +61,91 @@ pub struct SearchArgs {
     page: Page,
 }
 
+#[derive(Subcommand)]
+pub enum FilterCommand {
+    /// Saved filters, each with how many documents match now
+    List,
+    /// The documents a saved filter finds now
+    Open {
+        id: String,
+        #[arg(long, default_value_t = 25)]
+        limit: u32,
+        #[arg(long, default_value_t = 0)]
+        offset: u32,
+    },
+    /// Keep a filter under a name
+    Save {
+        /// What to call it
+        #[arg(value_name = "NAME")]
+        title: String,
+        /// Words to look for
+        #[arg(long, default_value = "")]
+        text: String,
+        #[command(flatten)]
+        paper: Paper,
+        /// Only documents in this group
+        #[arg(long)]
+        group: Option<String>,
+        /// Only documents with this label, by ID; repeat for several
+        #[arg(long = "label")]
+        labels: Vec<String>,
+        /// Only documents dated in the last this many days
+        #[arg(long)]
+        dated_within: Option<u32>,
+        /// Only documents added in the last this many days
+        #[arg(long)]
+        added_within: Option<u32>,
+    },
+    Rename {
+        id: String,
+        name: String,
+    },
+    /// Forget a saved filter; its documents are kept
+    Delete {
+        id: String,
+    },
+}
+
+impl Api {
+    pub async fn filter(&self, command: FilterCommand) -> Result<Value> {
+        const PATH: &str = "/api/saved-filters";
+        match command {
+            FilterCommand::List => self.get(PATH).await,
+            FilterCommand::Open { id, limit, offset } => {
+                let uri = format!("{PATH}/{id}/documents?limit={limit}&offset={offset}");
+                self.get(&uri).await
+            }
+            FilterCommand::Save {
+                title,
+                text,
+                paper,
+                group,
+                labels,
+                dated_within,
+                added_within,
+            } => {
+                let mut filters = paper.json();
+                filters["group_ids"] = json!(group.map(|g| [g]));
+                filters["label_ids"] = json!((!labels.is_empty()).then_some(labels));
+                filters["dated_within_days"] = json!(dated_within);
+                filters["added_within_days"] = json!(added_within);
+                let query = json!({ "text": text, "filters": filters });
+                self.post(PATH, json!({ "name": title, "query": query }))
+                    .await
+            }
+            FilterCommand::Rename { id, name } => {
+                let path = format!("{PATH}/{id}");
+                self.json(
+                    self.request(Method::PUT, &path)
+                        .json(&json!({ "name": name })),
+                )
+                .await
+            }
+            FilterCommand::Delete { id } => self.delete(&format!("{PATH}/{id}")).await,
+        }
+    }
+}
+
 #[derive(Args)]
 pub struct ListArgs {
     #[command(flatten)]
@@ -70,6 +161,20 @@ impl Page {
 }
 
 impl Paper {
+    /// As a saved filter holds it.
+    fn json(self) -> Value {
+        let list = |values: Vec<String>| (!values.is_empty()).then_some(values);
+        json!({
+            "document_types": list(self.types),
+            "correspondents": list(self.issuers),
+            "signers": list(self.signers),
+            "document_number": self.number,
+            "name": self.name,
+            "dated_from": self.since,
+            "dated_to": self.until,
+        })
+    }
+
     fn params(self) -> Params {
         // Names contain commas, so the server splits these lists at bars.
         let list = |values: Vec<String>| (!values.is_empty()).then(|| values.join("|"));

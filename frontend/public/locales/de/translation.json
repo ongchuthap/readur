@@ -2338,7 +2338,9 @@
       "7d": "Letzte 7 Tage",
       "from": "Von",
       "order": "Das Enddatum liegt vor dem Startdatum",
-      "to": "Bis"
+      "to": "Bis",
+      "days_one": "Letzter Tag",
+      "days_other": "Letzte {{count}} Tage"
     },
     "bulk": {
       "addLabel": "Label hinzufügen",
@@ -4051,5 +4053,22 @@
     },
     "alreadyThere": "Dieses Konto steht bereits im Eintrag, oder du hast es schon einmal verworfen.",
     "until": "bis {{year}}"
+  },
+  "savedFilters": {
+    "title": "Gespeicherte Filter",
+    "save": "Filter speichern",
+    "rename": "Filter umbenennen",
+    "delete": "Filter löschen",
+    "actions": "Filteraktionen",
+    "name": "Name",
+    "hint": "Neue Dokumente erscheinen darin, sobald sie passen",
+    "replace": "Ersetzen",
+    "replaces": "„{{name}}“ ist schon gespeichert. Der Filter findet dann diese Dokumente.",
+    "saved": "Filter gespeichert",
+    "saveFailed": "Der Filter konnte nicht gespeichert werden",
+    "deleted": "Filter gelöscht",
+    "deleteFailed": "Der Filter konnte nicht gelöscht werden",
+    "deleteTitle": "„{{name}}“ löschen?",
+    "deleteBody": "Nur der Filter wird gelöscht. Die gefundenen Dokumente bleiben erhalten."
   }
 }

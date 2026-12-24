@@ -10,6 +10,7 @@ pub mod linking;
 pub mod parties;
 pub mod photos;
 pub mod resources;
+pub mod saved_filters;
 pub mod search;
 pub mod sources;
 pub mod status;

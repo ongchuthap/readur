@@ -375,6 +375,31 @@ impl Api {
 }
 
 impl Api {
+    /// Prints the text of a document as it is.
+    async fn text(&self, id: &str) -> Result<Value> {
+        let ocr = self.get(&format!("/api/documents/{id}/ocr")).await?;
+        println!("{}", ocr["ocr_text"].as_str().unwrap_or_default());
+        Ok(Value::Null)
+    }
+
+    /// Has one document analysed again, or every one that never was.
+    async fn analyze(&self, id: Option<String>) -> Result<Value> {
+        let path = match id {
+            Some(id) => format!("/api/knowledge/documents/{id}/analyze"),
+            None => "/api/knowledge/analyze".to_string(),
+        };
+        self.post(&path, json!({})).await
+    }
+
+    async fn any(&self, method: Method, path: &str, data: Option<String>) -> Result<Value> {
+        let mut request = self.request(method, path);
+        if let Some(data) = data {
+            let body: Value = serde_json::from_str(&data).context("--data is not JSON")?;
+            request = request.json(&body);
+        }
+        self.json(request).await
+    }
+
     /// Writes what is at `path` to a file, or to standard output for "-".
     async fn save(&self, path: &str, output: &Path) -> Result<Value> {
         let answer = self.send(self.request(Method::GET, path)).await?;
@@ -467,11 +492,7 @@ async fn run(api: &Api, command: Command) -> Result<Value> {
             .await
         }
         Command::Show { id } => api.get(&document(&id)).await,
-        Command::Text { id } => {
-            let ocr = api.get(&format!("/api/documents/{id}/ocr")).await?;
-            println!("{}", ocr["ocr_text"].as_str().unwrap_or_default());
-            Ok(Value::Null)
-        }
+        Command::Text { id } => api.text(&id).await,
         Command::Download { id, output } => {
             let path = format!("/api/documents/{id}/download");
             api.save(&path, &output).await
@@ -482,11 +503,7 @@ async fn run(api: &Api, command: Command) -> Result<Value> {
                 .await
         }
         Command::Delete { id } => api.delete(&format!("/api/documents/{id}")).await,
-        Command::Analyze { id: Some(id), .. } => {
-            api.post(&format!("{}/analyze", document(&id)), json!({}))
-                .await
-        }
-        Command::Analyze { id: None, .. } => api.post("/api/knowledge/analyze", json!({})).await,
+        Command::Analyze { id, .. } => api.analyze(id).await,
         Command::Link { id, target, reason } => {
             let body = json!({ "target_id": target, "reason": reason });
             api.post(&format!("{}/links", document(&id)), body).await
@@ -503,14 +520,7 @@ async fn run(api: &Api, command: Command) -> Result<Value> {
         Command::Labels => api.get("/api/labels?include_counts=true").await,
         Command::Label(command) => api.label(command).await,
         Command::TrainingData => training_data(api).await.map(|()| Value::Null),
-        Command::Api { method, path, data } => {
-            let mut request = api.request(method, &path);
-            if let Some(data) = data {
-                let body: Value = serde_json::from_str(&data).context("--data is not JSON")?;
-                request = request.json(&body);
-            }
-            api.json(request).await
-        }
+        Command::Api { method, path, data } => api.any(method, &path, data).await,
     }
 }
 

@@ -6,7 +6,7 @@ import type { CommandItem, CommandSource } from '../../ui';
 import { Business, Description, History, Person, Search } from '../../ui/icons';
 import { documentService, partyService } from '../../services/api';
 import { partyHref } from '../parties/party';
-import { DESTINATIONS, INTAKE_SECTIONS, SETTINGS_SECTIONS, SOURCES_SECTIONS } from './destinations';
+import { CONTACT_SECTIONS, DESTINATIONS, INTAKE_SECTIONS, SETTINGS_SECTIONS, SOURCES_SECTIONS, TOOLS } from './destinations';
 import { readRecentSearches, saveRecentSearch } from './recentSearches';
 
 export const DOCUMENT_RESULT_LIMIT = 8;
@@ -32,12 +32,24 @@ export function usePaletteSources(): CommandSource[] {
     const settingsTitle = t('shell.nav.settings', 'Settings');
 
     const navItems: CommandItem[] = [
-      ...DESTINATIONS.map((d) => ({
+      ...[...DESTINATIONS, ...TOOLS].map((d) => ({
         id: d.id,
         title: t(d.labelKey, d.fallback),
         icon: d.icon,
         onSelect: () => navigate(d.path),
       })),
+      ...CONTACT_SECTIONS.map((s) => ({
+        id: s.id,
+        title: t(s.labelKey, s.fallback),
+        subtitle: t('shell.nav.contacts', 'Contacts'),
+        onSelect: () => navigate(s.path),
+      })),
+      {
+        id: 'search',
+        title: t('shell.nav.search', 'Advanced search'),
+        subtitle: t('shell.nav.library', 'Documents'),
+        onSelect: () => navigate('/search'),
+      },
       ...INTAKE_SECTIONS.map((s) => ({
         id: `intake-${s.id}`,
         title: t(s.labelKey, s.fallback),

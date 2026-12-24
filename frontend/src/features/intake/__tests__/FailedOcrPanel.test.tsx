@@ -14,6 +14,7 @@ import {
   ocrList,
   renderIntake,
   resetIntakeState,
+  settle,
 } from './intakeTestUtils';
 
 /** Real document ids differ from the failed-import record ids on purpose. */
@@ -611,19 +612,18 @@ describe('Other import failures (read-only records, ported runtime checks)', () 
     expect(within(grid).queryByText('No other import failures.')).not.toBeInTheDocument();
   });
 
-  it('shows the empty state only when the server has no non-OCR failures', async () => {
+  it('is not there when the server has no non-OCR failures', async () => {
     serveImports(
       Array.from({ length: 30 }, (_, i) => failedDoc(`ocr-${i}`, { failure_stage: 'ocr' })),
     );
     renderIntake(<FailedOcrPanel />);
-    const grid = await importsBoard();
-    expect(await within(grid).findByText('No other import failures.')).toBeInTheDocument();
-    expect(
-      within(grid.closest('section') as HTMLElement).queryByRole('button', { name: /next/i }),
-    ).not.toBeInTheDocument();
+    await settle();
+    expect(screen.queryByRole('heading', { name: 'Other import failures' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /all stages/i })).toBeNull();
   });
 
   it('filters by stage and reason on the server and clears the filters', async () => {
+    serveImports([failedDoc('i-1', { failure_stage: 'ingestion' })]);
     const user = userEvent.setup();
     renderIntake(<FailedOcrPanel />);
     await importsBoard();
@@ -749,7 +749,6 @@ describe('failure drawers in the URL', () => {
 
   it('drops an ?import= that is not on the list', async () => {
     renderIntake(<FailedOcrPanel />, { path: `${PATH}&import=gone` });
-    await importsBoard();
     await waitFor(() => expect(url()).toBe(PATH));
   });
 });

@@ -76,7 +76,7 @@ export function PhotoViewer({ id, photos, onStep, onClose, onNearEnd }: PhotoVie
         isOpen={id !== null}
         onClose={onClose}
         title={photo?.name ?? t('photos.photo', 'Photo')}
-        meta={photo ? [formatTaken(photo.taken_at, i18n.language), photo.place].filter(Boolean).join(' · ') : undefined}
+        meta={photo ? [formatTaken(photo.taken_at, i18n.language), photo.place].filter(Boolean).join(', ') : undefined}
         onPrevious={step(previous)}
         onNext={step(next)}
         actions={

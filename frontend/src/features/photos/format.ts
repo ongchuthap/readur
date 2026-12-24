@@ -13,13 +13,10 @@ export const formatDay = (taken: string, locale: string): string =>
 export const describePhoto = (photo: Photo, locale: string): string =>
   [photo.name, formatDay(photo.taken_at, locale), photo.place].filter(Boolean).join(', ');
 
-/** The places photos were taken at, most frequent first, at most three. */
+/** The places photos were taken at, most frequent first, at most three. Several are named without their province. */
 export function placesOf(photos: readonly Photo[]): string {
   const counts = new Map<string, number>();
   for (const { place } of photos) if (place) counts.set(place, (counts.get(place) ?? 0) + 1);
-  return [...counts]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([place]) => place)
-    .join(' · ');
+  const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([place]) => place);
+  return top.length > 1 ? [...new Set(top.map((place) => place.split(',')[0]))].join(', ') : (top[0] ?? '');
 }

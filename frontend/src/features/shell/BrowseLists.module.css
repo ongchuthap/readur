@@ -1,0 +1,93 @@
+/* Lists of links the documents are browsed by: beside the library, and in the phone's drawer. */
+
+.list + .list { margin-top: var(--s-5); }
+
+.listHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  min-height: 30px;
+  padding: 0 var(--s-1) 0 var(--s-3);
+}
+
+.listTitle {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--fg-meta);
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 var(--s-3);
+  padding-left: calc(var(--s-3) + var(--depth, 0) * var(--s-4));
+  color: var(--fg);
+  text-decoration: none;
+  border-radius: var(--radius);
+}
+
+.item:hover { background: var(--hover); }
+
+.itemCurrent,
+.itemCurrent:hover {
+  font-weight: 500;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.item svg { color: var(--fg-2); }
+
+.itemName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.labelDot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin: 0 3px;
+  background: var(--label-color, var(--fg-meta));
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.count {
+  flex: none;
+  font-size: var(--fs-sm);
+  color: var(--fg-meta);
+}
+
+.more {
+  display: inline-block;
+  padding: var(--s-2) var(--s-3);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
+.more:hover { text-decoration: underline; }
+
+.empty {
+  padding: var(--s-1) var(--s-3);
+  font-size: var(--fs-sm);
+  color: var(--fg-meta);
+}

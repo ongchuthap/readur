@@ -1,3 +1,4 @@
+import type { DocumentGlance } from '../../types/generated';
 import type { LabelData } from '../labels';
 
 /** The fields of a document Home reads. */
@@ -15,6 +16,7 @@ export interface BoardDocument {
   source_id?: string | null;
   source_type?: string | null;
   labels?: LabelData[];
+  glance?: DocumentGlance;
 }
 
 export interface FailedOcrDocument {
@@ -27,6 +29,3 @@ export interface FailedOcrDocument {
   updated_at?: string;
   last_retry_at?: string | null;
 }
-
-export const docName = (d: { original_filename?: string | null; filename?: string }): string =>
-  d.original_filename || d.filename || '';

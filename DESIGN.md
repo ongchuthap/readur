@@ -1,33 +1,47 @@
 ---
 name: Readur
-description: Studio — calm tinted surfaces, one indigo accent, an amber "new" signal, rounded and soft; every colour carries a job.
+description: Papers and photos on a calm table — neutral surfaces, black print for the main action, blue ink for links and selection, a red seal for what needs you.
 colors:
-  bg: "#F0F1F7"
+  bg: "#F1F2F4"
   surface: "#FFFFFF"
   surface-2: "#FFFFFF"
-  surface-sunken: "#E4E6F0"
-  line: "#D8DBE8"
-  line-strong: "#737896"
-  fg: "#161A2E"
-  fg-2: "#474C66"
-  fg-meta: "#585D78"
-  accent: "#4338CA"
-  accent-hover: "#3730A3"
-  accent-soft: "#E2E3F9"
+  surface-sunken: "#E6E8EB"
+  line: "#DCDFE3"
+  line-strong: "#7B8089"
+  fg: "#121316"
+  fg-2: "#474B53"
+  fg-meta: "#5C616A"
+  primary: "#121316"
+  primary-hover: "#33363D"
+  primary-fg: "#FFFFFF"
+  accent: "#1F43C6"
+  accent-hover: "#17349C"
+  accent-soft: "#E3E9FB"
   accent-fg: "#FFFFFF"
-  new: "#8F5300"
-  new-fill: "#BF7A0A"
-  new-soft: "#FCEFD6"
+  new: "#1F43C6"
+  new-fill: "#1F43C6"
+  new-soft: "#E3E9FB"
   new-fg: "#FFFFFF"
-  ok: "#1C7247"
-  ok-soft: "#D8F0E2"
-  warn: "#A3440C"
-  warn-fill: "#E8782E"
-  warn-soft: "#FCE5D5"
-  danger: "#B4313A"
-  danger-soft: "#F8DDE0"
+  ok: "#1B6E45"
+  ok-soft: "#DDF1E5"
+  warn: "#8A4A00"
+  warn-fill: "#D97A1A"
+  warn-soft: "#FBECD7"
+  danger: "#C4242F"
+  danger-soft: "#FBE4E4"
   danger-fg: "#FFFFFF"
-  src-1: "#1F6E9E"
+  seal: "#D22B36"
+  kind-person: "#B0376F"
+  kind-org: "#0B6E69"
+  kind-doc: "#1F43C6"
+  kind-photo: "#8F5300"
+  kind-place: "#2C7236"
+  kind-person-soft: "#F9E6EF"
+  kind-org-soft: "#DDF0EE"
+  kind-doc-soft: "#E3E9FB"
+  kind-photo-soft: "#F8EBD6"
+  kind-place-soft: "#E0F1E2"
+  src-1: "#146C8A"
   src-2: "#9636BC"
   src-3: "#22732C"
   src-4: "#5A6B13"
@@ -35,7 +49,7 @@ colors:
   src-6: "#BA2859"
   src-7: "#A83198"
   src-8: "#12766A"
-  src-1-soft: "#DFEEF7"
+  src-1-soft: "#DDF0F6"
   src-2-soft: "#F1E3F7"
   src-3-soft: "#E3F7E6"
   src-4-soft: "#F3F7E3"
@@ -43,35 +57,49 @@ colors:
   src-6-soft: "#F7E3EA"
   src-7-soft: "#F7E3F4"
   src-8-soft: "#DDF2EE"
-  selection: "#CDD0F7"
-  scrollbar: "#BDC1D6"
-  accent-soft-hover: "#D3D5F5"
-  dark-bg: "#10121C"
-  dark-surface: "#171A28"
-  dark-surface-2: "#1D2132"
-  dark-surface-sunken: "#0B0D15"
-  dark-line: "#272B3D"
-  dark-line-strong: "#646A88"
-  dark-fg: "#E7E9F5"
-  dark-fg-2: "#B3B8CF"
-  dark-fg-meta: "#959BB6"
-  dark-accent: "#A5B4FC"
-  dark-accent-hover: "#C0CBFD"
-  dark-accent-soft: "#262B52"
-  dark-accent-fg: "#12153A"
-  dark-new: "#FBC15E"
-  dark-new-fill: "#FBC15E"
-  dark-new-soft: "#3A2C10"
-  dark-new-fg: "#1F1400"
-  dark-ok: "#6FD69F"
-  dark-ok-soft: "#15301F"
-  dark-warn: "#FFA066"
-  dark-warn-fill: "#FFA066"
-  dark-warn-soft: "#3A2312"
-  dark-danger: "#F28B93"
-  dark-danger-soft: "#3A1A1E"
-  dark-danger-fg: "#2A0A0E"
-  dark-src-1: "#7CC0E8"
+  selection: "#CBD7FA"
+  scrollbar: "#BEC2C9"
+  accent-soft-hover: "#D3DDF8"
+  dark-bg: "#141414"
+  dark-surface: "#1F1F20"
+  dark-surface-2: "#262628"
+  dark-surface-sunken: "#0B0B0B"
+  dark-line: "#323234"
+  dark-line-strong: "#85888F"
+  dark-fg: "#F4F4F5"
+  dark-fg-2: "#C2C4C9"
+  dark-fg-meta: "#9FA2A9"
+  dark-primary: "#F4F4F5"
+  dark-primary-hover: "#FFFFFF"
+  dark-primary-fg: "#141414"
+  dark-accent: "#9DB5FF"
+  dark-accent-hover: "#BBCBFF"
+  dark-accent-soft: "#28304A"
+  dark-accent-fg: "#10183A"
+  dark-new: "#9DB5FF"
+  dark-new-fill: "#9DB5FF"
+  dark-new-soft: "#28304A"
+  dark-new-fg: "#10183A"
+  dark-ok: "#7AD6A3"
+  dark-ok-soft: "#17301F"
+  dark-warn: "#F5B25C"
+  dark-warn-fill: "#F5B25C"
+  dark-warn-soft: "#3A2A12"
+  dark-danger: "#FF8A84"
+  dark-danger-soft: "#432021"
+  dark-danger-fg: "#2A0A0A"
+  dark-seal: "#E5484D"
+  dark-kind-person: "#F08CB8"
+  dark-kind-org: "#5CCFC6"
+  dark-kind-doc: "#9DB5FF"
+  dark-kind-photo: "#F0B45C"
+  dark-kind-place: "#83CE8B"
+  dark-kind-person-soft: "#40202F"
+  dark-kind-org-soft: "#14332F"
+  dark-kind-doc-soft: "#28304A"
+  dark-kind-photo-soft: "#3A2A12"
+  dark-kind-place-soft: "#1B361D"
+  dark-src-1: "#7CC5DC"
   dark-src-2: "#C79ED7"
   dark-src-3: "#66C072"
   dark-src-4: "#9EB739"
@@ -79,7 +107,7 @@ colors:
   dark-src-6: "#DC9AB0"
   dark-src-7: "#D59ACD"
   dark-src-8: "#6FCFBF"
-  dark-src-1-soft: "#16303F"
+  dark-src-1-soft: "#15313A"
   dark-src-2-soft: "#2D1736"
   dark-src-3-soft: "#17361B"
   dark-src-4-soft: "#2F3617"
@@ -87,59 +115,44 @@ colors:
   dark-src-6-soft: "#361721"
   dark-src-7-soft: "#361731"
   dark-src-8-soft: "#163330"
-  dark-selection: "#2E3570"
-  dark-scrollbar: "#383D55"
-  dark-accent-soft-hover: "#2F3563"
+  dark-selection: "#33426F"
+  dark-scrollbar: "#46474B"
+  dark-accent-soft-hover: "#33405F"
 typography:
   page-title:
-    fontFamily: "Plus Jakarta Sans Variable, system-ui, sans-serif"
-    fontSize: "24px"
-    fontWeight: 700
-    lineHeight: 1.1
-    letterSpacing: "-0.02em"
-  page-title-large:
-    fontFamily: "Plus Jakarta Sans Variable, system-ui, sans-serif"
-    fontSize: "28px"
-    fontWeight: 700
-    lineHeight: 1.1
+    fontFamily: "Be Vietnam Pro, system-ui, sans-serif"
+    fontSize: "clamp(29px, 2vw + 20px, 42px)"
+    fontWeight: 300
+    lineHeight: 1.15
     letterSpacing: "-0.02em"
   section:
-    fontFamily: "Plus Jakarta Sans Variable, system-ui, sans-serif"
-    fontSize: "14px"
-    fontWeight: 700
+    fontFamily: "Be Vietnam Pro, system-ui, sans-serif"
+    fontSize: "16px"
+    fontWeight: 600
     lineHeight: 1.3
   body:
-    fontFamily: "Plus Jakarta Sans Variable, system-ui, sans-serif"
-    fontSize: "13px"
-    fontWeight: 500
-    lineHeight: 1.45
-  reading:
-    fontFamily: "Plus Jakarta Sans Variable, system-ui, sans-serif"
-    fontSize: "15px"
+    fontFamily: "Be Vietnam Pro, system-ui, sans-serif"
+    fontSize: "14px"
     fontWeight: 400
-    lineHeight: 1.6
+    lineHeight: 1.5
   meta:
-    fontFamily: "Plus Jakarta Sans Variable, system-ui, sans-serif"
-    fontSize: "12px"
-    fontWeight: 500
-    lineHeight: 1.45
-  caps-label:
-    fontFamily: "Plus Jakarta Sans Variable, system-ui, sans-serif"
-    fontSize: "10.5px"
-    fontWeight: 600
-    lineHeight: 1
-    letterSpacing: "0.07em"
-  data:
-    fontFamily: "JetBrains Mono Variable, ui-monospace, monospace"
-    fontSize: "12px"
-    fontWeight: 500
-    lineHeight: 1.45
+    fontFamily: "Be Vietnam Pro, system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 400
+    lineHeight: 1.5
+  figure:
+    fontFamily: "Be Vietnam Pro, system-ui, sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.5
     fontFeature: "'tnum' 1"
 rounded:
+  paper: "3px"
   sm: "8px"
   md: "10px"
-  lg: "14px"
-  xl: "20px"
+  photo: "10px"
+  lg: "18px"
+  xl: "24px"
   pill: "999px"
 spacing:
   s-1: "4px"
@@ -151,24 +164,20 @@ spacing:
   s-7: "48px"
 components:
   button-primary:
-    backgroundColor: "{colors.accent}"
-    textColor: "{colors.accent-fg}"
-    rounded: "{rounded.md}"
-    height: "36px"
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.primary-fg}"
+    rounded: "{rounded.pill}"
+    height: "38px"
   button-secondary:
-    backgroundColor: "{colors.accent-soft}"
-    textColor: "{colors.accent}"
-    rounded: "{rounded.md}"
-    height: "36px"
+    backgroundColor: "{colors.surface}"
+    borderColor: "{colors.line}"
+    textColor: "{colors.fg}"
+    rounded: "{rounded.pill}"
+    height: "38px"
   button-danger:
     backgroundColor: "{colors.danger-soft}"
     textColor: "{colors.danger}"
-    rounded: "{rounded.md}"
-  icon-button:
-    backgroundColor: "{colors.surface-sunken}"
-    textColor: "{colors.fg-2}"
-    rounded: "{rounded.md}"
-    size: "34px"
+    rounded: "{rounded.pill}"
   input:
     backgroundColor: "{colors.surface}"
     borderColor: "{colors.line-strong}"
@@ -177,81 +186,88 @@ components:
   card:
     backgroundColor: "{colors.surface}"
     rounded: "{rounded.lg}"
+  paper:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.paper}"
+  photo:
+    rounded: "{rounded.photo}"
   dialog:
     backgroundColor: "{colors.surface-2}"
     rounded: "{rounded.xl}"
 ---
-# Design System: Readur (Studio)
+# Design System: Readur
 
-Spec: `docs/superpowers/specs/2026-10-07-readur-design-system-design.md`. Working rules for agents: `.claude/skills/readur-design-system/`. Every primitive in every state: `/dev/ui` (development builds).
+Working rules for agents: `.claude/skills/readur-design-system/`. Every primitive in every state: `/dev/ui` (development builds).
 
 ## Overview
 
-Studio is calm and soft. Pages sit on a tinted background (`--bg`), content sits on white (or deep indigo-grey in dark mode) cards with 14px corners and a gentle shadow, and one indigo accent marks what you can act on. Light and dark are designed as equals. Density is comfortable: 36px buttons, 40px inputs, 40px table rows.
+Readur keeps one person's papers and photos, and what they say about people and organisations. The design follows from that: a calm grey table, with the papers and photos lying on it at their real shape. They are the picture on every page. Everything around them is quiet: no frames around the documents, no coloured panels, no figures nobody asked for.
 
-Colour is never the only signal. Status is a dot or spinner plus a word; a source is a hue tile plus a type icon plus its name; a label is a dot plus its name.
+Three colours come from Vietnamese official papers: black print, blue pen ink and the red seal. Each has one job.
+
+- **Black print** (`--primary`): the one thing to do on a page, and where you are in the bar.
+- **Blue ink** (`--accent`, `--new`): what you can follow, what is selected, and what you have not opened yet.
+- **The red seal** (`--danger`, `--seal`): what needs you or cannot be undone, and the brand mark.
+
+Light and dark are designed as equals. Colour is never the only signal: a state is a dot or spinner and a word, a kind of thing has its own icon or shape (people are discs, organisations rounded squares), a label is a dot and its name.
 
 ## Colors
 
-All colours live in `frontend/src/styles/tokens.css` and nowhere else. Primitives are checked by `src/ui/__tests__/tokens-only.test.ts`; both themes are checked by `scripts/contrast-check.mjs` (4.5:1 for text, 3:1 for marks and control borders).
+All colours live in `frontend/src/styles/tokens.css` and nowhere else. Primitives are checked by `src/ui/__tests__/tokens-only.test.ts`; both themes by `scripts/contrast-check.mjs` (4.5:1 for text, 3:1 for marks and control borders).
 
-### Accent
-`--accent` (indigo) is the brand and the action colour: primary buttons, focus rings, selected rows, active nav, current page. `--accent-soft` is its tint for secondary buttons, selection and highlights. The accent is one swappable group: `--accent`, `--accent-hover`, `--accent-soft`, `--accent-soft-hover`, `--accent-fg`, `--focus-halo` and `--selection`. Changing those in the light block, the dark block and the pre-theme media block rebrands the app; nothing else may encode the accent hue.
-
-### Status
-`--ok`, `--warn`, `--danger` and `--new` (amber, for things that changed since you last looked), each with a `-soft` tint.
-
-### Source hues
-`--src-1` … `--src-8` give each source a stable hue (uploads blue, the watch folder purple, other sources hashed). They stay at least 25° of hue away from the accent so a source never reads as an action.
-
-### Neutral
-`--bg`, `--surface`, `--surface-2` (raised: popovers, dialogs, toasts), `--surface-sunken` (wells, tracks, search), `--line`, `--line-strong` (control borders), `--fg`, `--fg-2`, `--fg-meta`, `--hover`, `--press`.
+- **Surfaces**: `--bg` is the table. `--surface` holds rows, forms and facts, and marks the current tab. `--surface-2` is for what floats. `--surface-sunken` is for search fields and tracks.
+- **Kinds**: `--kind-person`, `--kind-org`, `--kind-doc`, `--kind-photo`, `--kind-place`, only through `KindMark`, `Avatar` and `MapPin`.
+- **Sources**: `--src-1` … `--src-8` give each source a stable hue at least 25° from the ink, so a source never reads as something to press.
 
 ## Typography
 
-Plus Jakarta Sans for everything you read; JetBrains Mono (tabular numbers) for data: sizes, counts, dates, page numbers, fractions, shortcuts. Both are self-hosted through `@fontsource-variable`; nothing loads from a CDN.
+Be Vietnam Pro for everything, because it was drawn for Vietnamese: every stacked accent has its room. It is self-hosted; nothing loads from a CDN. Figures use the same family with tabular numbers (`--font-data`). `--font-code` is only for text a machine reads: keys, commands, addresses, raw text.
 
-Page titles are 24/700 with −0.02em tracking; section headings 14/700; body 13; meta 12; small uppercase caps labels (10.5/600, +0.07em) only for table heads, menu groups and gallery rows.
+A page has one large light title (`--fs-display`, weight 300, −0.03em); headings are 16/600, text 14, quiet lines 13. Weight and size make the order, never capitals: no label is set in capitals, in any language.
 
 ## Layout
 
-4px spacing scale (`--s-1` … `--s-7`). A page is: page header (breadcrumb, title, subtitle, actions) → filters → content (cards, a contained table or a document grid). The shell is a full-width top bar with the global search aligned to the content column and a classic sidebar beneath it (Plan 2).
+4px spacing (`--s-1` … `--s-7`). Over every page floats one bar: the mark, the five places (Home, Documents, Photos, Contacts, Map), finding, adding, alerts and the account, whose menu holds the machinery (Intake, Sources, Settings). On a phone the five places move to a bar at the bottom and the rest to a drawer.
 
-## Elevation & Depth
+A page is a title with at most one figure beside it, then its parts (`SectionNav` or pill tabs), then filters, then content. A count of zero is not shown, an empty table is not drawn, and options appear with the thing they apply to.
 
-Two shadows: `--shadow-1` for resting cards, `--shadow-overlay` for anything floating (popovers, dialogs, slide-overs, toasts, the bulk bar). Raised buttons add `--bevel`, a 1px inner highlight. Layers: `--z-local` (inside a component) < `--z-shell` < `--z-dock` < `--z-overlay` < `--z-toast` < `--z-palette`.
+## Elevation
+
+`--shadow-paper` under a paper lying on the page, `--shadow-overlay` under what floats, and a barely visible `--shadow-1` under cards. Photos have none. Layers: `--z-local` (inside a component) < `--z-shell` < `--z-dock` < `--z-overlay` < `--z-toast` < `--z-palette`.
 
 ## Shapes
 
-`--radius-sm` 8px (small buttons, menu rows), `--radius` 10px (buttons, inputs, icon buttons, nav items), `--radius-lg` 14px (cards, tables, notices), `--radius-xl` 20px (dialogs, slide-over, command palette), `--radius-pill` (chips, labels, segmented controls, switches).
+The corner says what a thing is: a paper is nearly square (`--radius-paper` 3px), a photo soft (`--radius-photo` 10px), cards and tables round (`--radius-lg` 18px), dialogs and the drawer rounder (`--radius-xl` 24px). Buttons, chips and tabs are pills. Fields and menu rows use `--radius` and `--radius-sm`.
 
 ## Components
 
 All in `frontend/src/ui`, exported from `frontend/src/ui/index.ts`.
 
-- **Buttons**: raised, 10px corners. Primary is solid accent; secondary is a tonal accent tint; ghost is neutral text; danger is a tonal danger tint; `danger-solid` only confirms inside a dialog. `IconButton` is a 34px soft square that is always visible.
-- **Fields**: outlined, 40px, accent border plus a 3px halo on focus, danger border plus halo when invalid. The search field is a sunken bar with no border. Select lists tint the chosen row and show a check.
-- **Toggles**: rounded-square checkboxes; `ChoiceTile` rows for options with descriptions; M3-style switch with a check in the thumb.
-- **Tabs and Segmented**: underline tabs; a pill track with a raised thumb for two or three view choices.
-- **StatusMark**: a haloed dot plus a quiet word; in-progress states spin and can show `OCR 3/12` with a mini bar.
-- **LabelChip, FilterChip, SourceBadge**: dot pills; outline filter pills that tint and check when active; hue icon tiles.
-- **Notice and Toast**: white cards with a coloured left stripe; toasts add a timer line.
-- **Card, DocumentCard, BoardTable, Facts, Pass**: 14px cards; thumbnail-first document cards; a contained table with a sunken header, zebra rows and an accent edge on selection; definition-list facts.
-- **EmptyState, Skeleton, Pagination, Progress**: an illustrated first-run state; shimmer placeholders shaped like content; numbered pages; `ProgressBar` and the segmented `OutcomeBar`.
-- **Overlays**: top-anchored dialogs with an icon tile and help link; a floating slide-over; grouped menus; a spotlight command palette with a preview pane; a floating surface bulk-action bar.
+- **DocumentCard**: a paper or photo without a frame, then its name without the file ending, then one quiet line: who sent it and when, or when and where it was taken. A status shows only while something is unfinished; labels are dots; a blue dot means not opened yet. On a shelf each keeps its own shape at one height.
+- **Buttons**: pills. One black `primary` per page or dialog, white `secondary`, `ghost` without chrome, `danger` tinted; `danger-solid` only confirms inside a dialog. `IconButton` is a bare icon that fills on hover.
+- **Fields**: white, 40px, ink border and a 3px halo on focus. The search field is sunken and has no border.
+- **Tabs, SectionNav, Segmented**: white pills for the parts of a page; an underline inside a panel; a track with a raised thumb for two to five views of one thing.
+- **Card, BoardTable, Facts**: white sheets for rows, forms and facts. A table has 54px rows, a quiet header without a fill, and no zebra.
+- **Avatar, KindMark, DayMark, BrandMark**: a face, logo or initials; the kind of a thing; a day the way a wall calendar shows it; the printed page with its seal.
+- **StatusMark, ChangeTag, LabelChip, FilterChip, SourceBadge**: a mark and a word.
+- **Notice, Toast, EmptyState, Skeleton, Pagination, Progress**: say what happened, or what to do next.
+- **Overlays**: dialogs, a drawer beside the page, menus, the command palette with a preview, and a bar for several selected things.
 
 ### Motion
-Short and functional: `--dur-1` 120ms for hovers, `--dur-2` 200ms for panels. Every keyframe animation (spinners, shimmer, toast timer) stops under `prefers-reduced-motion`.
+
+Short and only in answer to a person: `--dur-1` for hovers, `--dur-2` for panels. Every keyframe animation (spinners, shimmer, toast timer) stops under `prefers-reduced-motion`.
 
 ## Do's and Don'ts
 
 ### Do
 - Build from `src/ui` primitives and tokens; extend a primitive with a variant when nothing fits.
+- Let the documents be the picture; keep what surrounds them quiet.
 - Check light and dark, desktop and phone widths, and the keyboard path.
-- Put new copy through i18n in en, de, es and fr.
+- Put new copy through i18n in en, de, es, fr and vi, in sentence case.
 
 ### Don't
 - Write hex colours, px radii, literal shadows or z-index numbers in feature CSS.
 - Recreate a badge, chip, card or spinner locally.
-- Use colour as the only way to tell states apart.
-- Hard-code the accent colour (indigo) anywhere outside the accent tokens.
+- Use colour as the only way to tell things apart.
+- Set labels in capitals, join facts with middle dots, or add arrows to links.
+- Show a zero, an empty table, a second button for the same thing, or how something was computed.

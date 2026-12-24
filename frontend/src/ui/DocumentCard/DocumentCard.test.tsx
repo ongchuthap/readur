@@ -1,5 +1,5 @@
 import { RouterProvider } from 'react-aria-components';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -46,7 +46,7 @@ describe('DocumentCard', () => {
     const onSel = vi.fn();
     const { container } = render(
       <ul>
-        <DocumentCard {...base} onOpen={() => {}} selectLabel="Select Lease.pdf" isSelected onSelectionChange={onSel} isChanged />
+        <DocumentCard {...base} onOpen={() => {}} selectLabel="Select Lease.pdf" isSelected onSelectionChange={onSel} newLabel="New" />
       </ul>,
     );
     expect(container.querySelector('li')).toHaveAttribute('data-selected', 'true');
@@ -55,21 +55,23 @@ describe('DocumentCard', () => {
     expect(onSel).toHaveBeenCalledWith(false);
   });
 
-  it('shows meta, status, labels, source and quick actions', () => {
+  it('shows one quiet line, names its labels and holds quick actions', () => {
     render(
       <ul>
         <DocumentCard
           {...base}
           onOpen={() => {}}
-          meta="PDF · 3 pp"
-          status={<span>Indexed</span>}
-          labels={<span>Taxes</span>}
-          source={<span>Nextcloud</span>}
+          meta="Hoa Lâm Power, Nov 30"
+          labels={[
+            { id: 'a', name: 'Taxes', color: '#4878B8' },
+            { id: 'b', name: 'Home' },
+          ]}
           quickActions={<button type="button">Download</button>}
         />
       </ul>,
     );
-    for (const text of ['PDF · 3 pp', 'Indexed', 'Taxes', 'Nextcloud']) expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByText('Hoa Lâm Power, Nov 30')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Taxes, Home' })).toHaveAttribute('title', 'Taxes, Home');
     expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument();
   });
 
@@ -81,20 +83,40 @@ describe('DocumentCard', () => {
       </ul>,
     );
     expect(screen.getByRole('button', { name: long })).toBeInTheDocument();
-    expect(readFileSync(resolve(__dirname, 'DocumentCard.module.css'), 'utf8')).toMatch(/\.name\s*\{[^}]*-webkit-line-clamp:\s*2/);
+    expect(readFileSync(resolve(__dirname, 'DocumentCard.module.css'), 'utf8')).toMatch(/\.nameText\s*\{[^}]*-webkit-line-clamp:\s*2/);
+  });
+
+  it('shows a short name and speaks the whole one', () => {
+    render(
+      <ul>
+        <DocumentCard {...base} title="Lease" fullName="Lease.pdf" onOpen={() => {}} />
+      </ul>,
+    );
+    expect(screen.getByRole('button', { name: 'Lease.pdf' })).toHaveTextContent('Lease');
+  });
+
+  it('takes the width its shape needs on a shelf', () => {
+    const { container } = render(
+      <ul>
+        <DocumentCard {...base} ratio={1.5} onOpen={() => {}} />
+      </ul>,
+    );
+    const card = container.querySelector('li')!;
+    expect(card.style.getPropertyValue('--ratio')).toBe('1.5');
+    expect(card).toHaveAttribute('data-shaped', 'true');
   });
 });
 
-it('puts flags in the details, never over the preview, and rings the whole card when changed', () => {
-  const { container } = render(<ul><DocumentCard {...base} onOpen={() => {}} isChanged flags={<span>New</span>} status={<span>Indexed</span>} /></ul>);
-  const thumb = container.querySelector('[data-thumb]') as HTMLElement;
-  expect(thumb).not.toBeNull();
-  expect(within(thumb).queryByText('New')).toBeNull();
-  expect(screen.getByText('New').closest('[data-details]')).not.toBeNull();
-  const css = readFileSync(resolve(__dirname, 'DocumentCard.module.css'), 'utf8');
-  expect(css).not.toMatch(/\.flags\s*\{[^}]*position:\s*absolute/);
-  expect(css).not.toMatch(/\[data-changed\]\s*\.thumb/);
-  expect(css).toMatch(/\.card\[data-changed\]\s*\{[^}]*--new-fill/);
+it('says a document is new in words, and what is going on with it in place of the quiet line', () => {
+  const { container } = render(
+    <ul>
+      <DocumentCard {...base} onOpen={() => {}} newLabel="New" status={<span>OCR 3/12</span>} meta="PDF" />
+    </ul>,
+  );
+  const details = container.querySelector('[data-details]');
+  expect(details).toHaveTextContent('New');
+  expect(details).toHaveTextContent('OCR 3/12');
+  expect(screen.queryByText('PDF')).not.toBeInTheDocument();
 });
 
 it('reports the open when it is a link too', async () => {

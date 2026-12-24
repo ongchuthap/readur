@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures/auth';
 import { TestHelpers } from './utils/test-helpers';
 
-/** Under 900px the sidebar becomes a drawer behind a slim top bar, and a tab bar holds the main destinations. */
+/** Under 900px a tab bar holds the main destinations, and a drawer behind the menu button the rest. */
 test.describe('Mobile navigation', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -19,10 +19,10 @@ test.describe('Mobile navigation', () => {
     expect(box!.width).toBeLessThanOrEqual(390);
 
     const destinations: [string, RegExp][] = [
-      ['Library', /\/documents$/],
+      ['Documents', /\/documents$/],
       ['Photos', /\/photos$/],
-      ['Intake', /\/intake/],
-      ['Search', /\/search/],
+      ['Contacts', /\/people$/],
+      ['Map', /\/map/],
       ['Home', /\/home$/],
     ];
     for (const [name, url] of destinations) {
@@ -34,14 +34,14 @@ test.describe('Mobile navigation', () => {
     }
   });
 
-  test('the menu button opens the sidebar as a drawer, which closes on navigation', async ({ dynamicUserPage: page }) => {
+  test('the menu button opens a drawer with groups, labels and tools, which closes on navigation', async ({ dynamicUserPage: page }) => {
     await page.goto('/home');
     await page.getByRole('button', { name: 'Open menu' }).tap();
     const drawer = page.getByRole('dialog', { name: 'Menu' });
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByRole('navigation', { name: 'Collections' })).toBeVisible();
-    await expect(drawer.getByRole('navigation', { name: 'Sources' })).toBeVisible();
-    await drawer.getByRole('link', { name: 'Settings' }).tap();
+    await expect(drawer.getByRole('navigation', { name: 'Groups' })).toBeVisible();
+    await expect(drawer.getByRole('navigation', { name: 'Labels' })).toBeVisible();
+    await drawer.getByRole('navigation', { name: 'Tools' }).getByRole('link', { name: 'Settings' }).tap();
     await expect(page).toHaveURL(/\/settings/);
     await expect(drawer).toBeHidden();
 
@@ -62,7 +62,7 @@ test.describe('Mobile navigation', () => {
 
   test('search becomes an icon button that opens the palette', async ({ dynamicUserPage: page }) => {
     await page.goto('/home');
-    await page.getByRole('button', { name: 'Search documents' }).tap();
+    await page.getByRole('button', { name: 'Find anything' }).tap();
     await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
   });
 
@@ -93,13 +93,13 @@ test.describe('Mobile navigation', () => {
       );
       expect(onTop, `${await link.textContent()} is covered`).toBe(true);
     }
-    await nav.getByRole('link', { name: 'Intake' }).tap();
-    await expect(page).toHaveURL(/\/intake/);
+    await nav.getByRole('link', { name: 'Contacts' }).tap();
+    await expect(page).toHaveURL(/\/people/);
   });
 
   // Populated pages are covered in no-horizontal-overflow.spec.ts.
   test('the page does not scroll sideways', async ({ dynamicUserPage: page }) => {
-    for (const path of ['/home', '/search', '/documents', '/intake?section=upload', '/sources', '/settings']) {
+    for (const path of ['/home', '/search', '/documents', '/photos', '/people', '/map', '/intake?section=upload', '/sources', '/settings']) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

@@ -1,0 +1,40 @@
+.searchTrigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: clamp(180px, 16vw, 260px);
+  height: 42px;
+  padding: 0 var(--s-4) 0 var(--s-3);
+  font: inherit;
+  font-size: var(--fs-md);
+  color: var(--fg-meta);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  cursor: text;
+  outline: none;
+  transition: border-color var(--dur-1) var(--ease);
+}
+
+.searchTrigger[data-hovered] { border-color: var(--line-strong); }
+
+.searchTrigger[data-focus-visible] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.searchIcon {
+  display: inline-flex;
+  font-size: 18px;
+}
+
+.searchText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.searchKbd { flex-shrink: 0; }

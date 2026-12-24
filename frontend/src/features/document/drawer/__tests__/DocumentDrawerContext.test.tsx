@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { DOCUMENTS_CHANGED_EVENT } from '../../../shell/useDocumentTotal';
+import { DOCUMENTS_CHANGED_EVENT } from '../../../shell/documentEvents';
 import {
   DocumentDrawerProvider,
   notifyDocumentsChanged,

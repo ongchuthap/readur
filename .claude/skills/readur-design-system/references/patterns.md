@@ -1,7 +1,7 @@
 # Patterns
 
 ## Page anatomy
-`PageHeader` (breadcrumb, title, subtitle, secondary + primary actions) → filters (`FilterChip` row, `Segmented` view switch on the right) → content: a `BoardTable`, a `ul` grid of `DocumentCard`s, or `Card`s laid out with CSS grid. Feature CSS may only set layout (grid, gap, padding with `--s-*`).
+`PageHeader` (`title`, at most one `figure` beside it, `meta` only for what is going on right now, `actions`) → parts of the page (`SectionNav` or pill tabs) → filters (`FilterChip` row, `Segmented` view switch on the right) → content: a `BoardTable`, a `ul` grid of `DocumentTile`s, or `Card`s laid out with CSS grid. The black `primary` button is the page's main action; "Add" in the bar already covers adding. Feature CSS may only set layout (grid, gap, padding with `--s-*`).
 
 ## A card with a short list
 ```tsx
@@ -21,7 +21,10 @@
   </ul>
 </Card>
 ```
-Row CSS: `display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) 0; border-bottom: 1px solid var(--line)`. Meta in `--fg-meta`; times and sizes in `--font-data`. Explanatory text (an error reason, a description) is `--fg-2` — the `StatusMark` carries the tone.
+Row CSS: `display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) 0; border-bottom: 1px solid var(--line)`. Meta in `--fg-meta`; times and sizes with tabular numbers (`--font-data`). Explanatory text (an error reason, a description) is `--fg-2` — the `StatusMark` carries the tone.
+
+## Leave out
+What is not there is not drawn: no "0 failed", no table without rows (an `EmptyState` says what to do instead), no options before there is something they apply to, no toolbar whose only button the empty state already offers. How long something took and how sure a guess is belong where somebody checks it, not beside every name.
 
 ## States
 | State | Use |
@@ -45,4 +48,4 @@ Short confirmation or form → `Dialog` (`icon`, `helpLink`, `role="alertdialog"
 **A document opens in the document drawer, never a page.** `useDocumentDrawer().open(id)` (or `href(id)` + `linkState` for a real link) puts `?document=<id>` on whatever page is showing; the shell renders the drawer. A page that lists documents registers them with `useRegisterDocumentList` (Library and Search do, via `useLibraryDrawer`) so ↑/↓ walk its rows and changes made in the drawer patch the row. `/documents/:id` only redirects there. Actions on a row → `Menu` from an `IconButton label={t('more')}`. Several selected → `BulkActionBar`.
 
 ## Grid vs table
-Visual browsing of documents → `DocumentCard` grid. Comparing fields, sorting, bulk selection → `BoardTable`. Offer both with a `Segmented` (Grid | Table) when users need both.
+Visual browsing of documents → `DocumentTile` grid. Comparing fields, sorting, bulk selection → `BoardTable`. Offer both with a `Segmented` (Grid | Table) when users need both.

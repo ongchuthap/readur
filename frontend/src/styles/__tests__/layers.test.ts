@@ -28,10 +28,9 @@ describe('layer scale', () => {
     expect(scale('z-toast')).toBeLessThan(scale('z-palette'));
   });
 
-  it('puts the sidebar, the phone top bar and the tab bar on the shell layer', () => {
-    expect(layerOf('features/shell/AppShell.module.css', '.sidebarFrame')).toBe('var(--z-shell)');
-    expect(layerOf('features/shell/AppShell.module.css', '.mobileBar')).toBe('var(--z-shell)');
-    expect(layerOf('features/shell/AppShell.module.css', '.bottomBar')).toBe('var(--z-shell)');
+  it('puts the bar at the top and the tab bar on the shell layer', () => {
+    expect(layerOf('features/shell/AppShell.module.css', '.phoneBar')).toBe('var(--z-shell)');
+    expect(layerOf('features/shell/PrimaryNav.module.css', '.bottom')).toBe('var(--z-shell)');
   });
 
   it('puts the phone drawer with the other overlays', () => {
@@ -65,6 +64,7 @@ describe('layer scale', () => {
   it('keeps raw z-index numbers out of the layered stylesheets', () => {
     for (const f of [
       'features/shell/AppShell.module.css',
+      'features/shell/PrimaryNav.module.css',
       'ui/SlideOver/SlideOver.module.css',
       'ui/Dialog/Dialog.module.css',
       'ui/Toast/Toast.module.css',

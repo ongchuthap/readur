@@ -15,11 +15,11 @@ async function openDialog(user: ReturnType<typeof userEvent.setup>, url = '/sear
   renderSearch(url);
   await screen.findByRole('link', { name: /invoice-march/ });
   await user.click(screen.getByRole('checkbox', { name: 'Select all on this page' }));
-  await user.click(within(await screen.findByRole('toolbar', { name: 'Bulk actions' })).getByRole('button', { name: 'Save as collection' }));
-  return screen.findByRole('dialog', { name: 'Save 2 documents as a collection' });
+  await user.click(within(await screen.findByRole('toolbar', { name: 'Bulk actions' })).getByRole('button', { name: 'Save under a label' }));
+  return screen.findByRole('dialog', { name: 'Save 2 documents under a label' });
 }
 
-describe('Save as collection', () => {
+describe('Save under a label', () => {
   const changed = vi.fn();
   beforeEach(() => {
     setupLibraryMocks();
@@ -31,7 +31,7 @@ describe('Save as collection', () => {
     changed.mockReset();
   });
 
-  test('suggests the search as the name and a colour no collection uses yet', async () => {
+  test('suggests the search as the name and a colour no label uses yet', async () => {
     const user = userEvent.setup();
     const dialog = await openDialog(user);
     expect(within(dialog).getByRole('textbox', { name: /name/i })).toHaveValue('Shoulder');
@@ -39,7 +39,7 @@ describe('Save as collection', () => {
     expect(within(dialog).getByRole('radio', { name: 'Red' })).toBeChecked();
   });
 
-  test('creates the collection, adds the documents and tells the sidebar', async () => {
+  test('creates the label, adds the documents and tells the sidebar', async () => {
     const user = userEvent.setup();
     const dialog = await openDialog(user);
     const name = within(dialog).getByRole('textbox', { name: /name/i });
@@ -62,14 +62,14 @@ describe('Save as collection', () => {
     await waitFor(() => expect(labelService.create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Shoulder notes' })));
   });
 
-  test('a name in use points to the existing collection instead', async () => {
+  test('a name in use points to the existing label instead', async () => {
     const user = userEvent.setup();
     const dialog = await openDialog(user);
     const name = within(dialog).getByRole('textbox', { name: /name/i });
     await user.clear(name);
     await user.type(name, 'tax');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByText(/A collection with this name exists/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/A label with this name exists/)).toBeInTheDocument();
     expect(labelService.create).not.toHaveBeenCalled();
   });
 
@@ -88,11 +88,11 @@ describe('Save as collection', () => {
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
-  test('adds the documents to an existing collection', async () => {
+  test('adds the documents to an existing label', async () => {
     const user = userEvent.setup();
     const dialog = await openDialog(user);
-    await user.click(within(dialog).getByRole('radio', { name: 'An existing collection' }));
-    await user.click(within(dialog).getByRole('button', { name: /collection/i }));
+    await user.click(within(dialog).getByRole('radio', { name: 'An existing label' }));
+    await user.click(within(dialog).getByRole('button', { name: /Label$/ }));
     await user.click(await screen.findByRole('option', { name: 'Home' }));
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(labelService.bulkAssign).toHaveBeenCalledWith(['d1', 'd2'], [LABELS[1].id], 'add'));
@@ -108,14 +108,14 @@ describe('Save as collection', () => {
     expect(await within(dialog).findByText('Name too long')).toBeInTheDocument();
   });
 
-  test('if adding fails after the collection was made, retrying uses that collection', async () => {
+  test('if adding fails after the label was made, retrying uses that label', async () => {
     const user = userEvent.setup();
     labelService.bulkAssign.mockRejectedValueOnce(new Error('down'));
     const dialog = await openDialog(user);
     labelService.list.mockResolvedValue({ data: [...LABELS, label('l-new', 'Shoulder')] });
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText(/The collection was made, but the documents could not be added/)).toBeInTheDocument();
-    expect(within(dialog).getByRole('radio', { name: 'An existing collection' })).toBeChecked();
+    expect(await screen.findByText(/The label was made, but it could not be put on the documents/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('radio', { name: 'An existing label' })).toBeChecked();
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(labelService.bulkAssign).toHaveBeenLastCalledWith(['d1', 'd2'], ['l-new'], 'add'));
     expect(labelService.create).toHaveBeenCalledTimes(1);
@@ -132,8 +132,8 @@ describe('Save as collection', () => {
     await screen.findByRole('link', { name: /invoice-march/ });
     await user.click(screen.getByRole('checkbox', { name: 'Select all on this page' }));
     await user.click(screen.getByRole('button', { name: 'Select all 3 matches' }));
-    await user.click(within(screen.getByRole('toolbar', { name: 'Bulk actions' })).getByRole('button', { name: 'Save as collection' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Save 3 documents as a collection' });
+    await user.click(within(screen.getByRole('toolbar', { name: 'Bulk actions' })).getByRole('button', { name: 'Save under a label' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Save 3 documents under a label' });
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(labelService.bulkAssign).toHaveBeenCalledWith(['d1', 'd2', 'd3'], ['l-new'], 'add'));
     const idCall = searchService.enhancedSearch.mock.calls.find(([p]) => p.include_snippets === false)?.[0];

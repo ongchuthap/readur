@@ -71,7 +71,7 @@
 
 .place { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--s-3) 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 
-.placeName { display: inline-flex; align-items: center; gap: var(--s-2); font-weight: 650; }
+.placeName { display: inline-flex; align-items: center; gap: var(--s-2); font-weight: 600; }
 
 .placeButton { justify-content: flex-start; width: 100%; height: auto; padding: var(--s-2); text-align: left; white-space: normal; }
 

@@ -4,18 +4,18 @@
   align-items: center;
   justify-content: center;
   gap: var(--s-4);
-  min-height: 220px;
-  padding: var(--s-6) var(--s-4);
+  min-height: 300px;
+  padding: var(--s-7) var(--s-4);
   text-align: center;
   background: var(--surface);
-  box-shadow: var(--shadow-1);
-  border: 1px dashed var(--accent);
-  border-radius: var(--radius);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-xl);
   transition: background-color var(--dur-1) var(--ease);
 }
 
 .drop[data-dragging='true'] {
   background: var(--accent-soft);
+  border-color: var(--accent);
   border-style: solid;
 }
 
@@ -25,11 +25,16 @@
   }
 }
 
+.dropIcon {
+  font-size: 32px;
+  color: var(--fg-2);
+}
+
 .dropTitle {
   font-family: var(--font-ui);
   margin: 0;
   font-size: var(--fs-2xl);
-  font-weight: 600;
+  font-weight: 500;
   line-height: var(--lh-display);
   color: var(--fg);
 }
@@ -37,7 +42,6 @@
 .accepted {
   margin: 0;
   max-width: 64ch;
-  font-family: var(--font-ui);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-sm);
   color: var(--fg-meta);
@@ -49,6 +53,12 @@
   gap: var(--s-3);
 }
 
+.optionName {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--fg-2);
+}
+
 .optionGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -56,7 +66,13 @@
 }
 
 @media (max-width: 719px) {
-  .optionGrid {
+  .optionName {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--fg-2);
+}
+
+.optionGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 

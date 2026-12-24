@@ -3,8 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 const m = vi.hoisted(() => ({ api: { get: vi.fn() }, sourceService: { getArrivals: vi.fn(), list: vi.fn() } }));
 vi.mock('../../../services/api', () => ({ default: m.api, api: m.api, documentService: {}, sourceService: m.sourceService }));
 
-import { fetchArrivals, groupLanes, isQuiet, LANE_CAP, laneHealth, laneHref, median, rankLanes, weekTotal, windowTotal, type SourceArrivals } from '../arrivals';
-import { documentLane } from '../sourceTint';
+import { fetchArrivals, isQuiet, laneHealth, laneHref, median, weekTotal, type SourceArrivals } from '../arrivals';
 import { lane } from './homeTestUtils';
 
 const NOW = Date.now();
@@ -108,69 +107,5 @@ describe('fetchArrivals', () => {
   it('returns no lanes for an unexpected body', async () => {
     m.sourceService.getArrivals.mockResolvedValueOnce({ data: { nope: true } });
     await expect(fetchArrivals()).resolves.toEqual([]);
-  });
-});
-
-describe('documentLane', () => {
-  it('finds the lane a document came from', () => {
-    expect(documentLane({ source_id: 's1', source_type: 'webdav' })).toEqual({ key: 's1', kind: 'source' });
-    expect(documentLane({ source_type: 'watch_folder' })).toEqual({ key: 'watch', kind: 'watch' });
-    expect(documentLane({ source_type: 'watch' })).toEqual({ key: 'watch', kind: 'watch' });
-    expect(documentLane({ source_type: 'web_upload' })).toEqual({ key: 'upload', kind: 'upload' });
-    expect(documentLane({})).toEqual({ key: 'upload', kind: 'upload' });
-  });
-});
-
-describe('ranking and the cap', () => {
-  const busy = [1, 2, 1, 3, 1, 2, 1, 1, 2, 1, 1, 2, 1];
-  const keys = (ls: SourceArrivals[]) => ls.map((l) => l.key);
-
-  it('orders by arrivals in the window, then by the latest arrival', () => {
-    const lanes = [
-      lane('small', [1, 0], { last_arrival_at: hoursAgo(10) }),
-      lane('upload', [5, 5]),
-      lane('older', [0, 1], { last_arrival_at: hoursAgo(5) }),
-      lane('newer', [0, 1], { last_arrival_at: hoursAgo(1) }),
-      lane('none', [0, 0], { last_arrival_at: null }),
-    ].map(asLane);
-    expect(keys(rankLanes(lanes))).toEqual(['upload', 'newer', 'older', 'small', 'none']);
-    expect(windowTotal(lanes[1])).toBe(10);
-  });
-
-  it('guarantees problem lanes a slot, replacing the least active, but keeps activity order', () => {
-    const lanes = [
-      ...Array.from({ length: 6 }, (_, i) => lane(`a${i}`, [0, i + 1])),
-      lane('broken', [0, 0], { status: 'error', last_arrival_at: null }),
-      lane('quiet', [...busy, 0], { last_arrival_at: hoursAgo(40) }),
-    ].map(asLane);
-    // quiet has 18 arrivals in the window: it is the most active anyway.
-    expect(keys(groupLanes(lanes, NOW).shown)).toEqual(['quiet', 'a5', 'a4', 'a3', 'broken']);
-  });
-
-  it('fills every slot with problems when there are more problems than slots', () => {
-    const lanes = [
-      lane('busy', [9, 9]),
-      ...Array.from({ length: 6 }, (_, i) => lane(`e${i}`, [0, 0], { status: 'error', last_arrival_at: hoursAgo(i + 1) })),
-    ].map(asLane);
-    expect(keys(groupLanes(lanes, NOW).shown)).toEqual(['e0', 'e1', 'e2', 'e3', 'e4']);
-  });
-
-  it(`shows every lane when there are ${LANE_CAP} or fewer`, () => {
-    const lanes = [lane('upload', [0], { last_arrival_at: null }), lane('watch', [0], { last_arrival_at: null })].map(asLane);
-    expect(groupLanes(lanes, NOW)).toEqual({ shown: lanes, hidden: 0 });
-  });
-
-  it(`caps at ${LANE_CAP}, keeps problem lanes, and never gives a slot to a silent lane`, () => {
-    const silent = Array.from({ length: 200 }, (_, i) => asLane(lane(`s${i}`, [0, 0], { last_arrival_at: null })));
-    const active = Array.from({ length: 6 }, (_, i) => asLane(lane(`a${i}`, [0, i + 1])));
-    const broken = asLane(lane('broken', [0, 0], { status: 'error', last_arrival_at: null }));
-    const { shown, hidden } = groupLanes([...silent, ...active, broken], NOW);
-    expect(keys(shown)).toEqual(['a5', 'a4', 'a3', 'a2', 'broken']);
-    expect(hidden).toBe(202);
-  });
-
-  it('shows no lane when none of many has arrivals or a problem', () => {
-    const silent = Array.from({ length: 8 }, (_, i) => asLane(lane(`s${i}`, [0], { last_arrival_at: null })));
-    expect(groupLanes(silent, NOW)).toEqual({ shown: [], hidden: 8 });
   });
 });

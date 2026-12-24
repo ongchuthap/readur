@@ -1,0 +1,22 @@
+.day {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 52px;
+}
+
+.number {
+  font-size: var(--fs-2xl);
+  font-weight: 300;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--fg);
+}
+
+.month {
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  color: var(--fg-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -4,7 +4,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--s-3) var(--s-4);
-  margin-bottom: var(--s-5);
+  margin: var(--s-3) 0 var(--s-5);
 }
 
 .titles {
@@ -34,10 +34,10 @@
 .title {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: var(--fs-title);
-  font-weight: 650;
-  line-height: var(--lh-title);
-  letter-spacing: -0.015em;
+  font-size: var(--fs-display);
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
   text-wrap: balance;
   color: var(--fg);
   min-width: 0;
@@ -58,4 +58,15 @@
   align-items: center;
   gap: var(--s-2);
   margin-left: auto;
+}
+
+/* A quiet button's words, not its unseen edge, line up with the page. */
+.actions > [data-variant='ghost']:last-child { margin-right: calc(-1 * var(--s-4)); }
+
+@media (max-width: 719px) {
+  .header { margin: 0 0 var(--s-3); }
+
+  .actions { margin-left: 0; }
+
+  .actions > [data-variant='ghost']:first-child { margin-left: calc(-1 * var(--s-4)); }
 }

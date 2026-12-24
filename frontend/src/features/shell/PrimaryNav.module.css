@@ -1,0 +1,121 @@
+.list {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  color: var(--fg-2);
+  text-decoration: none;
+  white-space: nowrap;
+  outline: none;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.link:hover { color: var(--fg); }
+
+.link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── Wide screens: a pill floating over the page ─────── */
+
+.top {
+  padding: 4px;
+  background: var(--glass);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-overlay);
+  backdrop-filter: blur(14px);
+}
+
+.top .list { gap: 2px; }
+
+.top .link {
+  height: 38px;
+  padding: 0 clamp(12px, 1.4vw, 19px);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  border-radius: var(--radius-pill);
+}
+
+.top .link:hover { background: var(--hover); }
+
+.top .link[aria-current='page'] {
+  color: var(--primary-fg);
+  background: var(--primary);
+}
+
+/* ── Phones: a tab bar at the thumb ──────────────────── */
+
+.bottom {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--z-shell);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--glass);
+  border-top: 1px solid var(--line);
+  backdrop-filter: blur(14px);
+}
+
+.bottom .list {
+  height: 60px;
+  padding: 0 var(--s-1);
+}
+
+.bottom .item {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.bottom .link {
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  margin: var(--s-1) 1px;
+  padding-top: var(--s-1);
+  font-size: var(--fs-xs);
+  color: var(--fg-meta);
+  border-radius: var(--radius-sm);
+}
+
+.bottom .link:focus-visible { outline-offset: -2px; }
+
+.icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 26px;
+  font-size: var(--fs-xl);
+  border-radius: var(--radius-pill);
+}
+
+.bottom .label {
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+}
+
+.bottom .link[aria-current='page'] {
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.bottom .link[aria-current='page'] .icon {
+  color: var(--primary-fg);
+  background: var(--primary);
+}
+
+@media (min-width: 900px) {
+  .bottom { display: none; }
+}

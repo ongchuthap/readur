@@ -84,5 +84,16 @@ export const hasNoThumbnail = loader.hasNone;
 export const requestThumbnail = (id: string, fetcher: Fetcher, done: PictureWaiter): (() => void) =>
   loader.request(id, () => loadThumbnail(id, fetcher), done);
 
+/** The larger picture for cards, kept apart from the small thumbnail of the same document. */
+const pageKey = (id: string) => `${id}:page`;
+export const cachedPage = (id: string) => loader.cached(pageKey(id));
+export const hasNoPage = (id: string) => loader.hasNone(pageKey(id));
+export const requestPage = (id: string, fetcher: Fetcher, done: PictureWaiter): (() => void) =>
+  loader.request(
+    pageKey(id),
+    async () => URL.createObjectURL(new Blob([(await fetcher(id)).data])),
+    done,
+  );
+
 /** Tests only: forget every cached thumbnail and queued request. */
 export const resetThumbnailLoader = loader.reset;

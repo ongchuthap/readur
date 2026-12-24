@@ -132,16 +132,21 @@ export function ConnectionsSection() {
   return (
     <div className={sharedStyles.section}>
       <div className={sharedStyles.toolbar}>
-        <Button variant="primary" icon={<Add fontSize="inherit" />} onPress={startCreate}>
-          {t('intake.connections.add', 'Add connection')}
-        </Button>
-        <Button
-          icon={<Refresh fontSize="inherit" />}
-          onPress={() => void sources.reload()}
-          isPending={sources.isLoading && Boolean(sources.data)}
-        >
-          {sources.isAutoRefreshing ? t('intake.connections.autoRefreshing', 'Refreshing while syncing') : t('intake.actions.refresh', 'Refresh')}
-        </Button>
+        {sources.data?.length === 0 ? null : (
+          <>
+            <Button variant="primary" icon={<Add fontSize="inherit" />} onPress={startCreate}>
+              {t('intake.connections.add', 'Add connection')}
+            </Button>
+            <Button
+              variant="ghost"
+              icon={<Refresh fontSize="inherit" />}
+              onPress={() => void sources.reload()}
+              isPending={sources.isLoading && Boolean(sources.data)}
+            >
+              {sources.isAutoRefreshing ? t('intake.connections.autoRefreshing', 'Refreshing while syncing') : t('intake.actions.refresh', 'Refresh')}
+            </Button>
+          </>
+        )}
         {isAdmin(user) ? (
           <div className={sharedStyles.toolbarEnd}>
             <OcrControls />

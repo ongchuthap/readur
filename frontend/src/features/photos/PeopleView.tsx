@@ -177,7 +177,7 @@ function Question({ question, left }: { question: FaceQuestion; left: number }) 
         <span className={styles.questionWords}>
           <strong>{t('photos.sameTitle', 'Is this the same person?')}</strong>
           <span className={styles.hint}>
-            {[first.person?.name, second.person?.name].filter(Boolean).join(' · ')}{' '}
+            {[first.person?.name, second.person?.name].filter(Boolean).join(', ')}{' '}
             {left > 1 ? t('photos.sameLeft', { count: left - 1, defaultValue: '{{count}} more like this' }) : null}
           </span>
         </span>

@@ -89,13 +89,13 @@ export function maskSecret(value: string, keep = 4): string {
   return `${value.slice(0, keep)}••••${value.slice(-keep)}`;
 }
 
-/** Auth summary with every secret masked: "alice · password set", "AKIA••••WXYZ", "—". */
+/** Auth summary with every secret masked: "alice, password set", "AKIA••••WXYZ", "—". */
 export function sourceAuth(source: SourceResponse, passwordSet: string): string {
   const c = configOf(source);
   if (source.source_type === 'webdav') {
     const user = typeof c.username === 'string' ? c.username : '';
     const hasPassword = c.has_password === true || (typeof c.password === 'string' && c.password.length > 0);
-    return [user || '—', hasPassword ? passwordSet : null].filter(Boolean).join(' · ');
+    return [user || '—', hasPassword ? passwordSet : null].filter(Boolean).join(', ');
   }
   if (source.source_type === 's3') {
     const key = typeof c.access_key_id === 'string' ? c.access_key_id : '';

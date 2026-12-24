@@ -1144,13 +1144,13 @@
       "ai": "Phân tích AI"
     },
     "summary": {
-      "advanced": "cửa sổ {{w}} · hình thái {{m}} · cân bằng {{h}} · lưu ảnh {{s}}",
+      "advanced": "cửa sổ {{w}}, hình thái {{m}}, cân bằng {{h}}, lưu ảnh {{s}}",
       "defaultLanguage": "mặc định",
-      "enhancement": "độ sáng {{b}} · tương phản {{c}}× · nhiễu {{n}} · làm nét {{s}}",
-      "enhancementSkipped": "bỏ qua · chỉ dùng ảnh gốc",
-      "fileProcessing": "{{size}} · xoay {{rotate}}",
+      "enhancement": "độ sáng {{b}}, tương phản {{c}}×, nhiễu {{n}}, làm nét {{s}}",
+      "enhancementSkipped": "bỏ qua, chỉ dùng ảnh gốc",
+      "fileProcessing": "{{size}}, xoay {{rotate}}",
       "maxSize": "tối đa {{size}} MB",
-      "imageSize": "{{w}} × {{h}} px · phóng to {{u}}×",
+      "imageSize": "{{w}} × {{h}} px, phóng to {{u}}×",
       "off": "tắt",
       "on": "bật",
       "paused": "đang tạm dừng",
@@ -1158,7 +1158,7 @@
       "running": "đang chạy",
       "serverLimit": "giới hạn của máy chủ",
       "search": "gần đúng {{fuzzy}}",
-      "thresholds": "độ sáng {{b}} · tương phản {{c}} · nhiễu {{n}} · độ nét {{s}}"
+      "thresholds": "độ sáng {{b}}, tương phản {{c}}, nhiễu {{n}}, độ nét {{s}}"
     },
     "users": {
       "createDirFor": "Tạo thư mục theo dõi cho {{name}}",
@@ -1914,23 +1914,23 @@
     "nav": {
       "label": "Chính",
       "tabBar": "Thanh thẻ",
-      "board": "Board",
-      "library": "Thư viện",
+      "library": "Tài liệu",
       "intake": "Tiếp nhận",
       "settings": "Cài đặt",
       "home": "Trang chủ",
       "search": "Tìm nâng cao",
       "sources": "Nguồn",
-      "searchShort": "Tìm kiếm",
       "people": "Con người",
       "organizations": "Tổ chức",
       "photos": "Ảnh",
-      "map": "Bản đồ"
+      "map": "Bản đồ",
+      "contacts": "Danh bạ",
+      "relations": "Quan hệ"
     },
     "search": {
-      "open": "Tìm tài liệu",
-      "placeholder": "Tìm tài liệu…",
-      "short": "Tìm nhanh…"
+      "open": "Tìm mọi thứ",
+      "placeholder": "Tài liệu, người, tổ chức hoặc trang",
+      "short": "Tìm mọi thứ"
     },
     "palette": {
       "navigation": "Đi tới",
@@ -1938,13 +1938,6 @@
       "recent": "Tìm gần đây",
       "showAll": "Hiện mọi kết quả cho “{{query}}”",
       "parties": "Người và tổ chức"
-    },
-    "synced": {
-      "justNow": "synced just now",
-      "minutes": "synced {{count}}m ago",
-      "hours": "synced {{count}}h ago",
-      "days": "synced {{count}}d ago",
-      "at": "đồng bộ {{when}}"
     },
     "alerts": {
       "label": "Thông báo",
@@ -1969,14 +1962,12 @@
     },
     "user": {
       "menu": "Menu tài khoản",
-      "settings": "Cài đặt",
       "apiDocs": "Tài liệu API",
       "logout": "Đăng xuất",
       "menuFor": "Menu tài khoản, {{name}}",
-      "role": {
-        "admin": "Quản trị",
-        "user": "Người dùng"
-      }
+      "role": {},
+      "tools": "Công cụ",
+      "appearance": "Giao diện"
     },
     "intake": {
       "title": "Tiếp nhận",
@@ -1995,20 +1986,13 @@
       "debug": "Gỡ lỗi"
     },
     "collections": {
-      "title": "Bộ sưu tập",
-      "empty": "Chưa có bộ sưu tập nào",
-      "all": "Mọi bộ sưu tập"
+      "title": "Nhãn",
+      "empty": "Chưa có nhãn nào",
+      "all": "Mọi nhãn",
+      "everything": "Tất cả tài liệu"
     },
     "sources": {
-      "title": "Nguồn",
-      "uploads": "Tải lên",
-      "watch": "Thư mục theo dõi",
-      "health": {
-        "syncing": "Đang đồng bộ",
-        "error": "Lỗi",
-        "check": "Cần xem",
-        "off": "Tắt"
-      }
+      "health": {}
     },
     "menu": {
       "label": "Menu",
@@ -2018,6 +2002,14 @@
     "sync": {
       "title": "Đang đồng bộ {{name}}",
       "files": "{{processed}} / {{total}} tệp"
+    },
+    "add": {
+      "label": "Thêm",
+      "files": "Tài liệu hoặc ảnh",
+      "person": "Người",
+      "organization": "Tổ chức",
+      "group": "Nhóm",
+      "source": "Nguồn đồng bộ"
     }
   },
   "board": {
@@ -2059,10 +2051,7 @@
       "library": "Open library",
       "error": "Không tải được tài liệu gần đây.",
       "empty": "Chưa có tài liệu nào",
-      "emptyHint": "Tài liệu bạn thêm sẽ hiện ở đây.",
-      "bulkOne": "tài liệu mới",
-      "bulkMany": "tài liệu mới",
-      "bulkOpen": "Mở trong Thư viện, mới nhất trước"
+      "emptyHint": "Tài liệu bạn thêm sẽ hiện ở đây."
     },
     "processing": {
       "title": "Đang xử lý",
@@ -2071,13 +2060,7 @@
       "failed": "Lỗi",
       "doneToday": "Xong hôm nay",
       "oldestWait": "Oldest wait",
-      "error": "Không tải được hàng chờ OCR.",
-      "statusError": "Không tải được trạng thái OCR.",
-      "ocr": "OCR",
-      "pause": "Tạm dừng OCR",
-      "resume": "Tiếp tục OCR",
-      "pauseFailed": "Không tạm dừng được OCR",
-      "resumeFailed": "Không tiếp tục được OCR"
+      "ocr": "OCR"
     },
     "connections": {
       "title": "Kết nối",
@@ -2249,7 +2232,6 @@
       "copied": "Đã sao chép văn bản",
       "copyFailed": "Không sao chép được văn bản",
       "confidence": "Độ tin cậy {{value}}%",
-      "time": "{{ms}} ms",
       "noMatches": "Không tìm thấy",
       "matchPosition": "{{current}} / {{total}}",
       "title": "Văn bản",
@@ -2333,8 +2315,7 @@
     "meta": {
       "pages_one": "{{count}} trang",
       "pages_other": "{{count}} trang",
-      "added": "Thêm {{date}}",
-      "ocr": "OCR {{value}}%"
+      "added": "Thêm {{date}}"
     },
     "view": {
       "document": "Tài liệu"
@@ -2406,22 +2387,22 @@
       "none": "Chưa có tài liệu nào",
       "noneHint": "Tải tệp lên hoặc kết nối một thư mục để bắt đầu thư viện.",
       "collection": "“{{name}}” chưa có gì",
-      "collectionHint": "Hãy tìm tài liệu, đánh dấu những tài liệu thuộc về đây rồi chọn “Lưu thành bộ sưu tập”.",
+      "collectionHint": "Tìm tài liệu, đánh dấu những tài liệu thuộc về đây rồi chọn “Lưu vào nhãn”.",
       "goSearch": "Đến trang tìm kiếm"
     },
     "filters": {
       "added": "Ngày thêm",
       "any": "Bất kỳ",
       "clearAll": "Xoá tất cả",
-      "findLabel": "Tìm bộ sưu tập",
+      "findLabel": "Tìm nhãn",
       "label": "Nhãn",
-      "noLabelMatch": "Không có bộ sưu tập nào khớp",
-      "noLabels": "Chưa có bộ sưu tập nào",
+      "noLabelMatch": "Không có nhãn nào khớp",
+      "noLabels": "Chưa có nhãn nào",
       "region": "Tìm và lọc",
       "source": "Nguồn",
       "status": "Trạng thái",
       "type": "Loại",
-      "collection": "Bộ sưu tập"
+      "collection": "Nhãn"
     },
     "help": {
       "boolean": "Toán tử",
@@ -2459,7 +2440,6 @@
       "count_other": "{{formatted}} tài liệu khớp “{{q}}”",
       "counting": "Đang tìm…",
       "error": "Tìm kiếm không thành công",
-      "everything": "Tìm trong mọi tài liệu…",
       "inRange": "trong {{range}}",
       "loading": "Đang tìm…",
       "monthCount_one": "{{count}} kết quả",
@@ -2498,7 +2478,7 @@
       "changed": "Đã đổi",
       "new": "Mới"
     },
-    "title": "Thư viện",
+    "title": "Tài liệu",
     "type": {
       "image": "Hình ảnh",
       "office": "Office",
@@ -2507,24 +2487,24 @@
       "text": "Văn bản"
     },
     "collection": {
-      "action": "Lưu thành bộ sưu tập",
-      "assignFailed": "Đã tạo bộ sưu tập nhưng chưa thêm được tài liệu. Hãy thử lại.",
+      "action": "Lưu vào nhãn",
+      "assignFailed": "Đã tạo nhãn nhưng chưa gắn được vào tài liệu. Hãy thử lại.",
       "assignFailedExisting": "Không thêm được tài liệu",
       "color": "Màu",
-      "createFailed": "Không tạo được bộ sưu tập",
-      "existing": "Bộ sưu tập có sẵn",
+      "createFailed": "Không tạo được nhãn",
+      "existing": "Nhãn đã có",
       "name": "Tên",
-      "nameRequired": "Hãy đặt tên cho bộ sưu tập",
-      "nameTaken": "Đã có bộ sưu tập mang tên này. Hãy chọn ở mục “Bộ sưu tập có sẵn”.",
-      "new": "Bộ sưu tập mới",
-      "pick": "Bộ sưu tập",
-      "pickPlaceholder": "Chọn bộ sưu tập",
+      "nameRequired": "Hãy đặt tên cho nhãn",
+      "nameTaken": "Đã có nhãn tên này. Hãy chọn nó ở mục “Nhãn đã có”.",
+      "new": "Nhãn mới",
+      "pick": "Nhãn",
+      "pickPlaceholder": "Chọn nhãn",
       "save": "Lưu",
       "saved_one": "Đã lưu {{count}} tài liệu vào “{{name}}”",
       "saved_other": "Đã lưu {{count}} tài liệu vào “{{name}}”",
       "target": "Lưu vào",
-      "title_one": "Lưu {{count}} tài liệu thành bộ sưu tập",
-      "title_other": "Lưu {{count}} tài liệu thành bộ sưu tập"
+      "title_one": "Lưu 1 tài liệu vào nhãn",
+      "title_other": "Lưu {{count}} tài liệu vào nhãn"
     },
     "loading": "Đang tải tài liệu",
     "monthCount_one": "{{count}} tài liệu",
@@ -2619,7 +2599,7 @@
       "retryQueued": "{{queued}} / {{matched}} tài liệu đã vào hàng chờ",
       "retryStarted": "Đã xếp hàng OCR lại",
       "retryAlreadyQueued": "Đã có trong hàng chờ OCR",
-      "retryWait": "{{name}} · khoảng {{minutes}} phút",
+      "retryWait": "{{name}}, khoảng {{minutes}} phút",
       "size": "Kích thước",
       "source": "Nguồn",
       "stage": {
@@ -2759,8 +2739,8 @@
       "errorsLoading": "Đang tải các lỗi gần đây…",
       "every": "mỗi {{minutes}} phút",
       "extensions": "Loại tệp",
-      "failureCount_one": "{{count}} lỗi · gần nhất {{when}}",
-      "failureCount_other": "{{count}} lỗi · gần nhất {{when}}",
+      "failureCount_one": "{{count}} lỗi, gần nhất {{when}}",
+      "failureCount_other": "{{count}} lỗi, gần nhất {{when}}",
       "folders": "Thư mục",
       "health": "Kiểm tra tình trạng",
       "healthFailed": "Không bắt đầu kiểm tra tình trạng được",
@@ -3013,8 +2993,6 @@
     "meta": {
       "attention_one": "{{count}} cần chú ý",
       "attention_other": "{{count}} cần chú ý",
-      "connections_one": "{{count}} kết nối",
-      "connections_other": "{{count}} kết nối",
       "processing": "{{count}} đang xử lý"
     },
     "notice": {
@@ -3040,8 +3018,8 @@
       "unsupported": "Không xem trước được loại tệp này ({{type}})"
     },
     "recommend": {
-      "count_one": "{{count}} tài liệu · {{pattern}}",
-      "count_other": "{{count}} tài liệu · {{pattern}}",
+      "count_one": "{{count}} tài liệu, {{pattern}}",
+      "count_other": "{{count}} tài liệu, {{pattern}}",
       "criteria": "Tiêu chí",
       "empty": "Hiện chưa có gợi ý thử lại nào. Thường là vì:",
       "emptyPattern": "Không có dạng lỗi nào cho thấy thử lại sẽ thành công",
@@ -3081,7 +3059,7 @@
         "veryHigh": "Rất cao",
         "veryLow": "Rất thấp"
       },
-      "queued": "Trong hàng chờ · {{id}}",
+      "queued": "Trong hàng chờ, {{id}}",
       "reason": {
         "auto": "Tự động thử lại",
         "bulkAll": "Thử lại hàng loạt (tất cả)",
@@ -3187,8 +3165,6 @@
       "dropLabel": "Thả tệp vào để thêm",
       "dropNow": "Thả ra để thêm",
       "dropTitle": "Thả tệp vào để thêm",
-      "emptyBody": "Thả tệp vào phía trên hoặc chọn từ máy của bạn.",
-      "emptyTitle": "Chưa có tệp nào",
       "errors": {
         "format": "Loại tệp này không được hỗ trợ.",
         "generic": "Tải lên không thành công",
@@ -3303,80 +3279,64 @@
     "unknown": "Đã có lỗi xảy ra"
   },
   "home": {
-    "greeting": {
-      "morning": "Chào buổi sáng, {{name}}",
-      "morningPlain": "Chào buổi sáng",
-      "afternoon": "Chào buổi chiều, {{name}}",
-      "afternoonPlain": "Chào buổi chiều",
-      "evening": "Chào buổi tối, {{name}}",
-      "eveningPlain": "Chào buổi tối"
-    },
-    "week": {
-      "count": "{{formatted}} tài liệu đến trong tuần này",
-      "none": "Tuần này chưa có tài liệu nào"
-    },
-    "kind": {
-      "upload": "Tải lên qua web và API",
-      "watch": "Thư mục theo dõi",
-      "webdav": "WebDAV",
-      "s3": "S3",
-      "local": "Thư mục trên máy chủ"
-    },
-    "lanes": {
-      "title": "Đang đến",
-      "manage": "Manage sources",
-      "error": "Không tải được tài liệu mới đến.",
-      "empty": "Chưa có nguồn nào",
-      "today": "hôm nay",
-      "lastArrival": "Tài liệu gần nhất {{age}}",
-      "never": "Chưa có gì",
-      "quiet": "Im ắng",
-      "idle": "Rảnh",
-      "uploads": "Tải lên",
-      "source": "Nguồn",
-      "barsLabel": "{{total}} in the last {{days}} days, most on {{day}} ({{most}})",
-      "barsEmpty": "Nothing in the last {{days}} days",
-      "more": "thêm {{formatted}} nguồn",
-      "allSilent": "Không nguồn nào có tài liệu mới trong {{days}} ngày qua.",
-      "todayCount_one": "{{formatted}} hôm nay",
-      "todayCount_other": "{{formatted}} hôm nay"
-    },
-    "pipeline": {
-      "title": "Đang xử lý",
-      "paused": "OCR đang tạm dừng",
-      "failed": "{{formatted}} lỗi",
-      "failedError": "Không tải được tài liệu lỗi.",
-      "review": "Xem lại",
-      "showRecent": "Show the latest failures",
-      "rawError": "Error text",
-      "doneToday": "{{done}} done today",
-      "oldest": "chờ lâu nhất {{wait}}",
-      "cardTitle": "Quá trình xử lý",
-      "done": "Xong hôm nay",
-      "processing": "Đang xử lý",
-      "failedSegment": "Lỗi",
-      "queued": "Trong hàng chờ"
-    },
+    "kind": {},
     "recent": {
-      "title": "Vừa đến",
-      "viewAll": "Xem tất cả"
+      "title": "Mới nhất",
+      "viewAll": "Tất cả tài liệu",
+      "bulk_one": "{{formatted}} tài liệu mới vừa đến.",
+      "bulk_other": "{{formatted}} tài liệu mới đến cùng lúc.",
+      "bulkOpen": "Xem tất cả, mới nhất trước"
     },
     "status": {
       "label": "Tóm tắt",
-      "idle": "không có gì đang chờ",
-      "busy": "{{processing}} đang xử lý · {{pending}} đang chờ",
-      "pending": "{{pending}} đang chờ"
+      "today_one": "{{formatted}} thứ mới hôm nay.",
+      "today_other": "{{formatted}} thứ mới hôm nay.",
+      "week_one": "{{formatted}} thứ mới trong tuần này.",
+      "week_other": "{{formatted}} thứ mới trong tuần này.",
+      "nothing": "Tuần này chưa có gì mới.",
+      "reading_one": "Đang đọc {{formatted}} tài liệu.",
+      "reading_other": "Đang đọc {{formatted}} tài liệu.",
+      "paused_one": "{{formatted}} tài liệu đang chờ, việc đọc chữ đang tạm dừng.",
+      "paused_other": "{{formatted}} tài liệu đang chờ, việc đọc chữ đang tạm dừng."
     },
     "connectSource": "Kết nối nguồn",
     "upload": "Tải lên",
-    "attention": {
-      "title": "Cần chú ý",
-      "failed_one": "{{formatted}} tài liệu OCR lỗi",
-      "failed_other": "{{formatted}} tài liệu OCR lỗi"
+    "decide": {
+      "title": "Cần bạn quyết định",
+      "error": "Không tải được một số việc đang chờ bạn.",
+      "none": "Không có gì đang chờ bạn.",
+      "source": "Không đọc được {{name}}",
+      "sourceDetail": "Chưa sửa thì tài liệu mới ở đó không vào được",
+      "failed_one": "{{formatted}} tài liệu không đọc được chữ",
+      "failed_other": "{{formatted}} tài liệu không đọc được chữ",
+      "sameName": "Hai hồ sơ {{name}} là một?",
+      "same": "{{first}} và {{second}} là một?",
+      "sameDetail": "Cùng có {{reason}}",
+      "who": "“{{name}}” là ai?",
+      "which": "“{{name}}” là tổ chức nào?",
+      "inDocuments_one": "Có trong {{formatted}} tài liệu",
+      "inDocuments_other": "Có trong {{formatted}} tài liệu",
+      "maybe": "có thể là {{name}}",
+      "facts_one": "{{formatted}} thông tin cần kiểm tra",
+      "facts_other": "{{formatted}} thông tin cần kiểm tra",
+      "aboutPeople": "Về con người, đọc được từ tài liệu",
+      "aboutOrganizations": "Về tổ chức, đọc được từ tài liệu",
+      "sourceWarning": "{{name}} cần xem lại",
+      "sourceWarningDetail": "Lần kiểm tra gần nhất phát hiện vấn đề ở nguồn này",
+      "sourceQuiet": "{{name}} im ắng bất thường",
+      "sourceQuietDetail": "Tài liệu gần nhất đến {{when}}"
     },
-    "sources": {
-      "title": "Nguồn",
-      "manage": "Quản lý"
+    "dates": {
+      "title": "Sắp tới",
+      "all": "Mọi ngày",
+      "error": "Không tải được các ngày sắp tới.",
+      "none": "Ba tháng tới không có sinh nhật, ngày giỗ hay giấy tờ hết hạn."
+    },
+    "often": {
+      "title": "Hay gặp gần đây",
+      "all": "Mọi liên hệ",
+      "error": "Không tải được danh sách người và tổ chức.",
+      "none": "Người và tổ chức sẽ hiện ở đây khi có tài liệu nhắc tới họ."
     }
   },
   "sourcesPage": {
@@ -3474,7 +3434,6 @@
     "addFact": "Thêm thông tin",
     "age_one": "{{count}} tuổi",
     "age_other": "{{count}} tuổi",
-    "all": "Tất cả",
     "andMore_one": "và {{count}} tài liệu nữa",
     "andMore_other": "và {{count}} tài liệu nữa",
     "born": "Ngày sinh",
@@ -3488,7 +3447,7 @@
     "createPerson": "Người mới “{{name}}”",
     "customLabel": "Tên trường",
     "dates": {
-      "birthday": "Sinh nhật · tròn {{years}} tuổi",
+      "birthday": "Sinh nhật, tròn {{years}} tuổi",
       "birthdayPlain": "Sinh nhật",
       "days_one": "{{count}} ngày",
       "days_other": "{{count}} ngày",
@@ -3516,9 +3475,7 @@
     "emptyHint": "Tên tìm thấy trong tài liệu đã phân tích nằm ở mục “Chờ quyết định”. Bạn cũng có thể nhập danh bạ hoặc tự thêm hồ sơ.",
     "evidence": "Tài liệu làm căn cứ",
     "expiresOn": "hết hạn {{date}}",
-    "exportCsv": "Xuất ra CSV",
     "exportFailed": "Không xuất được hồ sơ",
-    "exportVcard": "Xuất ra vCard",
     "field": "Trường",
     "fieldPlaceholder": "Gõ để tìm trường",
     "find": "Tìm hồ sơ",
@@ -3614,7 +3571,11 @@
       "id_sex": "Cần kiểm lại: số này không khớp với giới tính.",
       "tax_code": "Cần kiểm lại: đây không phải mã số thuế hợp lệ."
     },
-    "whoIs": "“{{name}}” là ai?"
+    "whoIs": "“{{name}}” là ai?",
+    "exportPeopleVcard": "Xuất danh sách người dạng vCard",
+    "exportPeopleCsv": "Xuất danh sách người dạng CSV",
+    "exportOrganizationsVcard": "Xuất danh sách tổ chức dạng vCard",
+    "exportOrganizationsCsv": "Xuất danh sách tổ chức dạng CSV"
   },
   "map": {
     "title": "Bản đồ",
@@ -3799,5 +3760,10 @@
     "skipped_other": "{{count}} tệp không được thêm",
     "skippedMore": "và {{count}} tệp nữa",
     "skippedWhy": "Ở đây chỉ lưu ảnh. Tài liệu thì thêm ở trang Tiếp nhận; video không lưu được."
+  },
+  "fileFamilies": {
+    "pictures": "ảnh",
+    "text": "văn bản",
+    "data": "trang web và dữ liệu"
   }
 }

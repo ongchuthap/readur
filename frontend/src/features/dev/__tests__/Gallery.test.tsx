@@ -17,6 +17,6 @@ describe('primitive gallery', () => {
     for (const name of ['Actions', 'Inputs', 'Status', 'Data', 'Overlays']) {
       expect(screen.getByRole('heading', { name, level: 2 })).toBeInTheDocument();
     }
-    expect(screen.getByRole('heading', { name: 'Studio primitives', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Readur primitives', level: 1 })).toBeInTheDocument();
   });
 });

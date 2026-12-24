@@ -34,13 +34,13 @@
   gap: 2px;
 }
 
-.title { margin: 0; font-weight: 700; color: var(--fg); }
+.title { margin: 0; font-weight: 600; color: var(--fg); }
 
 .text { color: var(--fg-2); }
 
 .action {
   flex: none;
   align-self: center;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--c);
 }

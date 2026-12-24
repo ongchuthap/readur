@@ -55,11 +55,11 @@ describe('Search page', () => {
       );
     });
 
-    test('offers the filters: type, collection, source, added and status', async () => {
+    test('offers the filters: type, label, source, added and status', async () => {
       renderSearch();
       await settle();
       const strip = screen.getByRole('search', { name: 'Search and filter' });
-      for (const name of ['Type', 'Collection', 'Source', 'Added', 'Status']) {
+      for (const name of ['Type', 'Label', 'Source', 'Added', 'Status']) {
         expect(within(strip).getByRole('button', { name })).toBeInTheDocument();
       }
     });
@@ -275,17 +275,17 @@ describe('Search page', () => {
       bare.snippets = [];
       searchService.enhancedSearch.mockResolvedValue(searchResponse([bare], 1));
       renderSearch('/search?q=lease');
-      await result(/lease\.pdf/);
+      await result(/^lease$/);
       expect(screen.getByText('Matched on the file name')).toBeInTheDocument();
     });
 
-    test('names the source and the date of each result', async () => {
+    test('names each result without its ending, with its source and date', async () => {
       renderSearch('/search?q=invoice');
-      const lease = (await result(/lease\.pdf/)).closest('li') as HTMLElement;
+      const lease = (await result(/^lease$/)).closest('li') as HTMLElement;
       expect(await within(lease).findByText('Office NAS')).toBeInTheDocument();
       const invoice = (await result(/invoice-march/)).closest('li') as HTMLElement;
-      expect(within(invoice).getByText('Upload')).toBeInTheDocument();
-      expect(invoice.querySelector('time')).toHaveAttribute('dateTime', DOCS[0].created_at);
+      expect(within(invoice).queryByText('Upload')).not.toBeInTheDocument();
+      expect(within(invoice).getByText(/^PDF, /)).toBeInTheDocument();
     });
 
     test('a result opens the document drawer over the results, keeping the search', async () => {
@@ -379,13 +379,13 @@ describe('Search page', () => {
   });
 
   describe('selection', () => {
-    test('ticking results shows the bar with "Save as collection" first', async () => {
+    test('ticking results shows the bar with "Save under a label" first', async () => {
       const user = userEvent.setup();
       renderSearch('/search?q=invoice');
       await result(/invoice-march/);
       await user.click(screen.getByRole('checkbox', { name: 'Select invoice-march.pdf' }));
       const bar = await screen.findByRole('toolbar', { name: 'Bulk actions' });
-      expect(within(bar).getAllByRole('button')[0]).toHaveAccessibleName('Save as collection');
+      expect(within(bar).getAllByRole('button')[0]).toHaveAccessibleName('Save under a label');
     });
 
     test('select all on the page, then every match', async () => {

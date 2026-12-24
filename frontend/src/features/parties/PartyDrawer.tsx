@@ -5,7 +5,6 @@ import { partyService } from '../../services/api';
 import type { PartyRecord } from '../../types/generated';
 import {
   Button,
-  Card,
   Dialog,
   IconButton,
   Menu,
@@ -26,7 +25,7 @@ import { useDocumentDrawer } from '../document/drawer/DocumentDrawerContext';
 import { DocumentThumbnail } from '../document/DocumentThumbnail';
 import { ConfirmDialog } from '../intake/shared/parts';
 import { FaceAvatar, RecordPhotos } from '../photos/RecordPhotos';
-import { useNamedPeople } from '../photos/usePhotoData';
+import { useFaces } from '../photos/usePhotoData';
 import type { Catalogue } from './catalogue';
 import { Overview } from './Overview';
 import { formatDay, usePartyDrawer } from './party';
@@ -101,7 +100,7 @@ function Profile({ record, catalogue, reveal, onReveal, onGone }: ProfileProps) 
   const [open, setOpen] = useState<'rename' | 'merge' | 'delete' | null>(null);
   const [name, setName] = useState('');
   const close = () => setOpen(null);
-  const face = useNamedPeople()?.find((g) => g.person?.id === record.id)?.cover_face_id;
+  const face = useFaces().get(record.id);
   const hasPlace = record.facts.some((f) => f.status === 'accepted' && (f.field.startsWith('address.') || f.place));
   const { life } = record;
   const hasSecrets = record.facts.some((f) => catalogue.find(record.kind, f.field)?.secret);
@@ -133,13 +132,13 @@ function Profile({ record, catalogue, reveal, onReveal, onGone }: ProfileProps) 
         {photo ? (
           <DocumentThumbnail documentId={photo.id} mimeType="image/jpeg" fallbackIcon={false} />
         ) : (
-          <FaceAvatar name={record.name} faceId={face} />
+          <FaceAvatar name={record.name} kind={record.kind} faceId={face} size={face ? 'xl' : 'lg'} />
         )}
         <span className={styles.rowMain}>
           <span className={styles.label}>
             {record.kind === 'person' ? t('parties.person', 'Person') : t('parties.organization', 'Organisation')}
           </span>
-          {about.length > 0 ? <span className={styles.value}>{about.join(' · ')}</span> : null}
+          {about.length > 0 ? <span className={styles.value}>{about.join(', ')}</span> : null}
           {hasPlace ? (
             <Link to={`/map?party=${record.id}`} className={styles.link}>
               {t('photos.onMap', 'Show on the map')}
@@ -172,7 +171,7 @@ function Profile({ record, catalogue, reveal, onReveal, onGone }: ProfileProps) 
       </div>
 
       {record.merged.length > 0 ? (
-        <Card as="section" aria-label={t('parties.merged', 'Merged into this record')} className={styles.section}>
+        <section aria-label={t('parties.merged', 'Merged into this record')} className={`${styles.section} ${styles.toCheck}`}>
           <h3 className={styles.heading}>{t('parties.merged', 'Merged into this record')}</h3>
           <ul className={styles.list}>
             {record.merged.map((other) => (
@@ -184,7 +183,7 @@ function Profile({ record, catalogue, reveal, onReveal, onGone }: ProfileProps) 
               </li>
             ))}
           </ul>
-        </Card>
+        </section>
       ) : null}
 
       <Tabs>

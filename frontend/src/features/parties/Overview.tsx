@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiErrorMessage, partyService } from '../../services/api';
 import type { PartyFact, PartyRecord } from '../../types/generated';
-import { Button, Card, IconButton, Switch, useToast } from '../../ui';
+import { Button, IconButton, Switch, useToast } from '../../ui';
 import { Add, Delete, Edit } from '../../ui/icons';
 import { ConfirmDialog } from '../intake/shared/parts';
 import type { Catalogue } from './catalogue';
@@ -50,10 +50,10 @@ export function Overview({ record, catalogue }: { record: PartyRecord; catalogue
   return (
     <div className={styles.stack}>
       {proposed.length > 0 ? (
-        <Card as="section" aria-label={t('parties.proposals', 'Found in documents, not checked')} className={styles.section}>
+        <section aria-label={t('parties.proposals', 'Found in documents, not checked')} className={`${styles.section} ${styles.toCheck}`}>
           <h3 className={styles.heading}>{t('parties.proposals', 'Found in documents, not checked')}</h3>
           <Proposals facts={proposed} catalogue={catalogue} />
-        </Card>
+        </section>
       ) : null}
       <div className={styles.head}>
         <Button size="sm" variant="primary" icon={<Add fontSize="inherit" />} onPress={() => add(null)}>
@@ -70,7 +70,7 @@ export function Overview({ record, catalogue }: { record: PartyRecord; catalogue
           if (facts.length === 0 && empty.length === 0) return null;
           const title = catalogue.say(group);
           return (
-            <Card key={group.key} as="section" aria-label={title} className={styles.section}>
+            <section key={group.key} aria-label={title} className={styles.group}>
               <h3 className={styles.heading}>{title}</h3>
               {facts.length > 0 ? (
                 <ul className={styles.list}>
@@ -103,7 +103,7 @@ export function Overview({ record, catalogue }: { record: PartyRecord; catalogue
                 </ul>
               ) : null}
               {empty.length > 0 ? (
-                <span className={styles.actions}>
+                <span className={`${styles.actions} ${styles.missing}`}>
                   {empty.map((field) => (
                     <Button key={field.key} size="sm" variant="ghost" icon={<Add fontSize="inherit" />} onPress={() => add(field.key)}>
                       {catalogue.say(field)}
@@ -111,7 +111,7 @@ export function Overview({ record, catalogue }: { record: PartyRecord; catalogue
                   ))}
                 </span>
               ) : null}
-            </Card>
+            </section>
           );
         })}
       <FactDialog

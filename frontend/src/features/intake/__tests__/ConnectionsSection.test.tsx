@@ -186,7 +186,7 @@ describe('Connection details panel', () => {
       'https://cloud.example.com',
     );
     expect(within(panel).getByRole('group', { name: 'Connection' })).toHaveTextContent(
-      'ada · password set',
+      'ada, password set',
     );
     expect(panel).not.toHaveTextContent('secret');
     expect(within(panel).getByRole('group', { name: 'Schedule' })).toHaveTextContent(

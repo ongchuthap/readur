@@ -153,7 +153,7 @@ export function SourceDetailPanel({ source: current, isOpen, onOpenChange, onEdi
             <PassCell label={t('intake.detail.healthLabel', 'Health')} mono>
               {source.validation_status
                 ? source.validation_score !== null && source.validation_score !== undefined
-                  ? `${source.validation_status} · ${source.validation_score}`
+                  ? `${source.validation_status}, ${source.validation_score}`
                   : source.validation_status
                 : '—'}
             </PassCell>
@@ -169,7 +169,7 @@ export function SourceDetailPanel({ source: current, isOpen, onOpenChange, onEdi
             <Notice tone="danger" title={t('intake.detail.lastError', 'Last sync failed')}>
               <HumanReason kind="connection" raw={source.last_error} />
               {source.last_error_at ? (
-                <span className={sharedStyles.meta}> · {formatRelative(source.last_error_at, lng)}</span>
+                <span className={sharedStyles.meta}>, {formatRelative(source.last_error_at, lng)}</span>
               ) : null}
             </Notice>
           ) : null}

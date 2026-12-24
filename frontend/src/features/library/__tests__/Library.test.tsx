@@ -47,30 +47,21 @@ describe('Library', () => {
   });
 
   describe('page', () => {
-    test('has one h1 "Library" and the total in the header', async () => {
+    test('has one h1 "Documents" and the total in the header', async () => {
       documentService.listFiltered.mockResolvedValue(listResponse(DOCS, 12408));
       renderLibrary();
-      expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'Documents' })).toBeInTheDocument();
       expect(await screen.findByText('12,408 documents')).toBeInTheDocument();
     });
 
     test('shows the document total as the headline figure beside the title', async () => {
       documentService.listFiltered.mockResolvedValue(listResponse(DOCS, 12408));
       renderLibrary();
-      const h1 = screen.getByRole('heading', { level: 1, name: 'Library' });
+      const h1 = screen.getByRole('heading', { level: 1, name: 'Documents' });
       expect(await within(h1.parentElement as HTMLElement).findByText('12,408 documents')).toBeInTheDocument();
       // The number is stated once: no second count line under the title.
       const header = h1.parentElement?.parentElement as HTMLElement;
       expect(within(header).getAllByText(/12,408/)).toHaveLength(1);
-    });
-
-    test('"Add documents" goes to the upload section', async () => {
-      const user = userEvent.setup();
-      documentService.listFiltered.mockResolvedValue(listResponse(DOCS, 3));
-      renderLibrary();
-      await loaded();
-      await user.click(screen.getAllByRole('button', { name: 'Add documents' })[0]);
-      expect(currentUrl()).toBe('/intake?section=upload');
     });
 
     test('renders the columns and one row per document', async () => {
@@ -196,7 +187,7 @@ describe('Library', () => {
       renderLibrary('/documents?status=failed&labels=l-tax&source=uploaded&type=pdf');
       await loaded();
       expect(screen.getByRole('button', { name: /status failed/i })).toBeInTheDocument();
-      expect(await screen.findByRole('button', { name: /collection tax/i })).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: /label tax/i })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /source upload/i })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /type pdf/i })).toBeInTheDocument();
     });
@@ -221,12 +212,12 @@ describe('Library', () => {
       await waitFor(() => expect(lastListParams()).toMatchObject({ mime_types: ['image/png'] }));
     });
 
-    test('the collection filter searches and ticks labels', async () => {
+    test('the label filter searches and ticks labels', async () => {
       const user = userEvent.setup();
       renderLibrary();
       await loaded();
-      await user.click(screen.getByRole('button', { name: 'Collection' }));
-      await user.type(await screen.findByRole('searchbox', { name: 'Find a collection' }), 'ta');
+      await user.click(screen.getByRole('button', { name: 'Label' }));
+      await user.type(await screen.findByRole('searchbox', { name: 'Find a label' }), 'ta');
       expect(screen.queryByRole('checkbox', { name: 'Home' })).not.toBeInTheDocument();
       await user.click(screen.getByRole('checkbox', { name: 'Tax' }));
       await waitFor(() => expect(currentUrl()).toBe('/documents?labels=l-tax'));

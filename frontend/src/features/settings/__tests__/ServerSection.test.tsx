@@ -35,9 +35,9 @@ beforeEach(() => {
 describe('ServerSection', () => {
   it('summarises each area and reads /settings/config', async () => {
     render();
-    expect(await screen.findByText('50 MB · ./uploads')).toBeInTheDocument();
-    expect(screen.getByText('4 · 300s · eng')).toBeInTheDocument();
-    expect(screen.getByText('0.0.0.0:8000 · v2.7.0')).toBeInTheDocument();
+    expect(await screen.findByText('50 MB, ./uploads')).toBeInTheDocument();
+    expect(screen.getByText('4, 300s, eng')).toBeInTheDocument();
+    expect(screen.getByText('0.0.0.0:8000, v2.7.0')).toBeInTheDocument();
     expect(apiMock.get).toHaveBeenCalledWith('/settings/config');
   });
 

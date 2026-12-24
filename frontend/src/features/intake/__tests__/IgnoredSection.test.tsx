@@ -54,7 +54,7 @@ describe('Ignored section (ported from IgnoredFilesPage)', () => {
     renderIntake(<IgnoredSection />);
     const table = await grid();
     const row = within(table).getByRole('row', { name: /a\.pdf/ });
-    expect(row).toHaveTextContent('WebDAV · Office cloud');
+    expect(row).toHaveTextContent('WebDAV, Office cloud');
     expect(row).toHaveTextContent('1 MB');
     expect(row).toHaveTextContent('deleted by user');
   });
@@ -72,7 +72,7 @@ describe('Ignored section (ported from IgnoredFilesPage)', () => {
       expect(within(table).queryByRole('columnheader', { name: 'Reason' })).not.toBeInTheDocument();
       const row = within(table).getByRole('row', { name: /a\.pdf/ });
       expect(within(row).getByText('deleted by user')).toBeVisible();
-      expect(row).toHaveAccessibleDescription(/Source: WebDAV · Office cloud; Size: 1 MB; Ignored: .+; Reason: deleted by user;/);
+      expect(row).toHaveAccessibleDescription(/Source: WebDAV, Office cloud; Size: 1 MB; Ignored: .+; Reason: deleted by user;/);
     } finally {
       Object.defineProperty(window, 'matchMedia', {
         writable: true,
@@ -108,7 +108,7 @@ describe('Ignored section (ported from IgnoredFilesPage)', () => {
   it('labels source types for display', async () => {
     renderIntake(<IgnoredSection />);
     const table = await grid();
-    expect(within(table).getByRole('row', { name: /b\.pdf/ })).toHaveTextContent('S3 · zz');
+    expect(within(table).getByRole('row', { name: /b\.pdf/ })).toHaveTextContent('S3, zz');
   });
 
   it('searches file names on the server and returns to page 1', async () => {

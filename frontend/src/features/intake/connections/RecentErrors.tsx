@@ -46,7 +46,7 @@ export function RecentErrors({ sourceId, headingId }: { sourceId: string; headin
             </span>
           ) : null}
           <span className={sharedStyles.meta}>
-            {t('intake.detail.failureCount', '{{count}} failures · last {{when}}', {
+            {t('intake.detail.failureCount', '{{count}} failures, last {{when}}', {
               count: f.failure_count,
               when: formatRelative(f.last_failure_at, i18n.language),
             })}

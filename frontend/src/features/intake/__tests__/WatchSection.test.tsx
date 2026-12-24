@@ -38,7 +38,7 @@ describe('Watch folder section', () => {
   it('says how old files may be when the server has a limit', async () => {
     api.get.mockImplementation(() => ok({ ...SERVER_CONFIG, max_file_age_hours: 72 }));
     renderIntake(<WatchSection />);
-    expect(await screen.findByRole('row', { name: /\/srv\/inbox/ })).toHaveTextContent('every 45 s · files up to 72 h old');
+    expect(await screen.findByRole('row', { name: /\/srv\/inbox/ })).toHaveTextContent('every 45 s, files up to 72 h old');
   });
 
   it('shows no made-up folder when the settings cannot be loaded', async () => {

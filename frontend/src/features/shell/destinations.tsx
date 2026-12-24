@@ -1,17 +1,7 @@
 import type { ReactNode } from 'react';
-import { Business, Cloud, Download, Group, Home, LibraryIcon, MapIcon, PhotoLibrary, Search, Settings } from '../../ui/icons';
+import { Cloud, Download, Group, Home, LibraryIcon, MapIcon, PhotoLibrary, Settings } from '../../ui/icons';
 
-export type DestinationId =
-  | 'home'
-  | 'search'
-  | 'library'
-  | 'photos'
-  | 'people'
-  | 'organizations'
-  | 'map'
-  | 'intake'
-  | 'sources'
-  | 'settings';
+export type DestinationId = 'home' | 'library' | 'photos' | 'contacts' | 'map' | 'intake' | 'sources' | 'settings';
 
 export interface Destination {
   id: DestinationId;
@@ -22,15 +12,11 @@ export interface Destination {
   icon: ReactNode;
   /** Path prefixes that make this destination the current one. */
   matches: string[];
-  /** Shown in the phone tab bar (Settings lives in the drawer instead). */
-  inTabBar: boolean;
-  /** A shorter label for the phone tab bar, where the full one does not fit. */
-  shortLabelKey?: string;
-  shortFallback?: string;
 }
 
 export const HOME_PATH = '/home';
 
+/** The five places of the main navigation: where the user's things are. */
 export const DESTINATIONS: readonly Destination[] = [
   {
     id: 'home',
@@ -39,27 +25,14 @@ export const DESTINATIONS: readonly Destination[] = [
     path: HOME_PATH,
     icon: <Home fontSize="inherit" />,
     matches: ['/home'],
-    inTabBar: true,
-  },
-  {
-    id: 'search',
-    labelKey: 'shell.nav.search',
-    fallback: 'Advanced search',
-    shortLabelKey: 'shell.nav.searchShort',
-    shortFallback: 'Search',
-    path: '/search',
-    icon: <Search fontSize="inherit" />,
-    matches: ['/search'],
-    inTabBar: true,
   },
   {
     id: 'library',
     labelKey: 'shell.nav.library',
-    fallback: 'Library',
+    fallback: 'Documents',
     path: '/documents',
     icon: <LibraryIcon fontSize="inherit" />,
-    matches: ['/documents'],
-    inTabBar: true,
+    matches: ['/documents', '/search'],
   },
   {
     id: 'photos',
@@ -68,25 +41,14 @@ export const DESTINATIONS: readonly Destination[] = [
     path: '/photos',
     icon: <PhotoLibrary fontSize="inherit" />,
     matches: ['/photos'],
-    inTabBar: true,
   },
   {
-    id: 'people',
-    labelKey: 'shell.nav.people',
-    fallback: 'People',
+    id: 'contacts',
+    labelKey: 'shell.nav.contacts',
+    fallback: 'Contacts',
     path: '/people',
     icon: <Group fontSize="inherit" />,
-    matches: ['/people'],
-    inTabBar: false,
-  },
-  {
-    id: 'organizations',
-    labelKey: 'shell.nav.organizations',
-    fallback: 'Organisations',
-    path: '/organizations',
-    icon: <Business fontSize="inherit" />,
-    matches: ['/organizations'],
-    inTabBar: false,
+    matches: ['/people', '/organizations', '/relations', '/contacts'],
   },
   {
     id: 'map',
@@ -95,8 +57,11 @@ export const DESTINATIONS: readonly Destination[] = [
     path: '/map',
     icon: <MapIcon fontSize="inherit" />,
     matches: ['/map'],
-    inTabBar: false,
   },
+];
+
+/** The machinery behind them, reached from the account menu (from the drawer on a phone). */
+export const TOOLS: readonly Destination[] = [
   {
     id: 'intake',
     labelKey: 'shell.nav.intake',
@@ -104,7 +69,6 @@ export const DESTINATIONS: readonly Destination[] = [
     path: '/intake',
     icon: <Download fontSize="inherit" />,
     matches: ['/intake'],
-    inTabBar: true,
   },
   {
     id: 'sources',
@@ -113,7 +77,6 @@ export const DESTINATIONS: readonly Destination[] = [
     path: '/sources',
     icon: <Cloud fontSize="inherit" />,
     matches: ['/sources'],
-    inTabBar: false,
   },
   {
     id: 'settings',
@@ -122,13 +85,12 @@ export const DESTINATIONS: readonly Destination[] = [
     path: '/settings',
     icon: <Settings fontSize="inherit" />,
     matches: ['/settings'],
-    inTabBar: false,
   },
 ];
 
 /** The destination the pathname belongs to, if any. */
 export function activeDestination(pathname: string): DestinationId | undefined {
-  return DESTINATIONS.find((d) =>
+  return [...DESTINATIONS, ...TOOLS].find((d) =>
     d.matches.some((m) => pathname === m || pathname.startsWith(`${m}/`)),
   )?.id;
 }
@@ -139,6 +101,14 @@ export interface SectionLink {
   fallback: string;
   path: string;
 }
+
+/** The pages of Contacts. */
+export const CONTACT_SECTIONS: readonly SectionLink[] = [
+  { id: 'people', labelKey: 'shell.nav.people', fallback: 'People', path: '/people' },
+  { id: 'organizations', labelKey: 'shell.nav.organizations', fallback: 'Organisations', path: '/organizations' },
+  { id: 'review', labelKey: 'parties.toReview', fallback: 'To decide', path: '/contacts/review' },
+  { id: 'upcoming', labelKey: 'parties.upcoming', fallback: 'Coming up', path: '/contacts/upcoming' },
+];
 
 export const INTAKE_SECTIONS: readonly SectionLink[] = [
   { id: 'upload', labelKey: 'shell.intake.upload', fallback: 'Upload', path: '/intake?section=upload' },

@@ -2,7 +2,7 @@
   box-sizing: border-box;
   display: inline-flex;
   align-items: stretch;
-  height: 30px;
+  height: 34px;
   max-width: 100%;
   min-width: 0;
   color: var(--fg-2);
@@ -56,7 +56,7 @@
   flex: none;
   font-family: var(--font-ui);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg-2);
 }
 
@@ -72,8 +72,7 @@
   font-variant-numeric: tabular-nums;
   font-family: var(--font-data);
   font-weight: 500;
-  font-size: var(--fs-xs);
-  font-weight: 600;
+  font-size: var(--fs-sm);
 }
 
 .chevron,

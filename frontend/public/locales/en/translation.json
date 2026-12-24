@@ -1144,13 +1144,13 @@
       "ai": "AI analysis"
     },
     "summary": {
-      "advanced": "window {{w}} · morphology {{m}} · equalization {{h}} · save images {{s}}",
+      "advanced": "window {{w}}, morphology {{m}}, equalization {{h}}, save images {{s}}",
       "defaultLanguage": "default",
-      "enhancement": "brightness {{b}} · contrast {{c}}× · noise {{n}} · sharpen {{s}}",
-      "enhancementSkipped": "skipped · original images only",
-      "fileProcessing": "{{size}} · rotate {{rotate}}",
+      "enhancement": "brightness {{b}}, contrast {{c}}×, noise {{n}}, sharpen {{s}}",
+      "enhancementSkipped": "skipped, original images only",
+      "fileProcessing": "{{size}}, rotate {{rotate}}",
       "maxSize": "{{size}} MB max",
-      "imageSize": "{{w}} × {{h}} px · upscale {{u}}×",
+      "imageSize": "{{w}} × {{h}} px, upscale {{u}}×",
       "off": "off",
       "on": "on",
       "paused": "paused",
@@ -1158,7 +1158,7 @@
       "running": "running",
       "serverLimit": "server limit",
       "search": "fuzzy {{fuzzy}}",
-      "thresholds": "brightness {{b}} · contrast {{c}} · noise {{n}} · sharpness {{s}}"
+      "thresholds": "brightness {{b}}, contrast {{c}}, noise {{n}}, sharpness {{s}}"
     },
     "users": {
       "createDirFor": "Create watch directory for {{name}}",
@@ -1914,23 +1914,23 @@
     "nav": {
       "label": "Main",
       "tabBar": "Tab bar",
-      "board": "Board",
-      "library": "Library",
+      "library": "Documents",
       "intake": "Intake",
       "settings": "Settings",
       "home": "Home",
       "search": "Advanced search",
       "sources": "Sources",
-      "searchShort": "Search",
       "people": "People",
       "organizations": "Organisations",
       "photos": "Photos",
-      "map": "Map"
+      "map": "Map",
+      "contacts": "Contacts",
+      "relations": "Relations"
     },
     "search": {
-      "open": "Search documents",
-      "placeholder": "Search documents…",
-      "short": "Quick find…"
+      "open": "Find anything",
+      "placeholder": "Document, person, organisation or page",
+      "short": "Find anything"
     },
     "palette": {
       "navigation": "Go to",
@@ -1938,13 +1938,6 @@
       "recent": "Recent searches",
       "showAll": "Show all results for “{{query}}”",
       "parties": "People and organisations"
-    },
-    "synced": {
-      "justNow": "synced just now",
-      "minutes": "synced {{count}}m ago",
-      "hours": "synced {{count}}h ago",
-      "days": "synced {{count}}d ago",
-      "at": "synced {{when}}"
     },
     "alerts": {
       "label": "Notifications",
@@ -1969,14 +1962,12 @@
     },
     "user": {
       "menu": "Account menu",
-      "settings": "Settings",
       "apiDocs": "API documentation",
       "logout": "Log out",
       "menuFor": "Account menu, {{name}}",
-      "role": {
-        "admin": "Admin",
-        "user": "User"
-      }
+      "role": {},
+      "tools": "Tools",
+      "appearance": "Appearance"
     },
     "intake": {
       "title": "Intake",
@@ -1995,20 +1986,13 @@
       "debug": "Debug"
     },
     "collections": {
-      "title": "Collections",
-      "empty": "No collections yet",
-      "all": "All collections"
+      "title": "Labels",
+      "empty": "No labels yet",
+      "all": "All labels",
+      "everything": "All documents"
     },
     "sources": {
-      "title": "Sources",
-      "uploads": "Uploads",
-      "watch": "Watch folder",
-      "health": {
-        "syncing": "Syncing",
-        "error": "Error",
-        "check": "Check",
-        "off": "Off"
-      }
+      "health": {}
     },
     "menu": {
       "label": "Menu",
@@ -2018,6 +2002,14 @@
     "sync": {
       "title": "Syncing {{name}}",
       "files": "{{processed}} of {{total}} files"
+    },
+    "add": {
+      "label": "Add",
+      "files": "Files or photos",
+      "person": "Person",
+      "organization": "Organisation",
+      "group": "Group",
+      "source": "Source to sync"
     }
   },
   "board": {
@@ -2059,10 +2051,7 @@
       "library": "Open library",
       "error": "Recent documents could not be loaded.",
       "empty": "No documents yet",
-      "emptyHint": "Documents you add appear here as they arrive.",
-      "bulkOne": "new document",
-      "bulkMany": "new documents",
-      "bulkOpen": "Open in Library, newest first"
+      "emptyHint": "Documents you add appear here as they arrive."
     },
     "processing": {
       "title": "Processing",
@@ -2071,13 +2060,7 @@
       "failed": "Failed",
       "doneToday": "Done today",
       "oldestWait": "Oldest wait",
-      "error": "The OCR queue could not be loaded.",
-      "statusError": "The OCR state could not be loaded.",
-      "ocr": "OCR",
-      "pause": "Pause OCR",
-      "resume": "Resume OCR",
-      "pauseFailed": "Could not pause OCR",
-      "resumeFailed": "Could not resume OCR"
+      "ocr": "OCR"
     },
     "connections": {
       "title": "Connections",
@@ -2249,7 +2232,6 @@
       "copied": "Text copied",
       "copyFailed": "Couldn't copy the text",
       "confidence": "{{value}}% confidence",
-      "time": "{{ms}} ms",
       "noMatches": "No matches",
       "matchPosition": "{{current}} of {{total}}",
       "title": "Text",
@@ -2333,8 +2315,7 @@
     "meta": {
       "pages_one": "{{count}} page",
       "pages_other": "{{count}} pages",
-      "added": "Added {{date}}",
-      "ocr": "OCR {{value}}%"
+      "added": "Added {{date}}"
     },
     "view": {
       "document": "Document"
@@ -2406,22 +2387,22 @@
       "none": "No documents yet",
       "noneHint": "Upload files or connect a folder to start your library.",
       "collection": "Nothing in “{{name}}” yet",
-      "collectionHint": "Search for documents, tick the ones that belong here and choose “Save as collection”.",
+      "collectionHint": "Search for documents, tick the ones that belong here and choose “Save under a label”.",
       "goSearch": "Go to search"
     },
     "filters": {
       "added": "Added",
       "any": "Any",
       "clearAll": "Clear all",
-      "findLabel": "Find a collection",
+      "findLabel": "Find a label",
       "label": "Label",
-      "noLabelMatch": "No matching collections",
-      "noLabels": "No collections yet",
+      "noLabelMatch": "No matching labels",
+      "noLabels": "No labels yet",
       "region": "Search and filter",
       "source": "Source",
       "status": "Status",
       "type": "Type",
-      "collection": "Collection"
+      "collection": "Label"
     },
     "help": {
       "boolean": "Operators",
@@ -2459,7 +2440,6 @@
       "count_other": "{{formatted}} documents match “{{q}}”",
       "counting": "Searching…",
       "error": "The search did not go through",
-      "everything": "Search every document…",
       "inRange": "in {{range}}",
       "loading": "Searching…",
       "monthCount_one": "1 result",
@@ -2498,7 +2478,7 @@
       "changed": "Changed",
       "new": "New"
     },
-    "title": "Library",
+    "title": "Documents",
     "type": {
       "image": "Images",
       "office": "Office",
@@ -2507,24 +2487,24 @@
       "text": "Text"
     },
     "collection": {
-      "action": "Save as collection",
-      "assignFailed": "The collection was made, but the documents could not be added. Try again.",
+      "action": "Save under a label",
+      "assignFailed": "The label was made, but it could not be put on the documents. Try again.",
       "assignFailedExisting": "The documents could not be added",
       "color": "Color",
-      "createFailed": "The collection could not be made",
-      "existing": "An existing collection",
+      "createFailed": "The label could not be made",
+      "existing": "An existing label",
       "name": "Name",
-      "nameRequired": "Give the collection a name",
-      "nameTaken": "A collection with this name exists. Pick it under “An existing collection”.",
-      "new": "A new collection",
-      "pick": "Collection",
-      "pickPlaceholder": "Choose a collection",
+      "nameRequired": "Give the label a name",
+      "nameTaken": "A label with this name exists. Pick it under “An existing label”.",
+      "new": "A new label",
+      "pick": "Label",
+      "pickPlaceholder": "Choose a label",
       "save": "Save",
       "saved_one": "1 document saved to “{{name}}”",
       "saved_other": "{{count}} documents saved to “{{name}}”",
       "target": "Save to",
-      "title_one": "Save 1 document as a collection",
-      "title_other": "Save {{count}} documents as a collection"
+      "title_one": "Save 1 document under a label",
+      "title_other": "Save {{count}} documents under a label"
     },
     "loading": "Loading documents",
     "monthCount_one": "1 document",
@@ -2619,7 +2599,7 @@
       "retryQueued": "{{queued}} of {{matched}} documents queued",
       "retryStarted": "OCR retry queued",
       "retryAlreadyQueued": "Already queued for OCR",
-      "retryWait": "{{name}} · about {{minutes}} min",
+      "retryWait": "{{name}}, about {{minutes}} min",
       "size": "Size",
       "source": "Source",
       "stage": {
@@ -2759,8 +2739,8 @@
       "errorsLoading": "Loading recent errors…",
       "every": "every {{minutes}} min",
       "extensions": "File types",
-      "failureCount_one": "{{count}} failure · last {{when}}",
-      "failureCount_other": "{{count}} failures · last {{when}}",
+      "failureCount_one": "{{count}} failure, last {{when}}",
+      "failureCount_other": "{{count}} failures, last {{when}}",
       "folders": "Folders",
       "health": "Check health",
       "healthFailed": "Could not start the health check",
@@ -3013,8 +2993,6 @@
     "meta": {
       "attention_one": "{{count}} needs attention",
       "attention_other": "{{count}} need attention",
-      "connections_one": "{{count}} connection",
-      "connections_other": "{{count}} connections",
       "processing": "{{count}} processing"
     },
     "notice": {
@@ -3040,8 +3018,8 @@
       "unsupported": "No preview for this file type ({{type}})"
     },
     "recommend": {
-      "count_one": "{{count}} document · {{pattern}}",
-      "count_other": "{{count}} documents · {{pattern}}",
+      "count_one": "{{count}} document, {{pattern}}",
+      "count_other": "{{count}} documents, {{pattern}}",
       "criteria": "Criteria",
       "empty": "No retry recommendations right now. This usually means:",
       "emptyPattern": "No failure pattern suggests a retry would succeed",
@@ -3081,7 +3059,7 @@
         "veryHigh": "Very high",
         "veryLow": "Very low"
       },
-      "queued": "Queued · {{id}}",
+      "queued": "Queued, {{id}}",
       "reason": {
         "auto": "Automatic retry",
         "bulkAll": "Bulk retry (all)",
@@ -3187,8 +3165,6 @@
       "dropLabel": "Drop files to add",
       "dropNow": "Release to add",
       "dropTitle": "Drop files to add",
-      "emptyBody": "Drop files above or choose them from your computer.",
-      "emptyTitle": "No files yet",
       "errors": {
         "format": "This file type is not supported.",
         "generic": "Upload failed",
@@ -3303,80 +3279,64 @@
     "unknown": "Something went wrong"
   },
   "home": {
-    "greeting": {
-      "morning": "Good morning, {{name}}",
-      "morningPlain": "Good morning",
-      "afternoon": "Good afternoon, {{name}}",
-      "afternoonPlain": "Good afternoon",
-      "evening": "Good evening, {{name}}",
-      "eveningPlain": "Good evening"
-    },
-    "week": {
-      "count": "{{formatted}} arrived this week",
-      "none": "Nothing arrived this week"
-    },
-    "kind": {
-      "upload": "Web and API uploads",
-      "watch": "Watch folder",
-      "webdav": "WebDAV",
-      "s3": "S3",
-      "local": "Local folder"
-    },
-    "lanes": {
-      "title": "Coming in",
-      "manage": "Manage sources",
-      "error": "Arrivals could not be loaded.",
-      "empty": "No sources yet",
-      "today": "today",
-      "lastArrival": "Last arrival {{age}}",
-      "never": "Nothing yet",
-      "quiet": "Quiet",
-      "idle": "Idle",
-      "uploads": "Uploads",
-      "source": "Source",
-      "barsLabel": "{{total}} in the last {{days}} days, most on {{day}} ({{most}})",
-      "barsEmpty": "Nothing in the last {{days}} days",
-      "more": "{{formatted}} more sources",
-      "allSilent": "Nothing arrived from any source in the last {{days}} days.",
-      "todayCount_one": "{{formatted}} today",
-      "todayCount_other": "{{formatted}} today"
-    },
-    "pipeline": {
-      "title": "Processing",
-      "paused": "OCR is paused",
-      "failed": "{{formatted}} failed",
-      "failedError": "Failed documents could not be loaded.",
-      "review": "Review",
-      "showRecent": "Show the latest failures",
-      "rawError": "Error text",
-      "doneToday": "{{done}} done today",
-      "oldest": "oldest waiting {{wait}}",
-      "cardTitle": "Processing pipeline",
-      "done": "Done today",
-      "processing": "Processing",
-      "failedSegment": "Failed",
-      "queued": "Queued"
-    },
+    "kind": {},
     "recent": {
-      "title": "Just arrived",
-      "viewAll": "View all"
+      "title": "Latest",
+      "viewAll": "All documents",
+      "bulk_one": "{{formatted}} new document came in.",
+      "bulk_other": "{{formatted}} new documents came in at once.",
+      "bulkOpen": "See them all, newest first"
     },
     "status": {
       "label": "Summary",
-      "idle": "nothing waiting",
-      "busy": "{{processing}} processing · {{pending}} pending",
-      "pending": "{{pending}} pending"
+      "today_one": "{{formatted}} new today.",
+      "today_other": "{{formatted}} new today.",
+      "week_one": "{{formatted}} new this week.",
+      "week_other": "{{formatted}} new this week.",
+      "nothing": "Nothing new this week.",
+      "reading_one": "{{formatted}} being read.",
+      "reading_other": "{{formatted}} being read.",
+      "paused_one": "{{formatted}} waits, reading is paused.",
+      "paused_other": "{{formatted}} wait, reading is paused."
     },
-    "connectSource": "Connect source",
+    "connectSource": "Connect a source",
     "upload": "Upload",
-    "attention": {
-      "title": "Needs attention",
-      "failed_one": "{{formatted}} document failed OCR",
-      "failed_other": "{{formatted}} documents failed OCR"
+    "decide": {
+      "title": "For you to decide",
+      "error": "Some of what waits for you could not be loaded.",
+      "none": "Nothing waits for you.",
+      "source": "{{name}} cannot be read",
+      "sourceDetail": "Nothing new comes in from there until this is fixed",
+      "failed_one": "{{formatted}} document could not be read",
+      "failed_other": "{{formatted}} documents could not be read",
+      "sameName": "Are the two records of {{name}} one?",
+      "same": "Are {{first}} and {{second}} the same?",
+      "sameDetail": "Both have {{reason}}",
+      "who": "Who is “{{name}}”?",
+      "which": "What is “{{name}}”?",
+      "inDocuments_one": "In {{formatted}} document",
+      "inDocuments_other": "In {{formatted}} documents",
+      "maybe": "perhaps {{name}}",
+      "facts_one": "{{formatted}} fact to check",
+      "facts_other": "{{formatted}} facts to check",
+      "aboutPeople": "About people, read from documents",
+      "aboutOrganizations": "About organisations, read from documents",
+      "sourceWarning": "{{name}} needs a look",
+      "sourceWarningDetail": "The last check of this source found a problem",
+      "sourceQuiet": "{{name}} has gone quiet",
+      "sourceQuietDetail": "The last document came {{when}}"
     },
-    "sources": {
-      "title": "Sources",
-      "manage": "Manage"
+    "dates": {
+      "title": "Coming up",
+      "all": "All dates",
+      "error": "The coming dates could not be loaded.",
+      "none": "No birthdays, anniversaries or expiry dates in the next three months."
+    },
+    "often": {
+      "title": "Often lately",
+      "all": "All contacts",
+      "error": "People and organisations could not be loaded.",
+      "none": "People and organisations show up here once documents name them."
     }
   },
   "sourcesPage": {
@@ -3474,7 +3434,6 @@
     "addFact": "Add information",
     "age_one": "aged {{count}}",
     "age_other": "aged {{count}}",
-    "all": "All",
     "andMore_one": "and {{count}} more",
     "andMore_other": "and {{count}} more",
     "born": "Born",
@@ -3488,7 +3447,7 @@
     "createPerson": "New person “{{name}}”",
     "customLabel": "Name of the field",
     "dates": {
-      "birthday": "Birthday · turns {{years}}",
+      "birthday": "Birthday, turns {{years}}",
       "birthdayPlain": "Birthday",
       "days_one": "{{count}} day",
       "days_other": "{{count}} days",
@@ -3516,9 +3475,7 @@
     "emptyHint": "Names found in analysed documents wait under “To decide”. You can also import an address book or add a record yourself.",
     "evidence": "Document that says so",
     "expiresOn": "expires {{date}}",
-    "exportCsv": "Export as CSV",
     "exportFailed": "Could not export the records",
-    "exportVcard": "Export as vCard",
     "field": "Field",
     "fieldPlaceholder": "Type to find a field",
     "find": "Find a record",
@@ -3614,7 +3571,11 @@
       "id_sex": "Check it: the number does not match the sex.",
       "tax_code": "Check it: this is not a valid Vietnamese tax code."
     },
-    "whoIs": "Who is “{{name}}”?"
+    "whoIs": "Who is “{{name}}”?",
+    "exportPeopleVcard": "Export people as vCard",
+    "exportPeopleCsv": "Export people as CSV",
+    "exportOrganizationsVcard": "Export organisations as vCard",
+    "exportOrganizationsCsv": "Export organisations as CSV"
   },
   "map": {
     "title": "Map",
@@ -3799,5 +3760,10 @@
     "skipped_other": "{{count}} files were not added",
     "skippedMore": "and {{count}} more",
     "skippedWhy": "Only pictures are kept here. Documents are added on the Intake page; videos cannot be kept."
+  },
+  "fileFamilies": {
+    "pictures": "pictures",
+    "text": "text",
+    "data": "web pages and data"
   }
 }

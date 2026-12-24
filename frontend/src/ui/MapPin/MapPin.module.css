@@ -36,7 +36,7 @@
   box-sizing: border-box;
   font-family: var(--font-data);
   font-size: var(--fs-xs);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 16px;
   color: var(--fg);
   text-align: center;

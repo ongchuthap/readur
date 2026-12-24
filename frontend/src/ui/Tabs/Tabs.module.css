@@ -32,10 +32,10 @@
   padding: 0 var(--s-1);
   font-family: var(--font-ui);
   font-size: var(--fs-md);
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   color: var(--fg-2);
-  border-bottom: 2.5px solid transparent;
+  border-bottom: 2px solid transparent;
   cursor: pointer;
   outline: none;
   transition: color var(--dur-1) var(--ease);
@@ -47,7 +47,7 @@
 
 .tab[data-selected] {
   color: var(--fg);
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--fg);
 }
 
 .tab[data-focus-visible] {
@@ -59,6 +59,39 @@
   color: var(--fg-meta);
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* The parts of a page look like the links between pages: the chosen one lies on a white pill. */
+.pills {
+  gap: var(--s-1);
+  /* Room for the focus ring, which the scroll box would cut. */
+  padding: 3px;
+  margin: -3px;
+  box-shadow: none;
+  scrollbar-width: none;
+}
+
+.pills .tab {
+  min-height: 38px;
+  padding: 0 var(--s-4);
+  border-bottom: 0;
+  border-radius: var(--radius-pill);
+}
+
+.pills .tab[data-hovered] { background: var(--hover); }
+
+.pills .tab[data-selected] {
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.pills .tab[data-focus-visible] { outline-offset: 1px; }
+
+/* The words of the first part start where the page's text does. */
+.pills .tab:first-child:not([data-selected]) { margin-left: calc(-1 * var(--s-4)); }
+
+@media (max-width: 719px) {
+  .pills .tab { min-height: 44px; }
 }
 
 .panel {

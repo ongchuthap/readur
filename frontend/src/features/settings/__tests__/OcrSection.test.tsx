@@ -65,9 +65,9 @@ describe('OcrSection', () => {
     expect(await screen.findByText('ENG, DEU')).toBeInTheDocument();
     expect(screen.getByText('300s per document')).toBeInTheDocument();
     expect(
-      screen.getByText('brightness 0 · contrast 1× · noise none · sharpen 0'),
+      screen.getByText('brightness 0, contrast 1×, noise none, sharpen 0'),
     ).toBeInTheDocument();
-    expect(screen.getByText('10000 × 10000 px · upscale 1×')).toBeInTheDocument();
+    expect(screen.getByText('10000 × 10000 px, upscale 1×')).toBeInTheDocument();
   });
 
   it('renders every OCR field from the previous page', async () => {
@@ -231,7 +231,7 @@ describe('OcrSection', () => {
     await waitFor(() =>
       expect(apiMock.put).toHaveBeenCalledWith('/settings', { ocr_skip_enhancement: true }),
     );
-    expect(await screen.findByText('skipped · original images only')).toBeInTheDocument();
+    expect(await screen.findByText('skipped, original images only')).toBeInTheDocument();
   });
 
   it('lets an admin pause OCR and shows the paused state', async () => {

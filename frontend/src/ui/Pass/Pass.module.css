@@ -28,10 +28,9 @@
 
 .label {
   margin: 0;
-  font-family: var(--font-label);
-  font-stretch: var(--font-label-stretch);
+  font-family: var(--font-ui);
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg-2);
   white-space: nowrap;
   overflow: hidden;

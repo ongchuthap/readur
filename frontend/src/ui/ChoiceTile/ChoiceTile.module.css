@@ -1,5 +1,5 @@
 .group { display: flex; flex-direction: column; gap: var(--s-2); }
-.groupLabel { font-size: var(--fs-sm); font-weight: 600; color: var(--fg); }
+.groupLabel { font-size: var(--fs-sm); font-weight: 500; color: var(--fg); }
 .groupDescription { font-size: var(--fs-sm); color: var(--fg-meta); }
 .tiles { display: flex; flex-direction: column; gap: var(--s-2); }
 
@@ -36,5 +36,5 @@
 .tile[data-selected] .box svg { opacity: 1; }
 
 .text { display: flex; flex-direction: column; gap: 2px; }
-.label { font-size: var(--fs-md); font-weight: 600; color: var(--fg); }
+.label { font-size: var(--fs-md); font-weight: 500; color: var(--fg); }
 .description { font-size: var(--fs-sm); color: var(--fg-2); }

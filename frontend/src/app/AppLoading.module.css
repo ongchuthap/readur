@@ -3,5 +3,5 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--ground);
+  background: var(--bg);
 }

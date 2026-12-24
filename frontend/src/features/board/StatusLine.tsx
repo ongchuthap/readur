@@ -1,50 +1,46 @@
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import type { FailedOcrPage, QueueFigures } from './data';
+import type { QueueFigures } from './data';
 import { formatCount } from './format';
 import styles from './Home.module.css';
 
 export interface StatusLineProps {
-  /** Documents that arrived this week; undefined until known. */
+  /** Documents that arrived today, and over the last seven days; undefined until known. */
+  today: number | undefined;
   week: number | undefined;
   /** Queue figures; null when this user cannot see the queue, undefined until known. */
   queue: QueueFigures | null | undefined;
-  failed: FailedOcrPage | undefined;
+  isPaused: boolean;
 }
 
-/**
- * The page's answer to "is it flowing?" in one row: what arrived this week, what is being
- * processed, and what failed (the Needs attention notice carries the Review action). Parts that are not known yet (or not visible to this user) are left out.
- */
-export function StatusLine({ week, queue, failed }: StatusLineProps) {
+/** What came in and what is still being read, in a sentence or two. Nothing about a queue at rest. */
+export function StatusLine({ today, week, queue, isPaused }: StatusLineProps) {
   const { t, i18n } = useTranslation();
   const n = (v: number) => formatCount(v, i18n.language);
   const busy = queue ? queue.processing + queue.pending : 0;
 
+  const arrived =
+    today === undefined || week === undefined
+      ? null
+      : today > 0
+        ? t('home.status.today', '{{formatted}} new today.', { count: today, formatted: n(today) })
+        : week > 0
+          ? t('home.status.week', '{{formatted}} new this week.', { count: week, formatted: n(week) })
+          : t('home.status.nothing', 'Nothing new this week.');
+  const reading =
+    busy === 0
+      ? null
+      : isPaused
+        ? t('home.status.paused', '{{formatted}} wait, reading is paused.', { count: busy, formatted: n(busy) })
+        : t('home.status.reading', '{{formatted}} being read.', { count: busy, formatted: n(busy) });
+
   return (
     <p className={styles.status} role="group" aria-label={t('home.status.label', 'Summary')}>
-      {week !== undefined ? (
-        <span className={styles.statusPart}>
-          {week === 0
-            ? t('home.week.none', 'Nothing arrived this week')
-            : t('home.week.count', '{{formatted}} arrived this week', { count: week, formatted: n(week) })}
-        </span>
-      ) : null}
-      {queue ? (
-        <span className={styles.statusPart}>
-          {busy === 0
-            ? t('home.status.idle', 'nothing waiting')
-            : queue.processing > 0
-              ? t('home.status.busy', '{{processing}} processing · {{pending}} pending', {
-                  processing: n(queue.processing),
-                  pending: n(queue.pending),
-                })
-              : t('home.status.pending', '{{pending}} pending', { pending: n(queue.pending) })}
-        </span>
-      ) : null}
-      {failed && failed.total > 0 ? (
-        <span className={styles.statusPart}>
-          {t('home.pipeline.failed', '{{formatted}} failed', { count: failed.total, formatted: n(failed.total) })}
-        </span>
+      {arrived}{' '}
+      {reading ? (
+        <Link className={styles.link} to="/intake">
+          {reading}
+        </Link>
       ) : null}
     </p>
   );

@@ -2,7 +2,7 @@
 
 Report each line as done / not done in your final message.
 
-1. **Tokens only** — `grep -nE "#[0-9a-fA-F]{3,8}\b|rgba?\(|border-radius:\s*[0-9]+px|z-index:\s*[0-9]" <your .module.css files>` returns nothing; no legacy aliases (`--focus`, `--signal`, `--ground`, `--btn-*`, `--danger-bg`); no `var(--x, fallback)` guesses.
+1. **Tokens only** — `grep -nE "#[0-9a-fA-F]{3,8}\b|rgba?\(|border-radius:\s*[0-9]+px|z-index:\s*[0-9]" <your .module.css files>` returns nothing; none of the removed names (`--focus`, `--signal`, `--ground`, `--btn-*`, `--danger-bg`, `--font-label`); no `var(--x, fallback)` guesses.
 2. **Primitives only** — no local card/badge/chip/spinner/status markup; every focus ring comes from a primitive.
 3. **No colour-only meaning** — every coloured mark has a word or icon; no body text coloured with status tokens.
 4. **Light and dark** — viewed both (theme toggle or `/dev/ui`).

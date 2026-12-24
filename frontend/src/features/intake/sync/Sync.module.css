@@ -33,7 +33,7 @@
   font-family: var(--font-ui);
   margin: 0;
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -58,7 +58,7 @@
   align-items: center;
   gap: var(--s-1);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg-2);
 }
 

@@ -1,25 +1,69 @@
 import { Button as RACButton, Header, MenuSection, Separator, type Key } from 'react-aria-components';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Avatar, IconButton, Menu, MenuItem, MenuTrigger } from '../../ui';
-import { AccountCircle, Api, Logout, Settings } from '../../ui/icons';
+import { Avatar, Menu, MenuItem, MenuTrigger, SubmenuTrigger } from '../../ui';
+import { Api, Brightness4, Brightness7, Check, ChevronRight, Language, Logout } from '../../ui/icons';
 import { useAuth } from '../../contexts/AuthContext';
-import styles from './AppShell.module.css';
+import { supportedLanguages, type SupportedLanguage } from '../../i18n/types';
+import { useThemeMode } from '../../theme/useThemeMode';
+import { TOOLS } from './destinations';
+import styles from './UserMenu.module.css';
 
 export const API_DOCS_PATH = '/swagger-ui';
 
-export interface UserMenuProps {
-  /** `row` shows the avatar and username (sidebar foot); `icon` is the bare button (phone top bar). */
-  variant?: 'row' | 'icon';
+const LANGUAGES = Object.entries(supportedLanguages) as [SupportedLanguage, string][];
+
+/** Current UI language, reduced to a supported code ("de-DE" → "de"). */
+function currentLanguage(lng: string | undefined): SupportedLanguage | undefined {
+  const base = (lng ?? '').split('-')[0] as SupportedLanguage;
+  return base in supportedLanguages ? base : undefined;
 }
 
-export function UserMenu({ variant = 'row' }: UserMenuProps) {
+function LanguageItem() {
+  const { t, i18n } = useTranslation();
+  const current = currentLanguage(i18n.resolvedLanguage ?? i18n.language);
+  const label = t('shell.language.label', 'Change language');
+  return (
+    <SubmenuTrigger>
+      <MenuItem id="language" textValue={label}>
+        <Language fontSize="inherit" aria-hidden="true" />
+        <span className={styles.text}>{label}</span>
+        <ChevronRight fontSize="inherit" aria-hidden="true" />
+      </MenuItem>
+      <Menu
+        aria-label={label}
+        selectionMode="single"
+        selectedKeys={current ? [current] : []}
+        onAction={(key: Key) => void i18n.changeLanguage(String(key))}
+      >
+        {LANGUAGES.map(([code, name]) => (
+          <MenuItem key={code} id={code} textValue={name} lang={code}>
+            {({ isSelected }) => (
+              <>
+                <span className={styles.text}>{name}</span>
+                {isSelected ? <Check fontSize="inherit" aria-hidden="true" /> : null}
+              </>
+            )}
+          </MenuItem>
+        ))}
+      </Menu>
+    </SubmenuTrigger>
+  );
+}
+
+/** The account's avatar; its menu holds the tools behind the library, how the app looks, and signing out. */
+export function UserMenu() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const { mode, toggle } = useThemeMode();
+  const themeLabel =
+    mode === 'light' ? t('shell.theme.toDark', 'Switch to dark mode') : t('shell.theme.toLight', 'Switch to light mode');
 
   const onAction = (key: Key) => {
-    if (key === 'settings') navigate('/settings');
+    const tool = TOOLS.find((d) => d.id === key);
+    if (tool) navigate(tool.path);
+    if (key === 'theme') toggle();
     if (key === 'api-docs') window.open(API_DOCS_PATH, '_blank', 'noopener,noreferrer');
     if (key === 'logout') {
       void logout();
@@ -29,41 +73,53 @@ export function UserMenu({ variant = 'row' }: UserMenuProps) {
 
   return (
     <MenuTrigger>
-      {variant === 'row' && user ? (
-        <RACButton
-          className={styles.userRow}
-          aria-label={t('shell.user.menuFor', { name: user.username, defaultValue: 'Account menu, {{name}}' })}
-        >
-          <Avatar name={user.username} size="sm" />
-          <span className={styles.userRowText}>
-            <span className={styles.userRowName}>{user.username}</span>
-            {user.role ? <span className={styles.userRowRole}>{t(`shell.user.role.${user.role}`, user.role)}</span> : null}
-          </span>
-        </RACButton>
-      ) : (
-        <IconButton label={t('shell.user.menu', 'Account menu')} icon={<AccountCircle fontSize="inherit" />} />
-      )}
+      <RACButton
+        className={styles.trigger}
+        aria-label={
+          user
+            ? t('shell.user.menuFor', { name: user.username, defaultValue: 'Account menu, {{name}}' })
+            : t('shell.user.menu', 'Account menu')
+        }
+      >
+        <Avatar name={user?.username ?? '?'} kind="account" />
+      </RACButton>
       <Menu aria-label={t('shell.user.menu', 'Account menu')} onAction={onAction}>
         {user ? (
-          <MenuSection className={styles.userSection}>
-            <Header className={styles.userHeader}>
-              <span className={styles.userName}>{user.username}</span>
-              <span className={styles.userEmail}>{user.email}</span>
+          <MenuSection>
+            <Header className={styles.header}>
+              <span className={styles.name}>{user.username}</span>
+              <span className={styles.email}>{user.email}</span>
             </Header>
           </MenuSection>
         ) : null}
-        <MenuSection>
-          <MenuItem id="settings" textValue={t('shell.user.settings', 'Settings')}>
-            <Settings fontSize="inherit" aria-hidden="true" />
-            {t('shell.user.settings', 'Settings')}
+        <MenuSection aria-label={t('shell.user.tools', 'Tools')}>
+          {TOOLS.map((d) => (
+            <MenuItem key={d.id} id={d.id} textValue={t(d.labelKey, d.fallback)}>
+              <span aria-hidden="true" className={styles.icon}>
+                {d.icon}
+              </span>
+              {t(d.labelKey, d.fallback)}
+            </MenuItem>
+          ))}
+        </MenuSection>
+        <Separator className={styles.separator} />
+        <MenuSection aria-label={t('shell.user.appearance', 'Appearance')}>
+          <MenuItem id="theme" textValue={themeLabel}>
+            {mode === 'light' ? (
+              <Brightness4 fontSize="inherit" aria-hidden="true" />
+            ) : (
+              <Brightness7 fontSize="inherit" aria-hidden="true" />
+            )}
+            {themeLabel}
           </MenuItem>
+          <LanguageItem />
+        </MenuSection>
+        <Separator className={styles.separator} />
+        <MenuSection aria-label={t('shell.user.menu', 'Account menu')}>
           <MenuItem id="api-docs" textValue={t('shell.user.apiDocs', 'API documentation')}>
             <Api fontSize="inherit" aria-hidden="true" />
             {t('shell.user.apiDocs', 'API documentation')}
           </MenuItem>
-        </MenuSection>
-        <Separator className={styles.menuSeparator} />
-        <MenuSection>
           <MenuItem id="logout" textValue={t('shell.user.logout', 'Log out')}>
             <Logout fontSize="inherit" aria-hidden="true" />
             {t('shell.user.logout', 'Log out')}

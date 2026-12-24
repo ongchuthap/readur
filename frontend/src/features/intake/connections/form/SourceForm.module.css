@@ -20,7 +20,7 @@
   font-family: var(--font-ui);
   padding: 0 0 var(--s-3);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg);
 }
 
@@ -108,7 +108,7 @@
 }
 
 .choiceOption[data-focus-visible] {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -135,7 +135,7 @@
 }
 
 .choiceLabel {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .choiceDescription {
@@ -159,20 +159,20 @@
 .previewTitle {
   font-family: var(--font-ui);
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg-meta);
 }
 
 .previewUrl {
   display: block;
-  font-family: var(--font-data);
+  font-family: var(--font-code);
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
   color: var(--fg);
 }
 
 .previewPart[data-part='server'] {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .previewPart[data-part='path'] {

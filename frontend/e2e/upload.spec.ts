@@ -33,9 +33,10 @@ test.describe('Document Upload', () => {
     await expect(page.locator('input[type="file"]')).toBeAttached();
     await expect(page.getByRole('group', { name: 'Drop files to add' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Choose files' }).first()).toBeVisible();
-    await expect(page.getByText(/PDF · DOC · DOCX · XLSX.* · HEIC/)).toBeVisible();
-    await expect(uploadAll(page)).toBeDisabled();
-    await expect(queue(page).getByRole('heading', { name: 'No files yet' })).toBeVisible();
+    await expect(page.getByText(/^PDF, Word, Excel.*pictures.*per file$/)).toBeVisible();
+    // The list and what applies to it come with the first file.
+    await expect(uploadAll(page)).toHaveCount(0);
+    await expect(queue(page)).toHaveCount(0);
   });
 
   test('should upload single document successfully', async ({ dynamicUserPage: page }) => {
@@ -110,7 +111,7 @@ test.describe('Document Upload', () => {
     await expect(alert).toBeVisible();
     await expect(alert).toContainText('test.xyz');
     await expect(queueRow(page, 'test.xyz')).toHaveCount(0);
-    await expect(uploadAll(page)).toBeDisabled();
+    await expect(uploadAll(page)).toHaveCount(0);
   });
 
   test('should navigate to uploaded document after successful upload', async ({ dynamicUserPage: page }) => {

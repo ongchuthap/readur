@@ -8,7 +8,7 @@ export interface PageHeaderProps {
   actions?: ReactNode;
   /** Secondary line under the title (counts, dates, status). */
   meta?: ReactNode;
-  /** One headline number (a count), shown as a large mono figure beside the title. */
+  /** One number, usually a count, shown quietly beside the title. */
   figure?: ReactNode;
   /** Id for the h1, so regions can point `aria-labelledby` at it. */
   headingId?: string;

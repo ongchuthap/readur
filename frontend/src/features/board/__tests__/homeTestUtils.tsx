@@ -5,7 +5,7 @@ import i18n from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { AuthContext } from '../../../contexts/AuthContext';
 import { RacRouterBridge } from '../../../app/RacRouterBridge';
-import type { UserRole } from '../../../types/generated';
+import type { PartyReview, PartySummary, UpcomingDate, UserRole } from '../../../types/generated';
 import { acknowledgeAll, flushLit } from '../litStore';
 import { resetDocumentBaseline, syncDocuments } from '../litFeeders';
 
@@ -133,5 +133,28 @@ export const doc = (id: string, over: Record<string, unknown> = {}) => ({
   created_at: new Date(Date.now() - 5 * 60_000).toISOString(),
   has_ocr_text: true,
   ocr_status: 'completed',
+  ...over,
+});
+
+export const summary = (over: Partial<PartySummary> = {}): PartySummary =>
+  ({ id: 'p1', kind: 'person', name: 'Lê Thu Hà', description: 'Teacher', document_count: 3, updated_at: '2026-01-01T00:00:00Z', ...over }) as PartySummary;
+
+export const upcoming = (over: Partial<UpcomingDate> = {}): UpcomingDate => ({
+  date: '2027-03-14',
+  kind: 'birthday',
+  party: { id: 'p1', kind: 'person', name: 'Trần Minh Khôi' },
+  fact_id: 'f1',
+  field: 'birth_date',
+  years: 42,
+  lunar: null,
+  ...over,
+});
+
+export const review = (over: Partial<PartyReview> = {}): PartyReview => ({
+  mentions: [],
+  mention_total: 0,
+  proposals: [],
+  proposal_total: 0,
+  duplicates: [],
   ...over,
 });

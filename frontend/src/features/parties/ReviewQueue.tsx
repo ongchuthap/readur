@@ -7,18 +7,16 @@ import { Button, Card, Dialog, EmptyState } from '../../ui';
 import { CheckCircleOutline } from '../../ui/icons';
 import type { Catalogue } from './catalogue';
 import { MentionRow } from './MentionRow';
-import { partyHref } from './party';
+import { usePartyLink } from './party';
 import { Proposals } from './Proposals';
 import { useAct } from './useAct';
+import { waiting } from './useReview';
 import styles from './Parties.module.css';
-
-/** How many decisions wait. */
-export const waiting = (review: PartyReview) =>
-  review.mention_total + review.proposal_total + review.duplicates.length;
 
 /** Names without a record, facts nobody has checked, and records that look alike. */
 export function ReviewQueue({ review, catalogue }: { review: PartyReview; catalogue: Catalogue }) {
   const { t } = useTranslation();
+  const link = usePartyLink();
   const { mentions, proposals, duplicates } = review;
   if (waiting(review) === 0) {
     return (
@@ -47,7 +45,7 @@ export function ReviewQueue({ review, catalogue }: { review: PartyReview; catalo
         <Section title={t('parties.proposals', 'Found in documents, not checked')} shown={proposals.length} total={review.proposal_total}>
           {[...byParty.values()].map((facts) => (
             <div key={facts[0].party.id} className={styles.section}>
-              <Link to={partyHref(facts[0].party)} className={styles.link}>
+              <Link {...link(facts[0].party.id)} className={styles.link}>
                 {facts[0].party.name}
               </Link>
               <Proposals facts={facts} catalogue={catalogue} />
@@ -85,6 +83,7 @@ function Section({ title, shown, total, children }: { title: string; shown: numb
 
 function DuplicateRow({ pair }: { pair: DuplicatePair }) {
   const { t } = useTranslation();
+  const link = usePartyLink();
   const { act, busy } = useAct();
   const [merging, setMerging] = useState(false);
   const { first, second } = pair;
@@ -95,15 +94,12 @@ function DuplicateRow({ pair }: { pair: DuplicatePair }) {
   return (
     <li className={`${styles.row} ${styles.wrapRow}`}>
       <span className={styles.rowMain}>
-        <span className={styles.value}>
-          <Link to={partyHref(first)} className={styles.link}>
-            {first.name}
-          </Link>
-          {' ↔ '}
-          <Link to={partyHref(second)} className={styles.link}>
-            {second.name}
-          </Link>
-        </span>
+        <Link {...link(first.id)} className={styles.link}>
+          {first.name}
+        </Link>
+        <Link {...link(second.id)} className={styles.link}>
+          {second.name}
+        </Link>
         <span className={styles.hint}>{t('parties.both', { what: pair.reason, defaultValue: 'Both have {{what}}' })}</span>
       </span>
       <span className={styles.actions}>

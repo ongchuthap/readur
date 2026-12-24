@@ -15,7 +15,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-2) var(--s-3);
+  gap: var(--s-2) var(--s-4);
   min-width: 0;
 }
 
@@ -24,6 +24,9 @@
 }
 
 .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-4);
   min-width: 0;
   margin: 0;
   font-size: var(--fs-sm);
@@ -32,16 +35,8 @@
   color: var(--fg-2);
 }
 
-/* The separator hangs off the end of each fact, so a wrapped line never starts with one. */
 .fact {
   white-space: nowrap;
-}
-
-.fact:not(:last-child)::after {
-  content: "·";
-  padding-left: 0.5em;
-  margin-right: 0.25em;
-  color: var(--fg-meta);
 }
 
 /* Actions along the bottom; sticky, so they stay in reach when a short screen scrolls the body. */
@@ -133,7 +128,7 @@
   padding: 0 var(--s-2);
   font-family: var(--font-data);
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg-2);
   background: var(--surface-sunken);
   border-radius: var(--radius-pill);

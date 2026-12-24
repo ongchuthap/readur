@@ -30,7 +30,7 @@ const rowNames = async (helpers: TestHelpers, seeded: readonly string[]) => {
 /** The Library in the given layout (the table unless asked otherwise). */
 async function openLibrary(page: Page, query = '', view: 'table' | 'grid' = 'table') {
   await page.goto(`/documents${query}`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
   const layout = page.getByRole('radiogroup', { name: 'Layout' });
   const toggle = layout.getByRole('radio', { name: view === 'table' ? 'Table' : 'Grid' });
   if (!(await toggle.isChecked())) await toggle.click();
@@ -167,7 +167,15 @@ test.describe('Library', () => {
     await expect(helpers.documentsGrid()).toHaveCount(0);
     // Newest first, under this month's heading
     await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: `Select grid-a-${run}.txt` })).toBeAttached();
+
+    // A real click where the box is drawn picks the card
+    const pick = page.getByRole('checkbox', { name: `Select grid-a-${run}.txt` });
+    await pick.scrollIntoViewIfNeeded();
+    const box = (await pick.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.getByRole('toolbar', { name: 'Bulk actions' })).toBeVisible();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.getByRole('toolbar', { name: 'Bulk actions' })).toBeHidden();
 
     // A card opens the same slideout as a row
     await page.getByRole('button', { name: new RegExp(`grid-b-${run}`) }).click();
@@ -180,7 +188,7 @@ test.describe('Library', () => {
     await expect(helpers.documentsGrid()).toBeVisible();
   });
 
-  test('should show a collection as its own page', async ({ dynamicUserPage: page }) => {
+  test('should show a label as its own page', async ({ dynamicUserPage: page }) => {
     const helpers = new TestHelpers(page);
     const run = Math.random().toString(36).slice(2, 6);
     const [id] = await seedTextDocuments(helpers, [`collected-${run}.txt`, `loose-${run}.txt`]);
@@ -196,7 +204,7 @@ test.describe('Library', () => {
 
     await page.goto(`/documents?label=${label}`);
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-    await expect(page.getByText(`collected-${run}.txt`)).toBeVisible();
-    await expect(page.getByText(`loose-${run}.txt`)).toHaveCount(0);
+    await expect(page.getByRole('checkbox', { name: `Select collected-${run}.txt` })).toBeAttached();
+    await expect(page.getByRole('checkbox', { name: `Select loose-${run}.txt` })).toHaveCount(0);
   });
 });

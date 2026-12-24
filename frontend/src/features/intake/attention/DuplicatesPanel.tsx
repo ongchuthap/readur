@@ -6,7 +6,7 @@ import { formatBytes, formatDateTime, shortHash } from '../shared/format';
 import { Notice, sharedStyles } from '../shared/parts';
 import { useLoader } from '../shared/useLoader';
 import { useDocumentDrawer } from '../../document/drawer/DocumentDrawerContext';
-import { DOCUMENTS_CHANGED_EVENT } from '../../shell/useDocumentTotal';
+import { DOCUMENTS_CHANGED_EVENT } from '../../shell/documentEvents';
 
 export const DUPLICATES_PAGE_SIZE = 25;
 

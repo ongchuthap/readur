@@ -21,7 +21,7 @@ test.describe('Search Functionality', () => {
   });
 
   const searchBox = (page: Page) => page.getByRole('searchbox', { name: 'Search documents' });
-  /** One result per document: its name is the level-3 heading. */
+  /** One result per document: its name, without the file ending, is the level-3 heading. */
   const results = (page: Page): Locator => page.getByRole('main').getByRole('heading', { level: 3 });
   const result = (page: Page, name: string): Locator => page.getByRole('main').getByRole('listitem').filter({ has: page.getByRole('heading', { level: 3, name }) });
 
@@ -39,7 +39,7 @@ test.describe('Search Functionality', () => {
     await expect(searchBox(page)).toBeFocused();
     await expect(page.getByRole('button', { name: 'Search help' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Find anything in your documents' })).toBeVisible();
-    for (const name of ['Type', 'Collection', 'Source', 'Added', 'Status']) {
+    for (const name of ['Type', 'Label', 'Source', 'Added', 'Status']) {
       await expect(page.getByRole('search', { name: 'Search and filter' }).getByRole('button', { name })).toBeVisible();
     }
   });
@@ -49,15 +49,16 @@ test.describe('Search Functionality', () => {
 
     await expect(page.getByText(`2 documents match “${SEARCH_QUERIES.content}”`)).toBeVisible();
     await expect(results(page)).toHaveCount(2);
-    await expect(result(page, 'test1.png')).toBeVisible();
-    await expect(result(page, 'test3.jpeg')).toBeVisible();
-    // Newest first, under a month heading, with a histogram of every match by month
+    await expect(result(page, 'test1')).toBeVisible();
+    await expect(result(page, 'test3')).toBeVisible();
+    // Newest first, under a month heading; matches of a single month need no histogram
     await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Matches by month' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Matches by month' })).toHaveCount(0);
   });
 
-  test('should carry a search typed in the Library over to Search', async ({ dynamicUserPage: page }) => {
+  test('should be reached from Documents', async ({ dynamicUserPage: page }) => {
     await page.goto('/documents');
+    await page.getByRole('link', { name: 'Advanced search' }).click();
     await searchBox(page).fill('text 3');
     await searchBox(page).press('Enter');
     await expect(page).toHaveURL(/\/search\?q=text(\+|%20)3/);
@@ -66,7 +67,7 @@ test.describe('Search Functionality', () => {
 
   test('should show search suggestions', async ({ dynamicUserPage: page }) => {
     // Type-ahead suggestions live in the ⌘K palette
-    await page.getByRole('button', { name: 'Search documents' }).first().click();
+    await page.getByRole('button', { name: 'Find anything' }).first().click();
     const palette = page.getByRole('dialog', { name: 'Command palette' });
     await palette.getByRole('searchbox', { name: 'Search' }).pressSequentially('some text', { delay: 50 });
     const documents = palette.getByRole('group', { name: 'Documents' });
@@ -90,11 +91,13 @@ test.describe('Search Functionality', () => {
     await expect(results(page)).toHaveCount(2);
   });
 
-  test('should narrow to a month from the histogram', async ({ dynamicUserPage: page }) => {
-    await search(page, SEARCH_QUERIES.content);
+  test('should show a month picked by its dates in the histogram, and widen to all dates again', async ({ dynamicUserPage: page }) => {
+    const now = new Date();
+    const day = (date: Date) => date.toISOString().slice(0, 10);
+    const first = day(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)));
+    const last = day(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)));
+    await page.goto(`/search?q=${encodeURIComponent(SEARCH_QUERIES.content)}&from=${first}&to=${last}`);
     const month = page.getByRole('group', { name: 'Matches by month' }).getByRole('button').last();
-    await month.click();
-    await expect(page).toHaveURL(/from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}/);
     await expect(month).toHaveAttribute('aria-pressed', 'true');
     await expect(results(page)).toHaveCount(2);
     await page.getByRole('button', { name: 'Show all dates' }).click();
@@ -111,7 +114,7 @@ test.describe('Search Functionality', () => {
 
     await search(page, 'text from text 3');
     await expect(results(page)).toHaveCount(1);
-    await expect(results(page).first()).toContainText('test3.jpeg');
+    await expect(results(page).first()).toContainText('test3');
   });
 
   test('should handle empty search results', async ({ dynamicUserPage: page }) => {
@@ -122,7 +125,7 @@ test.describe('Search Functionality', () => {
 
   test('should open a result in the drawer over the results, finding the search words', async ({ dynamicUserPage: page }) => {
     await search(page, 'text 1');
-    await results(page).filter({ hasText: 'test1.png' }).getByRole('link').first().click();
+    await results(page).filter({ hasText: 'test1' }).getByRole('link').first().click();
     await expect(page).toHaveURL(/\/search\?q=text(\+|%20)1.*&document=[0-9a-f-]{36}/, { timeout: TIMEOUTS.medium });
     const drawer = page.getByRole('dialog', { name: 'test1.png' });
     await expect(drawer).toBeVisible();
@@ -131,19 +134,20 @@ test.describe('Search Functionality', () => {
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/\/search\?q=text(\+|%20)1/);
     await expect(page).not.toHaveURL(/document=/);
-    await expect(results(page).filter({ hasText: 'test1.png' })).toBeVisible();
+    await expect(results(page).filter({ hasText: 'test1' })).toBeVisible();
   });
 
-  test('should save the matches as a collection that appears in the sidebar', async ({ dynamicUserPage: page }) => {
+  test('should save the matches under a label that then has its own page', async ({ dynamicUserPage: page }) => {
     await search(page, SEARCH_QUERIES.content);
     await page.getByText('Select all on this page').click();
-    await page.getByRole('toolbar', { name: 'Bulk actions' }).getByRole('button', { name: 'Save as collection' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Save 2 documents as a collection' });
+    await page.getByRole('toolbar', { name: 'Bulk actions' }).getByRole('button', { name: 'Save under a label' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Save 2 documents under a label' });
     const name = `Scans ${Math.random().toString(36).slice(2, 6)}`;
     await dialog.getByRole('textbox', { name: /Name/ }).fill(name);
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText(`2 documents saved to “${name}”`)).toBeVisible();
-    const link = page.getByRole('link', { name: new RegExp(name) }).first();
+    await page.goto('/documents');
+    const link = page.getByRole('navigation', { name: 'Labels' }).getByRole('link', { name: new RegExp(name) });
     await expect(link).toBeVisible();
     await link.click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();

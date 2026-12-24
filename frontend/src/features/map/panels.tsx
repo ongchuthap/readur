@@ -124,7 +124,7 @@ export function PlacesHere({
             </span>
             <span>{place.address}</span>
             <span className={styles.meta}>
-              {[catalogue?.fieldName(place.party.kind, place.field), period(place)].filter(Boolean).join(' · ')}
+              {[catalogue?.fieldName(place.party.kind, place.field), period(place)].filter(Boolean).join(', ')}
             </span>
             <span className={styles.meta}>{precision(place)}</span>
             <Button size="sm" variant="ghost" onPress={() => edit({ address: place.address, position: place, pinned: place.pinned })}>

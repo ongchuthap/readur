@@ -28,7 +28,7 @@
 
 .wordmark {
   font-family: var(--font-ui);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
   font-size: var(--fs-xl);
   line-height: 1;
@@ -37,7 +37,7 @@
 .title {
   margin: 0;
   font-family: var(--font-ui);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.015em;
   font-size: var(--fs-title);
   line-height: var(--lh-title);

@@ -32,7 +32,7 @@
 .title {
   margin: 0;
   font-size: var(--fs-lg);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--fg);
 }
 
@@ -144,7 +144,7 @@
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg);
   overflow-wrap: anywhere;
 }

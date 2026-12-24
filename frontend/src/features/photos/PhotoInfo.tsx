@@ -40,7 +40,7 @@ export function PhotoInfo({ photo }: { photo: PhotoDetail }) {
   const facts: Fact[] = [
     ...(photo.camera ? [{ label: t('photos.camera', 'Camera'), value: photo.camera }] : []),
     ...(details.lens ? [{ label: t('photos.lens', 'Lens'), value: String(details.lens) }] : []),
-    ...(exposure.length ? [{ label: t('photos.exposure', 'Exposure'), value: exposure.join(' · ') }] : []),
+    ...(exposure.length ? [{ label: t('photos.exposure', 'Exposure'), value: exposure.join(', ') }] : []),
     ...(details.altitude !== undefined ? [{ label: t('photos.altitude', 'Altitude'), value: `${details.altitude} m` }] : []),
     ...(photo.width && photo.height ? [{ label: t('photos.size', 'Size'), value: `${photo.width} × ${photo.height}` }] : []),
     { label: t('photos.fileSize', 'File size'), value: formatBytes(photo.file_size, i18n.language) },

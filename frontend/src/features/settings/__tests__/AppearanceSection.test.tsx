@@ -53,7 +53,7 @@ describe('AppearanceSection', () => {
     await user.click(screen.getByRole('radio', { name: /System/ }));
     await waitFor(() => expect(document.documentElement).toHaveAttribute('data-theme', 'dark'));
     expect(storage.getItem('themeMode')).toBeNull();
-    expect(screen.getByText('System · Dark')).toBeInTheDocument();
+    expect(screen.getByText('System, Dark')).toBeInTheDocument();
   });
 
   it('starts on "System" when nothing is saved', async () => {

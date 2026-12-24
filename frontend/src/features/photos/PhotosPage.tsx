@@ -51,7 +51,6 @@ export function PhotosPage() {
   const holdsFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files');
   const meta = status
     ? [
-        t('photos.count', { count: status.photos, defaultValue: '{{count}} photos', defaultValue_one: '1 photo' }),
         status.waiting > 0 ? t('photos.reading', { count: status.waiting, n: count(status.waiting), defaultValue: '{{n}} being read' }) : null,
         status.waiting === 0 && status.faces_waiting > 0 && status.faces_enabled && status.faces_installed
           ? t('photos.readingFaces', { count: status.faces_waiting, n: count(status.faces_waiting), defaultValue: 'looking for faces in {{n}}' })
@@ -59,7 +58,7 @@ export function PhotosPage() {
         status.failed > 0 ? t('photos.unreadable', { count: status.failed, n: count(status.failed), defaultValue: '{{n}} could not be read' }) : null,
       ]
         .filter(Boolean)
-        .join(' · ')
+        .join(', ')
     : undefined;
 
   return (
@@ -81,9 +80,10 @@ export function PhotosPage() {
     >
       <PageHeader
         title={t('photos.title', 'Photos')}
+        figure={status ? t('photos.count', { count: status.photos, defaultValue: '{{count}} photos', defaultValue_one: '1 photo' }) : undefined}
         meta={meta}
         actions={
-          <Button variant="primary" icon={<Add fontSize="inherit" />} onPress={() => input.current?.click()}>
+          <Button variant="ghost" icon={<Add fontSize="inherit" />} onPress={() => input.current?.click()}>
             {t('photos.add', 'Add photos')}
           </Button>
         }
@@ -108,7 +108,7 @@ export function PhotosPage() {
         />
       ) : null}
       <Tabs selectedKey={view} onSelectionChange={(key) => key !== view && setParams(key === 'library' ? {} : { view: String(key) })}>
-        <TabList aria-label={t('photos.views', 'Views')}>
+        <TabList look="pills" aria-label={t('photos.views', 'Views')}>
           <Tab id="library">{t('photos.library', 'Library')}</Tab>
           <Tab id="people">{t('photos.people', 'People')}</Tab>
           <Tab id="albums">{t('photos.albums', 'Albums')}</Tab>

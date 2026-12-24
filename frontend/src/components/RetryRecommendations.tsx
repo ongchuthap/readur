@@ -142,7 +142,7 @@ export const RetryRecommendations: React.FC<RetryRecommendationsProps> = ({
               </div>
               <p className={styles.muted}>{r.description}</p>
               <p className={styles.mono}>
-                {t('intake.recommend.count', '{{count}} documents · {{pattern}}', {
+                {t('intake.recommend.count', '{{count}} documents, {{pattern}}', {
                   count: r.document_count,
                   pattern: r.reason.replace(/_/g, ' '),
                 })}

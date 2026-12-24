@@ -29,8 +29,8 @@ test.describe('Document Management', () => {
   test('should display document list', async ({ dynamicUserPage: page }) => {
     await page.goto('/documents');
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
-    await expect(page.getByRole('searchbox', { name: 'Search documents' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Advanced search' })).toHaveAttribute('href', '/search');
 
     // The default layout lists it as a card, under a month heading carrying the month's count
     await expect(helpers.documentCard('test1.png')).toBeVisible();
@@ -63,15 +63,16 @@ test.describe('Document Management', () => {
   test('should display document metadata', async ({ dynamicUserPage: page }) => {
     const drawer = await openDocument(page);
 
-    // One facts line under the name: type, size, source, when it was added and the OCR score.
+    // One facts line under the name: type, size, source and when it was added.
     const summary = drawer.getByRole('group', { name: 'Document summary' });
     await expect(summary).toContainText('Indexed');
     await expect(summary).toContainText('PNG');
     await expect(summary).toContainText(/KB/);
     await expect(summary).toContainText('Upload');
     await expect(summary).toContainText(/Added /);
-    await expect(summary).toContainText(/OCR \d+%/);
     await expect(summary).not.toContainText('—');
+    // How sure the reading was stands beside the text it is about.
+    await expect(drawer.getByText(/\d+% confidence/)).toBeVisible();
 
     // The rest sits in the Details tab.
     await drawer.getByRole('tab', { name: 'Details' }).click();

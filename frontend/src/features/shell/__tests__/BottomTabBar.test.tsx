@@ -17,10 +17,10 @@ vi.mock('../../../services/api', () => ({
 const location = () => screen.getByRole('status', { name: 'location' });
 const DESTINATIONS = [
   ['Home', '/home'],
-  ['Search', '/search'],
-  ['Library', '/documents'],
+  ['Documents', '/documents'],
   ['Photos', '/photos'],
-  ['Intake', '/intake'],
+  ['Contacts', '/people'],
+  ['Map', '/map'],
 ] as const;
 
 beforeEach(() => {
@@ -37,7 +37,7 @@ describe('bottom tab bar visibility', () => {
     expect(screen.getAllByRole('navigation', { name: 'Main' })).toHaveLength(1);
   });
 
-  it('replaces the sidebar nav on a narrow screen', () => {
+  it('replaces the bar at the top on a narrow screen', () => {
     setMedia(NARROW);
     renderShell();
     const navs = screen.getAllByRole('navigation');
@@ -93,10 +93,10 @@ describe('bottom tab bar items', () => {
   });
 
   it('marks the item for the current location', () => {
-    renderShell({ path: '/intake?section=watch' });
+    renderShell({ path: '/photos?view=albums' });
     const bar = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(bar).getByRole('link', { name: 'Intake' })).toHaveAttribute('aria-current', 'page');
-    ['Home', 'Search', 'Library'].forEach((name) =>
+    expect(within(bar).getByRole('link', { name: 'Photos' })).toHaveAttribute('aria-current', 'page');
+    ['Home', 'Documents', 'Map'].forEach((name) =>
       expect(within(bar).getByRole('link', { name })).not.toHaveAttribute('aria-current'),
     );
   });
@@ -117,7 +117,7 @@ describe('bottom tab bar items', () => {
     const user = userEvent.setup();
     renderShell({ path: '/home' });
     within(screen.getByRole('navigation', { name: 'Main' }))
-      .getByRole('link', { name: 'Library' })
+      .getByRole('link', { name: 'Documents' })
       .focus();
     await user.keyboard('{Enter}');
     expect(location()).toHaveTextContent('/documents');
@@ -133,28 +133,17 @@ describe('bottom tab bar items', () => {
   it('turns the search field into an icon button that still opens the palette', async () => {
     const user = userEvent.setup();
     renderShell();
-    const search = screen.getByRole('button', { name: 'Search documents' });
-    expect(search).not.toHaveTextContent('Search documents…');
+    const search = screen.getByRole('button', { name: 'Find anything' });
+    expect(search).toHaveTextContent('');
     await user.click(search);
     expect(await screen.findByRole('dialog', { name: 'Command palette' })).toBeInTheDocument();
   });
 });
 
 describe('bottom tab bar layout', () => {
-  it('lines the icons up on one row and keeps every label to one line', () => {
-    const css = readFileSync(resolve(__dirname, '../AppShell.module.css'), 'utf8');
-    const tabLink = css.match(/\.tabLink \{[^}]*\}/)?.[0] ?? '';
-    expect(tabLink).toMatch(/justify-content:\s*flex-start/);
-    const label = css.match(/\.tabLabel \{[^}]*\}/)?.[0] ?? '';
-    expect(label).toMatch(/white-space:\s*nowrap/);
-    expect(label).toMatch(/text-overflow:\s*ellipsis/);
-  });
-
-  it('uses the short "Search" in the tab bar while the sidebar says "Advanced search"', () => {
-    setMedia(NARROW);
-    renderShell({ path: '/home' });
-    const bar = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(bar).getByRole('link', { name: 'Search' })).toHaveAttribute('href', '/search');
-    expect(within(bar).queryByRole('link', { name: 'Advanced search' })).not.toBeInTheDocument();
+  it('keeps every label to one line, so the icons line up', () => {
+    const css = readFileSync(resolve(__dirname, '../PrimaryNav.module.css'), 'utf8');
+    expect(css.match(/\n\.link \{[^}]*\}/)?.[0]).toMatch(/white-space:\s*nowrap/);
+    expect(css.match(/\n\.bottom \.label \{[^}]*\}/)?.[0]).toMatch(/text-overflow:\s*ellipsis/);
   });
 });

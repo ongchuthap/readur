@@ -61,7 +61,7 @@ import { Delete, Download, GridView, LocationOn, MoreVert, Refresh, Share, Uploa
 import styles from './Gallery.module.css';
 
 /**
- * Every primitive in every state, for checking the Studio look in light and dark
+ * Every primitive in every state, for checking them in light and dark
  * against the design mockups. Development builds only (`/dev/ui`).
  */
 
@@ -163,7 +163,7 @@ export default function Gallery() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <h1 className={styles.h1}>Studio primitives</h1>
+        <h1 className={styles.h1}>Readur primitives</h1>
         <Button variant="secondary" onPress={toggle}>
           {mode === 'dark' ? 'Switch to light' : 'Switch to dark'}
         </Button>
@@ -297,10 +297,8 @@ export default function Gallery() {
               title={r.name}
               thumbnail={<Thumb />}
               onOpen={() => {}}
-              meta={`PDF · 3 pp · ${r.added}`}
-              status={r.status}
-              labels={<LabelChip name={LABELS[Number(r.id) - 1].name} color={LABELS[Number(r.id) - 1].color} size="small" />}
-              source={r.source}
+              meta={`Hoa Lâm Power, ${r.added}`}
+              labels={[{ id: r.id, name: LABELS[Number(r.id) - 1].name, color: LABELS[Number(r.id) - 1].color }]}
               selectLabel={`Select ${r.name}`}
               isSelected={selected.has(r.id)}
               onSelectionChange={(on) =>
@@ -311,7 +309,7 @@ export default function Gallery() {
                   return next;
                 })
               }
-              isChanged={r.id === '2'}
+              newLabel={r.id === '2' ? 'New' : undefined}
               quickActions={<IconButton label="Download" size="sm" icon={<Download fontSize="small" />} />}
             />
           ))}
@@ -331,7 +329,7 @@ export default function Gallery() {
             items={[
               { label: 'Pages', value: '14', mono: true },
               { label: 'Language', value: 'English' },
-              { label: 'Added', value: 'Oct 7, 2026 · 09:14', mono: true },
+              { label: 'Added', value: 'Oct 7, 2026, 09:14', mono: true },
             ]}
           />
           <Pass aria-label="Document facts">

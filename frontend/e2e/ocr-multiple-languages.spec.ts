@@ -118,7 +118,8 @@ test.describe('OCR Multiple Languages', () => {
     test.setTimeout(TIMEOUTS.ocr + 30000);
     await helpers.openIntake('upload');
 
-    // Pick Spanish for this upload in the upload options
+    // The options come with the first file; pick Spanish for this upload
+    await page.locator('input[type="file"]').first().setInputFiles(TEST_FILES.spanishTest);
     const options = page.getByRole('region', { name: 'Apply to these uploads' });
     await options.getByRole('button', { name: /Add more languages/ }).click();
     await options
@@ -129,7 +130,6 @@ test.describe('OCR Multiple Languages', () => {
       'Spanish',
     );
 
-    await page.locator('input[type="file"]').first().setInputFiles(TEST_FILES.spanishTest);
     const upload = page.waitForResponse(
       (r) => /\/api\/documents$/.test(r.url()) && r.request().method() === 'POST',
       {

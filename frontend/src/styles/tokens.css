@@ -1,35 +1,52 @@
 /* Design tokens: the only source of colour, type, space, shape and motion.
-   Colour: tinted neutral surfaces with an indigo accent and an amber "new" signal (Studio). Source hues (--src-1..8) stay
-   at least 25° from the accent so a source badge never reads as an action. */
+   Colour: a calm neutral table on which papers and photos lie. Three colours come from Vietnamese
+   official papers: black print (--primary, the main buttons), blue pen ink (--accent: links,
+   selection, focus, and --new, not opened yet) and the red seal (--danger: needs you, or cannot be
+   undone). Kinds of things have a hue each (--kind-*), always with their icon or shape. Source hues
+   (--src-1..8) stay at least 25° from the ink so a source badge never reads as an action. */
 
 :root,
 [data-theme="light"] {
-  --bg: #F0F1F7;
+  --bg: #F1F2F4;
   --surface: #FFFFFF;
   --surface-2: #FFFFFF;
-  --surface-sunken: #E4E6F0;
-  --line: #D8DBE8;
-  --line-strong: #737896;
-  --fg: #161A2E;
-  --fg-2: #474C66;
-  --fg-meta: #585D78;
-  --accent: #4338CA;
-  --accent-hover: #3730A3;
-  --accent-soft: #E2E3F9;
+  --surface-sunken: #E6E8EB;
+  --line: #DCDFE3;
+  --line-strong: #7B8089;
+  --fg: #121316;
+  --fg-2: #474B53;
+  --fg-meta: #5C616A;
+  --primary: #121316;
+  --primary-hover: #33363D;
+  --primary-fg: #FFFFFF;
+  --accent: #1F43C6;
+  --accent-hover: #17349C;
+  --accent-soft: #E3E9FB;
   --accent-fg: #FFFFFF;
-  --new: #8F5300;
-  --new-fill: #BF7A0A;
-  --new-soft: #FCEFD6;
+  --new: #1F43C6;
+  --new-fill: #1F43C6;
+  --new-soft: #E3E9FB;
   --new-fg: #FFFFFF;
-  --ok: #1C7247;
-  --ok-soft: #D8F0E2;
-  --warn: #A3440C;
-  --warn-fill: #E8782E;
-  --warn-soft: #FCE5D5;
-  --danger: #B4313A;
-  --danger-soft: #F8DDE0;
+  --ok: #1B6E45;
+  --ok-soft: #DDF1E5;
+  --warn: #8A4A00;
+  --warn-fill: #D97A1A;
+  --warn-soft: #FBECD7;
+  --danger: #C4242F;
+  --danger-soft: #FBE4E4;
   --danger-fg: #FFFFFF;
-  --src-1: #1F6E9E;
+  --seal: #D22B36;
+  --kind-person: #B0376F;
+  --kind-org: #0B6E69;
+  --kind-doc: #1F43C6;
+  --kind-photo: #8F5300;
+  --kind-place: #2C7236;
+  --kind-person-soft: #F9E6EF;
+  --kind-org-soft: #DDF0EE;
+  --kind-doc-soft: #E3E9FB;
+  --kind-photo-soft: #F8EBD6;
+  --kind-place-soft: #E0F1E2;
+  --src-1: #146C8A;
   --src-2: #9636BC;
   --src-3: #22732C;
   --src-4: #5A6B13;
@@ -37,7 +54,7 @@
   --src-6: #BA2859;
   --src-7: #A83198;
   --src-8: #12766A;
-  --src-1-soft: #DFEEF7;
+  --src-1-soft: #DDF0F6;
   --src-2-soft: #F1E3F7;
   --src-3-soft: #E3F7E6;
   --src-4-soft: #F3F7E3;
@@ -45,45 +62,60 @@
   --src-6-soft: #F7E3EA;
   --src-7-soft: #F7E3F4;
   --src-8-soft: #DDF2EE;
-  --selection: #CDD0F7;
-  --scrollbar: #BDC1D6;
-  --shadow-1: 0 1px 2px rgba(22, 26, 46, 0.06), 0 4px 14px rgba(22, 26, 46, 0.06);
-  --shadow-overlay: 0 2px 6px rgba(22, 26, 46, 0.08), 0 16px 40px rgba(22, 26, 46, 0.14);
-  --scrim: rgba(16, 18, 40, 0.32);
-  --accent-soft-hover: #D3D5F5;
-  --focus-halo: rgba(67, 56, 202, 0.32);
-  --hover: rgba(22, 26, 46, 0.05);
-  --press: rgba(22, 26, 46, 0.09);
-  --bevel: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --selection: #CBD7FA;
+  --scrollbar: #BEC2C9;
+  --shadow-1: 0 1px 2px rgba(18, 19, 22, 0.05);
+  --shadow-paper: 0 1px 2px rgba(18, 19, 22, 0.10), 0 10px 24px -8px rgba(18, 19, 22, 0.22);
+  --shadow-overlay: 0 1px 2px rgba(18, 19, 22, 0.08), 0 16px 40px -10px rgba(18, 19, 22, 0.28);
+  --glass: rgba(255, 255, 255, 0.86);
+  --scrim: rgba(18, 19, 22, 0.36);
+  --accent-soft-hover: #D3DDF8;
+  --focus-halo: rgba(31, 67, 198, 0.24);
+  --hover: rgba(18, 19, 22, 0.05);
+  --press: rgba(18, 19, 22, 0.09);
 }
 
 [data-theme="dark"] {
-  --bg: #10121C;
-  --surface: #171A28;
-  --surface-2: #1D2132;
-  --surface-sunken: #0B0D15;
-  --line: #272B3D;
-  --line-strong: #646A88;
-  --fg: #E7E9F5;
-  --fg-2: #B3B8CF;
-  --fg-meta: #959BB6;
-  --accent: #A5B4FC;
-  --accent-hover: #C0CBFD;
-  --accent-soft: #262B52;
-  --accent-fg: #12153A;
-  --new: #FBC15E;
-  --new-fill: #FBC15E;
-  --new-soft: #3A2C10;
-  --new-fg: #1F1400;
-  --ok: #6FD69F;
-  --ok-soft: #15301F;
-  --warn: #FFA066;
-  --warn-fill: #FFA066;
-  --warn-soft: #3A2312;
-  --danger: #F28B93;
-  --danger-soft: #3A1A1E;
-  --danger-fg: #2A0A0E;
-  --src-1: #7CC0E8;
+  --bg: #141414;
+  --surface: #1F1F20;
+  --surface-2: #262628;
+  --surface-sunken: #0B0B0B;
+  --line: #323234;
+  --line-strong: #85888F;
+  --fg: #F4F4F5;
+  --fg-2: #C2C4C9;
+  --fg-meta: #9FA2A9;
+  --primary: #F4F4F5;
+  --primary-hover: #FFFFFF;
+  --primary-fg: #141414;
+  --accent: #9DB5FF;
+  --accent-hover: #BBCBFF;
+  --accent-soft: #28304A;
+  --accent-fg: #10183A;
+  --new: #9DB5FF;
+  --new-fill: #9DB5FF;
+  --new-soft: #28304A;
+  --new-fg: #10183A;
+  --ok: #7AD6A3;
+  --ok-soft: #17301F;
+  --warn: #F5B25C;
+  --warn-fill: #F5B25C;
+  --warn-soft: #3A2A12;
+  --danger: #FF8A84;
+  --danger-soft: #432021;
+  --danger-fg: #2A0A0A;
+  --seal: #E5484D;
+  --kind-person: #F08CB8;
+  --kind-org: #5CCFC6;
+  --kind-doc: #9DB5FF;
+  --kind-photo: #F0B45C;
+  --kind-place: #83CE8B;
+  --kind-person-soft: #40202F;
+  --kind-org-soft: #14332F;
+  --kind-doc-soft: #28304A;
+  --kind-photo-soft: #3A2A12;
+  --kind-place-soft: #1B361D;
+  --src-1: #7CC5DC;
   --src-2: #C79ED7;
   --src-3: #66C072;
   --src-4: #9EB739;
@@ -91,7 +123,7 @@
   --src-6: #DC9AB0;
   --src-7: #D59ACD;
   --src-8: #6FCFBF;
-  --src-1-soft: #16303F;
+  --src-1-soft: #15313A;
   --src-2-soft: #2D1736;
   --src-3-soft: #17361B;
   --src-4-soft: #2F3617;
@@ -99,48 +131,63 @@
   --src-6-soft: #361721;
   --src-7-soft: #361731;
   --src-8-soft: #163330;
-  --selection: #2E3570;
-  --scrollbar: #383D55;
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.25);
-  --shadow-overlay: 0 2px 8px rgba(0, 0, 0, 0.4), 0 18px 48px rgba(0, 0, 0, 0.45);
-  --scrim: rgba(4, 5, 12, 0.6);
-  --accent-soft-hover: #2F3563;
-  --focus-halo: rgba(165, 180, 252, 0.35);
-  --hover: rgba(231, 233, 245, 0.06);
-  --press: rgba(231, 233, 245, 0.1);
-  --bevel: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --selection: #33426F;
+  --scrollbar: #46474B;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-paper: 0 1px 2px rgba(0, 0, 0, 0.5), 0 14px 30px -8px rgba(0, 0, 0, 0.7);
+  --shadow-overlay: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 48px -8px rgba(0, 0, 0, 0.75);
+  --glass: rgba(38, 38, 40, 0.86);
+  --scrim: rgba(0, 0, 0, 0.6);
+  --accent-soft-hover: #33405F;
+  --focus-halo: rgba(157, 181, 255, 0.32);
+  --hover: rgba(244, 244, 245, 0.07);
+  --press: rgba(244, 244, 245, 0.12);
 }
 
 /* Before the theme is known (no data-theme yet), follow the system setting so a
    dark system never paints a light page first. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --bg: #10121C;
-    --surface: #171A28;
-    --surface-2: #1D2132;
-    --surface-sunken: #0B0D15;
-    --line: #272B3D;
-    --line-strong: #646A88;
-    --fg: #E7E9F5;
-    --fg-2: #B3B8CF;
-    --fg-meta: #959BB6;
-    --accent: #A5B4FC;
-    --accent-hover: #C0CBFD;
-    --accent-soft: #262B52;
-    --accent-fg: #12153A;
-    --new: #FBC15E;
-    --new-fill: #FBC15E;
-    --new-soft: #3A2C10;
-    --new-fg: #1F1400;
-    --ok: #6FD69F;
-    --ok-soft: #15301F;
-    --warn: #FFA066;
-    --warn-fill: #FFA066;
-    --warn-soft: #3A2312;
-    --danger: #F28B93;
-    --danger-soft: #3A1A1E;
-    --danger-fg: #2A0A0E;
-    --src-1: #7CC0E8;
+    --bg: #141414;
+    --surface: #1F1F20;
+    --surface-2: #262628;
+    --surface-sunken: #0B0B0B;
+    --line: #323234;
+    --line-strong: #85888F;
+    --fg: #F4F4F5;
+    --fg-2: #C2C4C9;
+    --fg-meta: #9FA2A9;
+    --primary: #F4F4F5;
+    --primary-hover: #FFFFFF;
+    --primary-fg: #141414;
+    --accent: #9DB5FF;
+    --accent-hover: #BBCBFF;
+    --accent-soft: #28304A;
+    --accent-fg: #10183A;
+    --new: #9DB5FF;
+    --new-fill: #9DB5FF;
+    --new-soft: #28304A;
+    --new-fg: #10183A;
+    --ok: #7AD6A3;
+    --ok-soft: #17301F;
+    --warn: #F5B25C;
+    --warn-fill: #F5B25C;
+    --warn-soft: #3A2A12;
+    --danger: #FF8A84;
+    --danger-soft: #432021;
+    --danger-fg: #2A0A0A;
+    --seal: #E5484D;
+    --kind-person: #F08CB8;
+    --kind-org: #5CCFC6;
+    --kind-doc: #9DB5FF;
+    --kind-photo: #F0B45C;
+    --kind-place: #83CE8B;
+    --kind-person-soft: #40202F;
+    --kind-org-soft: #14332F;
+    --kind-doc-soft: #28304A;
+    --kind-photo-soft: #3A2A12;
+    --kind-place-soft: #1B361D;
+    --src-1: #7CC5DC;
     --src-2: #C79ED7;
     --src-3: #66C072;
     --src-4: #9EB739;
@@ -148,7 +195,7 @@
     --src-6: #DC9AB0;
     --src-7: #D59ACD;
     --src-8: #6FCFBF;
-    --src-1-soft: #16303F;
+    --src-1-soft: #15313A;
     --src-2-soft: #2D1736;
     --src-3-soft: #17361B;
     --src-4-soft: #2F3617;
@@ -156,28 +203,18 @@
     --src-6-soft: #361721;
     --src-7-soft: #361731;
     --src-8-soft: #163330;
-    --selection: #2E3570;
-    --scrollbar: #383D55;
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.25);
-    --shadow-overlay: 0 2px 8px rgba(0, 0, 0, 0.4), 0 18px 48px rgba(0, 0, 0, 0.45);
-    --scrim: rgba(4, 5, 12, 0.6);
-    --accent-soft-hover: #2F3563;
-    --focus-halo: rgba(165, 180, 252, 0.35);
-    --hover: rgba(231, 233, 245, 0.06);
-    --press: rgba(231, 233, 245, 0.1);
-    --bevel: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    --selection: #33426F;
+    --scrollbar: #46474B;
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-paper: 0 1px 2px rgba(0, 0, 0, 0.5), 0 14px 30px -8px rgba(0, 0, 0, 0.7);
+    --shadow-overlay: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 48px -8px rgba(0, 0, 0, 0.75);
+    --glass: rgba(38, 38, 40, 0.86);
+    --scrim: rgba(0, 0, 0, 0.6);
+    --accent-soft-hover: #33405F;
+    --focus-halo: rgba(157, 181, 255, 0.32);
+    --hover: rgba(244, 244, 245, 0.07);
+    --press: rgba(244, 244, 245, 0.12);
   }
-}
-
-/* Older names, kept so styles not yet converted keep working. New code uses the names above. */
-:root {
-  --ground: var(--bg);
-  --signal: var(--new);
-  --signal-ink: var(--new-fg);
-  --danger-bg: var(--danger-soft);
-  --focus: var(--accent);
-  --btn-bg: var(--accent);
-  --btn-fg: var(--accent-fg);
 }
 
 :root {
@@ -190,24 +227,23 @@
   --z-palette: 1400;
   --z-skip: 1500;
 
-  /* Type (family names as declared by the @fontsource-variable packages) */
-  --font-ui: "Plus Jakarta Sans Variable", system-ui, sans-serif;
-  --font-label: "Plus Jakarta Sans Variable", system-ui, sans-serif;
-  --font-data: "JetBrains Mono Variable", ui-monospace, monospace;
-  --font-label-stretch: 100%;
-  --tracking-label: 0.07em;
+  /* Type: one family, drawn for Vietnamese (every stacked accent has its room). --font-data is
+     the same family, for figures; --font-code is only for text a machine reads (keys, commands). */
+  --font-ui: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-data: var(--font-ui);
+  --font-code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --fs-xs: 11px;
-  --fs-sm: 12px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
   --fs-md: 14px;
   --fs-lg: 16px;
-  --fs-xl: 20px;
+  --fs-xl: 19px;
   --fs-title: 24px;
-  --fs-2xl: 28px;
-  --fs-3xl: 40px;
-  --lh-body: 1.45;
-  --lh-display: 1.1;
-  --lh-title: 1.2;
+  --fs-2xl: 30px;
+  --fs-display: clamp(29px, 2vw + 20px, 42px);
+  --lh-body: 1.5;
+  --lh-display: 1.15;
+  --lh-title: 1.3;
 
   /* Space (4px module) */
   --s-1: 4px;
@@ -218,15 +254,20 @@
   --s-6: 32px;
   --s-7: 48px;
 
-  /* Shape: controls, panels and cards, overlays */
+  /* Shape. A paper has nearly square corners, a photo soft ones; panels and overlays are rounder.
+     Buttons and chips are pills. */
+  --radius-paper: 3px;
   --radius-sm: 8px;
   --radius: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
+  --radius-photo: 10px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
   --radius-pill: 999px;
 
   /* Shell */
-  --sidebar-width: 248px;
+  --topbar-height: 72px;
+  --rail-width: 232px;
+  --page-gutter: 28px;
 
   /* Motion */
   --dur-1: 120ms;
@@ -234,6 +275,12 @@
   --dur-3: 480ms;
   --ease: cubic-bezier(.2, .8, .2, 1);
   --ease-out-expo: cubic-bezier(.16, 1, .3, 1);
+}
+
+@media (max-width: 719px) {
+  :root {
+    --page-gutter: 18px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

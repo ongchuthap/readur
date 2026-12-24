@@ -18,7 +18,7 @@ test.describe('Command palette', () => {
 
     // With nothing typed it offers the destinations
     const goTo = palette(page).getByRole('group', { name: 'Go to' });
-    for (const d of ['Home', 'Advanced search', 'Library', 'Intake', 'Sources', 'Settings']) {
+    for (const d of ['Home', 'Documents', 'Photos', 'Contacts', 'Map', 'Intake', 'Sources', 'Settings', 'Advanced search']) {
       await expect(goTo.getByRole('menuitem', { name: d, exact: true })).toBeVisible();
     }
 
@@ -26,9 +26,9 @@ test.describe('Command palette', () => {
     await expect(palette(page)).toBeHidden();
   });
 
-  test('opens from the quick-find field in the sidebar', async ({ dynamicUserPage: page }) => {
+  test('opens from the search field in the bar', async ({ dynamicUserPage: page }) => {
     await page.goto('/home');
-    const trigger = page.getByRole('button', { name: 'Search documents' });
+    const trigger = page.getByRole('button', { name: 'Find anything' });
     await expect(trigger).toHaveAttribute('aria-keyshortcuts', /K/i);
     await trigger.click();
     await expect(palette(page)).toBeVisible();

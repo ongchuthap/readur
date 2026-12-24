@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAuth } from '../../contexts/AuthContext';
+import { queueService } from '../../services/api';
 import { PageHeader } from '../shell';
-import { ButtonLink } from '../../ui';
-import { Cloud, Upload } from '../../ui/icons';
 import { fetchArrivals, weekTotal } from './arrivals';
+import { ComingUp } from './ComingUp';
 import { fetchFailedOcr, fetchQueueFigures, POLL_MS } from './data';
-import { JustArrived } from './JustArrived';
+import { Decisions } from './Decisions';
+import { Latest } from './Latest';
 import { MarkAllSeen } from './MarkAllSeen';
-import { NeedsAttention } from './NeedsAttention';
-import { PipelinePanel } from './PipelinePanel';
-import { SourcesCard } from './SourcesCard';
+import { OftenSeen } from './OftenSeen';
 import { StatusLine } from './StatusLine';
 import { useResource } from './useResource';
 import styles from './Home.module.css';
@@ -18,66 +16,52 @@ import styles from './Home.module.css';
 const HOME_KINDS = ['document'] as const;
 const MINUTE_MS = 60_000;
 
-/** The current time, refreshed every minute so "2m ago" and quiet lanes stay true. */
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
+/** Today, still right after midnight in a tab left open. */
+function useToday(): string {
+  const { i18n } = useTranslation();
+  const say = () =>
+    new Intl.DateTimeFormat(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  const [today, setToday] = useState(say);
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), MINUTE_MS);
+    setToday(say());
+    const timer = window.setInterval(() => setToday(say()), MINUTE_MS);
     return () => window.clearInterval(timer);
-  }, []);
-  return now;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [i18n.language]);
+  return today.charAt(0).toLocaleUpperCase(i18n.language) + today.slice(1);
 }
 
-function useGreeting(now: number): string {
-  const { t } = useTranslation();
-  const { user } = useAuth();
-  const hour = new Date(now).getHours();
-  const name = user?.username ?? '';
-  if (hour < 5 || hour >= 18) return name ? t('home.greeting.evening', 'Good evening, {{name}}', { name }) : t('home.greeting.eveningPlain', 'Good evening');
-  if (hour < 12) return name ? t('home.greeting.morning', 'Good morning, {{name}}', { name }) : t('home.greeting.morningPlain', 'Good morning');
-  return name ? t('home.greeting.afternoon', 'Good afternoon, {{name}}', { name }) : t('home.greeting.afternoonPlain', 'Good afternoon');
-}
-
-/**
- * Home, laid out as the Studio mockup: the processing pipeline and what just arrived on the left,
- * what needs attention and the sources on the right. When the page is too narrow for two columns
- * the right column drops in under the pipeline (the DOM is already in that reading order).
- */
+/** The newest things on the table, then what to decide, what is coming up and who turns up a lot. */
 export default function Home() {
-  const { t } = useTranslation();
-  const now = useNow();
-  const greeting = useGreeting(now);
+  const today = useToday();
   const arrivals = useResource(fetchArrivals, POLL_MS);
   const failed = useResource(fetchFailedOcr, POLL_MS);
-  const stats = useResource(fetchQueueFigures, POLL_MS);
-
-  const week = arrivals.data ? weekTotal(arrivals.data) : undefined;
+  const queue = useResource(fetchQueueFigures, POLL_MS);
+  const busy = queue.data ? queue.data.processing + queue.data.pending > 0 : false;
+  const ocr = useResource(() => queueService.getOcrStatus().then((r) => r.data), POLL_MS);
+  const lanes = arrivals.data;
 
   return (
     <>
       <PageHeader
-        className={styles.header}
-        title={greeting}
-        meta={<StatusLine week={week} queue={stats.data} failed={failed.data} />}
+        title={today}
         actions={
           <>
+            <StatusLine
+              today={lanes?.reduce((sum, lane) => sum + lane.today, 0)}
+              week={lanes ? weekTotal(lanes) : undefined}
+              queue={queue.data}
+              isPaused={busy && (ocr.data?.is_paused ?? false)}
+            />
             <MarkAllSeen kinds={HOME_KINDS} />
-            <ButtonLink href="/sources?section=connections&new=1" variant="secondary" icon={<Cloud fontSize="inherit" />}>
-              {t('home.connectSource', 'Connect source')}
-            </ButtonLink>
-            <ButtonLink href="/intake?section=upload" variant="primary" icon={<Upload fontSize="inherit" />}>
-              {t('home.upload', 'Upload')}
-            </ButtonLink>
           </>
         }
       />
-      <div className={styles.layout}>
-        <PipelinePanel failed={failed} stats={stats} />
-        <div className={styles.side}>
-          <NeedsAttention failed={failed} />
-          <SourcesCard arrivals={arrivals} now={now} />
-        </div>
-        <JustArrived lanes={arrivals.data} now={now} className={styles.recent} />
+      <Latest />
+      <div className={styles.panels}>
+        <Decisions failed={failed} lanes={lanes} />
+        <ComingUp />
+        <OftenSeen />
       </div>
     </>
   );

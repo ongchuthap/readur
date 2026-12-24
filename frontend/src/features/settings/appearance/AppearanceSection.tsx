@@ -74,7 +74,7 @@ export default function AppearanceSection() {
         title={t('settings.appearance.theme', 'Theme')}
         summary={
           choice === 'system' && theme
-            ? `${themeWord('system')} · ${themeWord(theme.mode)}`
+            ? `${themeWord('system')}, ${themeWord(theme.mode)}`
             : themeWord(choice)
         }
       >

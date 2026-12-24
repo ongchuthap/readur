@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import {
   BoardTable,
   Button,
-  EmptyState,
   StatusMark,
   type BoardColumn,
   type StatusState,
@@ -14,7 +13,8 @@ import LanguageSelector from '../../../components/LanguageSelector';
 import { isShownLit, litReason, useLitCount } from '../../board/litStore';
 import { formatBytes } from '../shared/format';
 import { NameCell, Notice, ProgressCell, sharedStyles } from '../shared/parts';
-import { typeNames } from '../../../lib/readableTypes';
+import { CloudUpload } from '../../../ui/icons';
+import { typeFamilies } from '../../../lib/readableTypes';
 import { acceptFor } from './uploadConfig';
 import { RejectedFiles } from './RejectedFiles';
 import { useUploadLimits } from './useUploadLimits';
@@ -151,6 +151,7 @@ export function UploadSection() {
             'aria-hidden': true,
           })}
         />
+        <CloudUpload fontSize="inherit" aria-hidden="true" className={styles.dropIcon} />
         <p className={styles.dropTitle}>
           {isDragActive
             ? t('intake.upload.dropNow', 'Release to add')
@@ -160,92 +161,85 @@ export function UploadSection() {
           {t('intake.upload.chooseFiles', 'Choose files')}
         </Button>
         <p className={styles.accepted}>
-          {typeNames(limits.extensions).join(' · ')}
-          <span aria-hidden="true"> · </span>
-          <span>
-            {t('intake.upload.maxSize', 'max {{size}} MB per file', { size: limits.maxFileSizeMb })}
-          </span>
+          {[
+            ...typeFamilies(limits.extensions, (key, fallback) => t(key, fallback)),
+            t('intake.upload.maxSize', 'max {{size}} MB per file', { size: limits.maxFileSizeMb }),
+          ].join(', ')}
         </p>
       </div>
 
       <RejectedFiles files={queue.rejected} maxFileSizeMb={limits.maxFileSizeMb} />
 
-      <section className={styles.options} aria-labelledby={optionsId}>
-        <h2 id={optionsId} className={sharedStyles.heading}>
-          {t('intake.upload.options', 'Apply to these uploads')}
-        </h2>
-        <div className={styles.optionGrid}>
-          <div className={sharedStyles.stack}>
-            <LanguageSelector
-              selectedLanguages={options.languages}
-              primaryLanguage={options.primaryLanguage}
-              onLanguagesChange={options.changeLanguages}
-              disabled={queue.isUploading}
-            />
-          </div>
-          <div className={sharedStyles.stack}>
-            <span className={sharedStyles.heading}>{t('intake.upload.labels', 'Labels')}</span>
-            <LabelSelector
-              selectedLabels={options.selectedLabels}
-              availableLabels={options.availableLabels}
-              onLabelsChange={options.setSelectedLabels}
-              onCreateLabel={options.createLabel}
-              placeholder={t(
-                'intake.upload.labelsPlaceholder',
-                'Add labels to every uploaded file',
-              )}
-              size="medium"
-              disabled={options.labelsLoading}
-            />
-            {options.labelsError ? <Notice tone="danger">{options.labelsError}</Notice> : null}
-          </div>
-        </div>
-      </section>
+      {queue.items.length > 0 ? (
+        <>
+          <section className={styles.options} aria-labelledby={optionsId}>
+            <h2 id={optionsId} className={sharedStyles.heading}>
+              {t('intake.upload.options', 'Apply to these uploads')}
+            </h2>
+            <div className={styles.optionGrid}>
+              <div className={sharedStyles.stack}>
+                <LanguageSelector
+                  selectedLanguages={options.languages}
+                  primaryLanguage={options.primaryLanguage}
+                  onLanguagesChange={options.changeLanguages}
+                  disabled={queue.isUploading}
+                />
+              </div>
+              <div className={sharedStyles.stack}>
+                <span className={styles.optionName}>{t('intake.upload.labels', 'Labels')}</span>
+                <LabelSelector
+                  selectedLabels={options.selectedLabels}
+                  availableLabels={options.availableLabels}
+                  onLabelsChange={options.setSelectedLabels}
+                  onCreateLabel={options.createLabel}
+                  placeholder={t(
+                    'intake.upload.labelsPlaceholder',
+                    'Add labels to every uploaded file',
+                  )}
+                  size="medium"
+                  disabled={options.labelsLoading}
+                />
+                {options.labelsError ? <Notice tone="danger">{options.labelsError}</Notice> : null}
+              </div>
+            </div>
+          </section>
 
-      <div className={sharedStyles.toolbar}>
-        <Button
-          variant="primary"
-          onPress={() => void queue.uploadAll()}
-          isDisabled={waiting === 0 || queue.isUploading}
-        >
-          {queue.isUploading
-            ? t('intake.upload.uploading', 'Uploading {{done}} of {{total}}', {
-                done: queue.batch.done,
-                total: queue.batch.total,
-              })
-            : t('intake.upload.uploadAll', 'Upload all ({{count}})', { count: waiting })}
-        </Button>
-        <Button variant="ghost" onPress={queue.clearCompleted} isDisabled={done === 0}>
-          {t('intake.upload.clearDone', 'Clear finished')}
-        </Button>
-      </div>
+          <div className={sharedStyles.toolbar}>
+            <Button
+              variant="primary"
+              onPress={() => void queue.uploadAll()}
+              isDisabled={waiting === 0 || queue.isUploading}
+            >
+              {queue.isUploading
+                ? t('intake.upload.uploading', 'Uploading {{done}} of {{total}}', {
+                    done: queue.batch.done,
+                    total: queue.batch.total,
+                  })
+                : t('intake.upload.uploadAll', 'Upload all ({{count}})', { count: waiting })}
+            </Button>
+            <Button variant="ghost" onPress={queue.clearCompleted} isDisabled={done === 0}>
+              {t('intake.upload.clearDone', 'Clear finished')}
+            </Button>
+          </div>
 
-      <BoardTable
-        aria-label={t('intake.upload.boardLabel', 'Files to upload')}
-        columns={columns}
-        rows={queue.items}
-        getRowId={(i) => i.id}
-        isRowLit={(i) =>
-          i.status === 'success' && Boolean(i.documentId) && isShownLit('document', i.documentId!)
-        }
-        onRowAction={(id) => {
-          const item = queue.items.find((i) => i.id === id);
-          if (item?.status === 'success' && item.documentId) drawer.open(item.documentId);
-        }}
-        renderRowDetail={(i) =>
-          i.error ? <span className={sharedStyles.dangerText}>{i.error}</span> : null
-        }
-        emptyState={
-          <EmptyState
-            headingAs="h3"
-            title={t('intake.upload.emptyTitle', 'No files yet')}
-            description={t(
-              'intake.upload.emptyBody',
-              'Drop files above or choose them from your computer.',
-            )}
+          <BoardTable
+            aria-label={t('intake.upload.boardLabel', 'Files to upload')}
+            columns={columns}
+            rows={queue.items}
+            getRowId={(i) => i.id}
+            isRowLit={(i) =>
+              i.status === 'success' && Boolean(i.documentId) && isShownLit('document', i.documentId!)
+            }
+            onRowAction={(id) => {
+              const item = queue.items.find((i) => i.id === id);
+              if (item?.status === 'success' && item.documentId) drawer.open(item.documentId);
+            }}
+            renderRowDetail={(i) =>
+              i.error ? <span className={sharedStyles.dangerText}>{i.error}</span> : null
+            }
           />
-        }
-      />
+        </>
+      ) : null}
     </div>
   );
 }

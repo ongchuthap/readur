@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { photoService } from '../../services/api';
-import { Avatar, PhotoTile } from '../../ui';
+import { Avatar, PhotoTile, type AvatarProps } from '../../ui';
 import { photosHref } from './filters';
 import { describePhoto } from './format';
 import { Picture, useFace } from './Picture';
@@ -34,7 +34,7 @@ export function RecordPhotos({ partyId }: { partyId: string }) {
   );
 }
 
-/** A person as their face in a photo, or their initials. */
-export function FaceAvatar({ name, faceId, size }: { name: string; faceId?: string | null; size?: 'sm' }) {
-  return <Avatar name={name} src={useFace(faceId)} size={size} />;
+/** A person as their face in a photo, or anyone as their initials. */
+export function FaceAvatar({ faceId, ...rest }: Omit<AvatarProps, 'src'> & { faceId?: string | null }) {
+  return <Avatar {...rest} src={useFace(faceId)} />;
 }

@@ -1,0 +1,5 @@
+.mark { display: block; flex: none; }
+.page { fill: var(--primary); }
+/* The page stops short of the seal, in the colour of whatever the mark stands on. */
+.ring { fill: var(--mark-ground, var(--bg)); }
+.seal { fill: var(--seal); }

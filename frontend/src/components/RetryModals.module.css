@@ -20,23 +20,20 @@
   padding: 0;
   font-family: var(--font-ui);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg-2);
 }
 
 .label {
-  font-family: var(--font-label);
-  font-stretch: var(--font-label-stretch);
+  font-family: var(--font-ui);
   font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  font-weight: 500;
   color: var(--fg-meta);
 }
 
 .subject {
   margin: 0;
-  font-weight: 600;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -57,7 +54,7 @@
   margin: 0;
   padding: var(--s-2) var(--s-3);
   color: var(--danger);
-  background: var(--danger-bg);
+  background: var(--danger-soft);
   border: 1px solid var(--danger);
   border-radius: var(--radius);
 }
@@ -120,7 +117,7 @@
 }
 
 .radio[data-focus-visible]::before {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -152,9 +149,9 @@
 }
 
 .toggle[data-selected] {
-  background: var(--btn-bg);
-  color: var(--btn-fg);
-  border-color: var(--btn-bg);
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: var(--primary);
 }
 
 .toggle[data-selected]::before {
@@ -162,7 +159,7 @@
 }
 
 .toggle[data-focus-visible] {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -211,7 +208,7 @@
 }
 
 .thumb[data-focus-visible] {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -247,7 +244,7 @@
 }
 
 .cardTitle {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .criteria {

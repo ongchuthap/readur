@@ -4,15 +4,17 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../test/test-utils';
-import { partyService } from '../../../services/api';
+import { faceService, partyService } from '../../../services/api';
 import type { Mention, PartyCatalogue, PartyFact, PartyRecord, PartyReview } from '../../../types/generated';
 import { ToastProvider } from '../../../ui';
 import { forgetCatalogue } from '../catalogue';
 import { DocumentParties } from '../DocumentParties';
-import { PartiesPage } from '../PartiesPage';
+import Contacts from '../Contacts';
 
 vi.mock('../../../services/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  faceService: { groups: vi.fn() },
+  photoService: { list: vi.fn(async () => ({ data: { photos: [], total: 0 } })), image: vi.fn() },
   partyService: Object.fromEntries(
     [
       'catalogue', 'list', 'get', 'create', 'rename', 'delete', 'documents', 'addFact', 'updateFact', 'deleteFact',
@@ -96,7 +98,8 @@ function show(children: ReactNode, path = '/people') {
     </ToastProvider>,
   );
 }
-const page = (path?: string) => show(<PartiesPage kind="person" />, path);
+const page = (path?: string) => show(<Contacts />, path);
+const NOTHING: PartyReview = { mentions: [], mention_total: 0, proposals: [], proposal_total: 0, duplicates: [] };
 const drawer = async () => {
   const panel = await screen.findByRole('dialog', { name: AN.name });
   await within(panel).findByRole('switch', { name: 'Show every field' });
@@ -106,7 +109,8 @@ const drawer = async () => {
 beforeEach(() => {
   forgetCatalogue();
   m.catalogue.mockResolvedValue(answer(CATALOGUE));
-  m.review.mockResolvedValue(answer(REVIEW));
+  m.review.mockImplementation(async (kind) => answer(kind === 'person' ? REVIEW : NOTHING));
+  vi.mocked(faceService.groups).mockResolvedValue(answer([]));
   m.get.mockResolvedValue(answer(record()));
   m.list.mockResolvedValue(
     answer({
@@ -211,13 +215,16 @@ describe('people', () => {
       '20/1/2017Passport••••567aged 31',
     ]);
     await userEvent.click(within(panel).getByRole('tab', { name: 'Relations' }));
-    expect(within(panel).getByRole('tabpanel')).toHaveTextContent('FatherNguyễn Văn BìnhChildNguyễn Văn Bi');
+    const relations = within(within(panel).getByRole('tabpanel')).getAllByRole('listitem');
+    expect(relations).toHaveLength(2);
+    expect(relations[0]).toHaveTextContent('Nguyễn Văn BìnhFather');
+    expect(relations[1]).toHaveTextContent('Nguyễn Văn BiChild');
   });
 
   it('settles names and look-alikes', async () => {
     m.settle.mockResolvedValue(answer(record()));
     m.merge.mockResolvedValue(answer(record()));
-    page('/people?view=review');
+    page('/contacts/review');
     const names = await screen.findByRole('region', { name: 'Names without a record' });
     expect(names).toHaveTextContent('Party B');
     expect(names).toHaveTextContent('and 6 more');
@@ -229,13 +236,53 @@ describe('people', () => {
     expect(m.merge).toHaveBeenCalledWith('p-4', 'p-1');
   });
 
-  it('lists the days coming up', async () => {
-    m.dates.mockResolvedValue(
-      answer([{ date: '2027-02-06', kind: 'memorial', party: AN, fact_id: 'f', field: 'death.date', years: 5, lunar: '29/12' }]),
+  it('puts the days of people and organisations in one order', async () => {
+    const EVN = { id: 'p-7', kind: 'organization' as const, name: 'EVN' };
+    m.dates.mockImplementation(async (kind) =>
+      answer(
+        kind === 'person'
+          ? [{ date: '2027-02-06', kind: 'memorial', party: AN, fact_id: 'f', field: 'death.date', years: 5, lunar: '29/12' }]
+          : [{ date: '2027-01-15', kind: 'expiry', party: EVN, fact_id: 'g', field: 'id.licence', years: null, lunar: null }],
+      ),
     );
-    page('/people?view=dates');
-    expect(await screen.findByText('Death anniversary · 29/12 in the lunar calendar · 5 years')).toBeInTheDocument();
-    expect(m.dates).toHaveBeenCalledWith('person', 90);
+    page('/contacts/upcoming');
+    expect(await screen.findByText('Death anniversary, 29/12 in the lunar calendar, 5 years')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /^(EVN|Nguyễn Văn An)$/ }).map((a) => a.textContent)).toEqual(['EVN', AN.name]);
+    expect(m.dates.mock.calls).toEqual([['person', 90], ['organization', 90]]);
+    await userEvent.click(screen.getByRole('radio', { name: '365 days' }));
+    await waitFor(() => expect(m.dates).toHaveBeenLastCalledWith('organization', 365));
+  });
+
+  it('opens a record over the page it was named on', async () => {
+    page('/contacts/review');
+    const alike = await screen.findByRole('region', { name: 'Records that look alike' });
+    await userEvent.click(within(alike).getByRole('link', { name: AN.name }));
+    expect(await drawer()).toBeInTheDocument();
+    expect(screen.getByTestId('url')).toHaveTextContent('/contacts/review?party=p-1');
+  });
+
+  it('counts the decisions of both kinds', async () => {
+    m.review.mockResolvedValue(answer(REVIEW));
+    page();
+    const views = screen.getByRole('navigation', { name: 'Views' });
+    expect(await within(views).findByRole('link', { name: /To decide\D*4/ })).toHaveAttribute('href', '/contacts/review');
+  });
+
+  it.each([
+    ['/people?view=review', '/contacts/review'],
+    ['/organizations?view=dates&party=p-1', '/contacts/upcoming?party=p-1'],
+  ])('sends the old address %s to %s', async (from, to) => {
+    m.dates.mockResolvedValue(answer([]));
+    page(from);
+    await waitFor(() => expect(screen.getByTestId('url').textContent).toBe(to));
+  });
+
+  it('asks for a new record when the address says so, and forgets it when closed', async () => {
+    page('/organizations?new=1');
+    const dialog = await screen.findByRole('dialog', { name: 'New organisation' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.getByTestId('url').textContent).toBe('/organizations'));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('reads an address book and says what was left out', async () => {
@@ -262,7 +309,7 @@ describe('the parties of a document', () => {
     show(<DocumentParties documentId="d-1" />);
     const block = await screen.findByRole('region', { name: 'People and organisations' });
     expect(within(block).getByRole('link', { name: AN.name })).toHaveAttribute('href', '/people?party=p-1');
-    expect(block).toHaveTextContent('Issuer · printed as “Ng. V. An” · recognised by 001085000123');
+    expect(block).toHaveTextContent('Issuer, printed as “Ng. V. An”, recognised by 001085000123');
     expect(block).toHaveTextContent('Trần Thị Cúc');
 
     m.list.mockResolvedValue(answer({ parties: [{ id: 'p-5', kind: 'organization', name: 'EVN' }], total: 1 }));

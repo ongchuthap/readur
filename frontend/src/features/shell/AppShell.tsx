@@ -1,30 +1,33 @@
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { CommandPalette, IconButton, Skeleton, useCommandPaletteShortcut } from '../../ui';
+import { BrandMark, CommandPalette, IconButton, Skeleton, useCommandPaletteShortcut } from '../../ui';
 import { Menu } from '../../ui/icons';
 import { cx } from '../../ui/shared/FieldParts';
 import { useLitFeeders } from '../board/litFeeders';
 import { DocumentDrawerProvider } from '../document/drawer/DocumentDrawerContext';
 import { DocumentDrawerHost } from '../document/drawer/DocumentDrawerHost';
+import { AddMenu } from './AddMenu';
 import { AlertsButton } from './AlertsButton';
 import { HOME_PATH } from './destinations';
+import { MenuPanel } from './MenuPanel';
 import { MobileDrawer } from './MobileDrawer';
 import { PrimaryNav } from './PrimaryNav';
 import { SearchTrigger } from './SearchTrigger';
-import { Sidebar } from './Sidebar';
 import { useCollections } from './useCollections';
-import { useLatestSync, useSourcesList } from './useLastSynced';
-import { useDocumentTotal } from './useDocumentTotal';
+import { useSourcesList } from './useSourcesList';
 import { SyncToasts } from './SyncToasts';
 import { useMediaQuery } from './useMediaQuery';
 import { usePaletteSources } from './usePaletteSources';
+import { UserMenu } from './UserMenu';
 import styles from './AppShell.module.css';
 
 const STANDALONE_QUERY = '(display-mode: standalone)';
 
-/** Below this width the sidebar becomes a drawer and the tab bar appears. */
+/** Below this width the navigation moves to a tab bar and the menu to a drawer. */
 export const DRAWER_QUERY = '(max-width: 899px)';
+/** Below this width the search field in the top bar shrinks to its icon. */
+const COMPACT_QUERY = '(max-width: 1239px)';
 
 /** Installed-app mode (display-mode: standalone, or iOS home-screen). */
 function useIsStandalone(): boolean {
@@ -48,14 +51,25 @@ export interface AppShellProps {
   children?: ReactNode;
 }
 
+function Wordmark({ size }: { size: number }) {
+  const { t } = useTranslation();
+  return (
+    <Link to={HOME_PATH} className={styles.wordmark} aria-label={t('shell.home', 'Readur home')}>
+      <BrandMark size={size} />
+      <span aria-hidden="true">{t('common.appName', 'Readur')}</span>
+    </Link>
+  );
+}
+
 /**
- * Left sidebar with destinations, collections and sources; on narrow screens a slim top bar opens
- * the same sidebar as a drawer and a tab bar holds the main destinations.
+ * The bar over every page: the five destinations, finding, adding and the account. On a phone the
+ * destinations sit in a tab bar at the bottom, and a drawer holds what is browsed by.
  */
 export function AppShell({ children }: AppShellProps) {
   const { t } = useTranslation();
   const { key: locationKey } = useLocation();
   const isDrawerLayout = useMediaQuery(DRAWER_QUERY);
+  const isCompact = useMediaQuery(COMPACT_QUERY);
   const isStandalone = useIsStandalone();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -66,8 +80,6 @@ export function AppShell({ children }: AppShellProps) {
   const paletteSources = usePaletteSources();
   const labels = useCollections();
   const sources = useSourcesList();
-  const documentTotal = useDocumentTotal();
-  const lastSynced = useLatestSync(sources);
   useCommandPaletteShortcut(openPalette);
   useLitFeeders();
 
@@ -79,44 +91,39 @@ export function AppShell({ children }: AppShellProps) {
 
   // The installed app always gets the tab bar (CSS still hides it on wide screens).
   const showBottomBar = isDrawerLayout || isStandalone;
-  const sidebar = (
-    <Sidebar
-      onOpenPalette={openPalette}
-      labels={labels}
-      sources={sources}
-      lastSynced={lastSynced}
-      counts={documentTotal !== null ? { library: documentTotal } : undefined}
-    />
-  );
 
   return (
     <DocumentDrawerProvider>
-      <div className={cx(styles.shell, isDrawerLayout && styles.drawerLayout, showBottomBar && styles.withBottomBar)}>
+      <div className={cx(styles.shell, showBottomBar && styles.withBottomBar)}>
         <a href="#main" className={styles.skipLink}>
           {t('shell.skipToContent', 'Skip to content')}
         </a>
         <SyncToasts sources={sources} />
         {isDrawerLayout ? (
-          <header className={styles.mobileBar}>
+          <header className={styles.phoneBar}>
             <IconButton
               label={t('shell.menu.open', 'Open menu')}
               icon={<Menu fontSize="inherit" />}
               onPress={() => setDrawerOpen(true)}
               aria-expanded={drawerOpen}
             />
-            <Link to={HOME_PATH} className={styles.wordmark} aria-label={t('shell.home', 'Readur home')}>
-              <img src="/readur-64.png" alt="" width={24} height={24} className={styles.logo} />
-              <span className={styles.wordmarkText} aria-hidden="true">
-                {t('common.appName', 'Readur')}
-              </span>
-            </Link>
-            <div className={styles.mobileTools}>
+            <Wordmark size={26} />
+            <div className={styles.tools}>
               <SearchTrigger onOpen={openPalette} compact />
-              <AlertsButton />
+              <AddMenu compact />
             </div>
           </header>
         ) : (
-          <header className={styles.sidebarFrame}>{sidebar}</header>
+          <header className={styles.topBar}>
+            <Wordmark size={32} />
+            <PrimaryNav variant="top" label={t('shell.nav.label', 'Main')} />
+            <div className={styles.tools}>
+              <SearchTrigger onOpen={openPalette} compact={isCompact} />
+              <AddMenu compact={isCompact} />
+              <AlertsButton />
+              <UserMenu />
+            </div>
+          </header>
         )}
 
         <main id="main" tabIndex={-1} className={styles.main}>
@@ -130,7 +137,7 @@ export function AppShell({ children }: AppShellProps) {
 
         {isDrawerLayout ? (
           <MobileDrawer isOpen={drawerOpen} onOpenChange={setDrawerOpen} swipeEnabled>
-            {sidebar}
+            <MenuPanel labels={labels} />
           </MobileDrawer>
         ) : null}
 
@@ -145,7 +152,7 @@ export function AppShell({ children }: AppShellProps) {
           isOpen={paletteOpen}
           onOpenChange={setPaletteOpen}
           sources={paletteSources}
-          placeholder={t('shell.search.placeholder', 'Search documents…')}
+          placeholder={t('shell.search.placeholder', 'Document, person, organisation or page')}
         />
       </div>
     </DocumentDrawerProvider>

@@ -38,7 +38,7 @@
 }
 
 .url input {
-  font-family: var(--font-data);
+  font-family: var(--font-code);
   font-size: var(--fs-sm);
 }
 
@@ -76,7 +76,7 @@
 .sectionTitle {
   margin: 0;
   font-size: var(--fs-md);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg);
 }
 
@@ -109,7 +109,7 @@
 }
 
 .token {
-  font-family: var(--font-data);
+  font-family: var(--font-code);
   font-size: var(--fs-sm);
   color: var(--fg);
 }
@@ -118,10 +118,10 @@
   flex: none;
   padding: 1px var(--s-2);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg-2);
   background: var(--surface-2);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .status[data-status='active'] {
@@ -142,12 +142,9 @@
 }
 
 .linkMeta dt {
-  font-family: var(--font-label);
-  font-stretch: var(--font-label-stretch);
+  font-family: var(--font-ui);
   font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  font-weight: 500;
   color: var(--fg-meta);
 }
 

@@ -9,7 +9,7 @@ export interface SettingGroupProps {
   /** Stable id; `#id` in the URL opens the group on arrival. */
   id: string;
   title: string;
-  /** Current values in one line, e.g. "ENG, DEU · 4 jobs · 300s". */
+  /** Current values in one line, e.g. "ENG, DEU, 4 jobs, 300s". */
   summary?: ReactNode;
   children: ReactNode;
   /** Open on first render. */

@@ -24,6 +24,7 @@ vi.mock('../../features/document/drawer/DocumentDrawer', () => ({
 vi.mock('../../features/document/SharedRoute', async () => ({ default: (await import('./routeProbe')).probe('shared') }));
 vi.mock('../../features/intake', async () => ({ default: (await import('./routeProbe')).probe('intake') }));
 vi.mock('../../features/sources', async () => ({ default: (await import('./routeProbe')).probe('sources') }));
+vi.mock('../../features/parties/Contacts', async () => ({ default: (await import('./routeProbe')).probe('contacts') }));
 vi.mock('../../features/settings', async () => ({ default: (await import('./routeProbe')).probe('settings') }));
 vi.mock('../../features/auth/LoginRoute', async () => ({ default: (await import('./routeProbe')).probe('login') }));
 vi.mock('../../features/auth/CallbackRoute', async () => ({ default: (await import('./routeProbe')).probe('callback') }));
@@ -59,7 +60,7 @@ beforeEach(() => {
 describe('legacy redirects', () => {
   it('covers every old URL', () => {
     expect(LEGACY_ROUTES.map((r) => r.from).sort()).toEqual(
-      ['/', '/board', '/dashboard', '/upload', '/watch', '/documents/management', '/ignored-files', '/labels', '/debug', '/profile'].sort(),
+      ['/', '/board', '/dashboard', '/upload', '/watch', '/documents/management', '/ignored-files', '/labels', '/debug', '/profile', '/contacts'].sort(),
     );
   });
 
@@ -68,6 +69,7 @@ describe('legacy redirects', () => {
     '/intake': 'intake',
     '/sources': 'sources',
     '/settings': 'settings',
+    '/people': 'contacts',
     '/settings/labels': 'settings',
     '/settings/debug': 'settings',
     '/settings/account': 'settings',
@@ -113,6 +115,10 @@ describe('destinations', () => {
     ['/intake?section=upload', 'intake'],
     ['/sources?section=watch', 'sources'],
     ['/settings', 'settings'],
+    ['/people', 'contacts'],
+    ['/organizations', 'contacts'],
+    ['/contacts/review', 'contacts'],
+    ['/contacts/upcoming', 'contacts'],
   ])('%s loads the %s entry inside the shell', async (path, name) => {
     renderAt(path);
     expect(await entry(name)).toBeInTheDocument();

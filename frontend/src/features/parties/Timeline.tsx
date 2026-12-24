@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { PartyRecord } from '../../types/generated';
 import type { Catalogue } from './catalogue';
-import { ageAt, headline, partyHref, period } from './party';
+import { ageAt, capacity, headline, partyHref, period } from './party';
 import styles from './Parties.module.css';
 
 /** Everything on the record that has a date, from first to last. */
@@ -40,6 +40,9 @@ export function Timeline({ record, catalogue }: { record: PartyRecord; catalogue
                     said
                   )}
                 </span>
+              ) : null}
+              {fact.related && capacity(fact.value, fact.related) ? (
+                <span className={styles.hint}>{capacity(fact.value, fact.related)}</span>
               ) : null}
               {fact.place && fact.place !== said ? <span className={styles.hint}>{fact.place}</span> : null}
               {age && alive(age.years) ? (

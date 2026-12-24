@@ -195,12 +195,12 @@ describe('Library bulk actions', () => {
     await settle();
   });
 
-  test('searching leaves for the Search page and drops the selection', async () => {
+  test('leaving for the advanced search drops the selection', async () => {
     const user = userEvent.setup();
     renderLibrary();
     await select(user, /lease\.pdf/);
-    await user.type(screen.getByRole('searchbox', { name: 'Search documents' }), 'tax{Enter}');
-    await waitFor(() => expect(currentUrl()).toBe('/search?q=tax'));
+    await user.click(screen.getByRole('link', { name: 'Advanced search' }));
+    await waitFor(() => expect(currentUrl()).toBe('/search'));
     expect(screen.queryByRole('toolbar', { name: 'Bulk actions' })).not.toBeInTheDocument();
     await settle();
   });

@@ -1,13 +1,12 @@
 import type { ComponentType } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ToggleButton, ToggleButtonGroup, type Key } from 'react-aria-components';
+import { Segmented } from '../../../ui';
 import { sharedStyles } from '../shared/parts';
 import { CleanupPanel } from './CleanupPanel';
 import { DuplicatesPanel } from './DuplicatesPanel';
 import { FailedOcrPanel } from './FailedOcrPanel';
 import { LowConfidencePanel } from './LowConfidencePanel';
-import styles from './Attention.module.css';
 
 export const ATTENTION_VIEWS = ['failed', 'lowConfidence', 'duplicates', 'cleanup'] as const;
 export type AttentionView = (typeof ATTENTION_VIEWS)[number];
@@ -34,8 +33,7 @@ export function AttentionSection() {
     cleanup: t('intake.attention.view.cleanup', 'Cleanup'),
   };
 
-  const select = (keys: Set<Key>) => {
-    const next = parseView(String([...keys][0] ?? ''));
+  const select = (next: AttentionView) =>
     setParams(
       (prev) => {
         const out = new URLSearchParams(prev);
@@ -45,25 +43,16 @@ export function AttentionSection() {
       },
       { replace: true },
     );
-  };
 
   const View = VIEWS[view];
   return (
     <div className={sharedStyles.section}>
-      <ToggleButtonGroup
-        className={styles.segments}
-        aria-label={t('intake.attention.filter', 'Show')}
-        selectionMode="single"
-        disallowEmptySelection
-        selectedKeys={[view]}
-        onSelectionChange={select}
-      >
-        {ATTENTION_VIEWS.map((id) => (
-          <ToggleButton key={id} id={id} className={styles.segment}>
-            {labels[id]}
-          </ToggleButton>
-        ))}
-      </ToggleButtonGroup>
+      <Segmented
+        label={t('intake.attention.filter', 'Show')}
+        items={ATTENTION_VIEWS.map((id) => ({ id, label: labels[id] }))}
+        value={view}
+        onChange={select}
+      />
       <View />
     </div>
   );

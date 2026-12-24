@@ -96,7 +96,7 @@ function FoldedFields<T>({
             <span className={styles.meta}>
               {metas.map((m, i) => (
                 <Fragment key={i}>
-                  {i > 0 ? <span className={styles.metaSep}> · </span> : null}
+                  {i > 0 ? ', ' : null}
                   {m}
                 </Fragment>
               ))}
@@ -186,6 +186,7 @@ export function BoardTable<T>({
       data-density={density}
       data-layout={narrow ? 'stacked' : undefined}
       data-selectable={multiple ? 'true' : undefined}
+      data-empty={rows.length === 0 && !showSkeleton ? 'true' : undefined}
       aria-busy={isLoading || undefined}
       {...pressHandlers}
     >

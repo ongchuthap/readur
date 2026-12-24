@@ -40,7 +40,7 @@
 }
 
 .option[data-selected] {
-  font-weight: 600;
+  font-weight: 500;
   color: var(--accent);
   background: var(--accent-soft);
 }

@@ -43,7 +43,7 @@ Readur is self-hosted and owns the whole pipeline: ingest, OCR, full-text search
 ## Brand Commitments
 
 - The name is "Readur". The existing logo assets are `frontend/public/readur*.png` and `favicon.ico`.
-- The current indigo/Inter "Studio v3" look is not a commitment. The user asked for a fresh redesign.
+- The look is described in `DESIGN.md`: papers and photos on a calm table. It replaced the indigo "Studio" look at the user's request.
 
 ## Evidence on Hand
 

@@ -42,7 +42,8 @@ export function Timeline({ bars, from, to, onPick, isLoading = false }: Timeline
     active.at(-1)?.month ??
     null;
 
-  if (bars.length === 0) return null;
+  // One month says nothing the count above does not.
+  if (bars.length === 0 || (bars.length === 1 && !picked)) return null;
 
   const press = (month: string, extend: boolean) => {
     if (extend && anchor.current) {

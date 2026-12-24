@@ -55,7 +55,7 @@ export function parseSection(value: string | null): IntakeSectionId {
   return (INTAKE_SECTION_IDS as readonly string[]).includes(value ?? '') ? (value as IntakeSectionId) : DEFAULT_INTAKE_SECTION;
 }
 
-/** Intake: add documents, check connections, and clear what needs attention. */
+/** Intake: add documents, and clear what needs attention. */
 export default function IntakePage() {
   const [params] = useSearchParams();
   const moved = sourcesRedirect(params);
@@ -95,29 +95,24 @@ function IntakeTabs() {
     setParams({ section: next });
   };
 
-  const connections =
-    summary.connections !== null
-      ? t('intake.meta.connections', '{{count}} connections', { count: summary.connections })
-      : null;
-  const attention =
-    summary.attention !== null ? t('intake.meta.attention', '{{count}} need attention', { count: summary.attention }) : null;
-  const processing =
-    summary.processing !== null ? t('intake.meta.processing', '{{count}} processing', { count: summary.processing }) : null;
-
-  // The headline states one number; the line under it carries the others, never the same one twice.
-  const figure = summary.attention ? attention : connections;
-  const meta = [connections, attention, processing].filter((part): part is string => Boolean(part) && part !== figure);
+  // Only what there is: a row of noughts says nothing.
+  const processing = summary.processing
+    ? t('intake.meta.processing', '{{count}} processing', { count: summary.processing })
+    : undefined;
+  const attention = summary.attention
+    ? t('intake.meta.attention', '{{count}} need attention', { count: summary.attention })
+    : undefined;
 
   return (
     <div className={styles.page}>
       <PageHeader
         title={t('intake.title', 'Intake')}
-        figure={figure ?? undefined}
-        meta={meta.length > 0 ? <span>{meta.join(' · ')}</span> : undefined}
+        figure={attention}
+        meta={processing}
       />
       <Tabs selectedKey={section} onSelectionChange={select}>
         <div ref={tabScroller} className={styles.tabScroller}>
-          <TabList aria-label={t('intake.sections.label', 'Intake sections')} className={styles.tabList}>
+          <TabList look="pills" aria-label={t('intake.sections.label', 'Intake sections')} className={styles.tabList}>
             {INTAKE_SECTION_IDS.map((id) => (
               <Tab key={id} id={id}>
                 {labels[id]}

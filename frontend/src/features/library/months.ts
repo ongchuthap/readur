@@ -35,11 +35,12 @@ function parts(key: string): [number, number] | null {
   return month >= 1 && month <= 12 ? [Number(m[1]), month] : null;
 }
 
-/** "March 2024" in the user's language. */
+/** "March 2024" in the user's language, with a capital as a heading. */
 export function monthLabel(key: string, lng?: string, style: 'long' | 'short' = 'long'): string {
   const p = parts(key);
   if (!p) return key;
-  return new Date(p[0], p[1] - 1, 1).toLocaleDateString(lng, { month: style, year: 'numeric' });
+  const label = new Date(p[0], p[1] - 1, 1).toLocaleDateString(lng, { month: style, year: 'numeric' });
+  return label.charAt(0).toLocaleUpperCase(lng) + label.slice(1);
 }
 
 /** First and last day of a month as `YYYY-MM-DD`, the URL's date format. */

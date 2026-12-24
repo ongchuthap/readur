@@ -33,7 +33,7 @@
   font-family: var(--font-ui);
   margin: 0;
   font-size: var(--fs-lg);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg);
 }
 
@@ -69,7 +69,7 @@
 .codeBlock {
   margin: 0;
   padding: var(--s-3);
-  font-family: var(--font-data);
+  font-family: var(--font-code);
   font-size: var(--fs-sm);
   line-height: var(--lh-body);
   white-space: pre-wrap;
@@ -118,7 +118,7 @@
   text-align: center;
   background: var(--new);
   color: var(--new-fg);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .chips {

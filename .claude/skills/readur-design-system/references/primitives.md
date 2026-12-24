@@ -4,7 +4,7 @@ All exported from `frontend/src/ui/index.ts`. Icons are React components from `f
 
 ## Actions
 
-**Button** — `variant: 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-solid'` (default `secondary`), `size: 'sm' | 'md'` (28 / 36px), `icon`, `isPending` (shows `Spinner`, sets `aria-busy`), plus React Aria props (`onPress`, `isDisabled`, …).
+**Button** — `variant: 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-solid'` (default `secondary`), `size: 'sm' | 'md'` (30 / 38px), `icon`, `isPending` (shows `Spinner`, sets `aria-busy`), plus React Aria props (`onPress`, `isDisabled`, …).
 ```tsx
 <Button variant="primary" icon={<Upload fontSize="inherit" />} onPress={openPicker}>{t('upload')}</Button>
 ```
@@ -15,14 +15,14 @@ Don't: use `danger-solid` outside a confirm dialog; put two primary buttons side
 <ButtonLink href="/sources?section=connections&new=1" variant="secondary" icon={<Cloud fontSize="inherit" />}>{t('home.connectSource')}</ButtonLink>
 ```
 
-**IconButton** — `label` (required: accessible name *and* tooltip), `icon`, `size`, `variant` (`danger` tints the glyph), `disabledReason` (muted, focusable, presses ignored, tooltip says why — use instead of `isDisabled` when the person should learn the reason). Always a visible soft square.
+**IconButton** — `label` (required: accessible name *and* tooltip), `icon`, `size`, `variant` (`danger` tints the glyph), `disabledReason` (muted, focusable, presses ignored, tooltip says why — use instead of `isDisabled` when the person should learn the reason). A bare icon that fills on hover; `variant="primary"` is the black disc of the phone bar's Add button.
 
-**Avatar** — `name`, `size: 'sm' | 'md' | 'lg'`, `src` (a face; initials without it). **Spinner** — `size`, `label` (with a label it is a status region). Use `Spinner` only inline; loading regions use `Skeleton`.
+**Avatar** — `name`, `kind: 'person' | 'organization' | 'account'` (disc or rounded square), `size: 'sm' | 'md' | 'lg' | 'xl'`, `src` (a face or logo; initials without it). **KindMark** — `kind: person | organization | document | photo | place | source`: a decorative icon tile, so the row says the kind in words too. **DayMark** — `date` (`YYYY-MM-DD`): the day large with its month under it. **BrandMark** — `size`. **Spinner** — `size`, `label` (with a label it is a status region). Use `Spinner` only inline; loading regions use `Skeleton`.
 
 ## Inputs
 
 **TextField** — `label`, `description`, `errorMessage` + `isInvalid`, `multiline`, `type`, `placeholder`. **SearchField** — same chrome, sunken bar, Esc clears. **Select** / **ComboBox** + `SelectItem` / `ComboBoxItem`. **Checkbox** — `label`, `description`, `isIndeterminate`. **Switch** — `label`, `description` (instant settings only). **ChoiceGroup** (`label`, `description`, React Aria `CheckboxGroup` props) + **ChoiceTile** (`value`, `label`, `description`) for options that need explaining.
-**Tabs** — `Tabs` / `TabList aria-label` / `Tab id` / `TabPanel id` for page sections. **Segmented** — `label`, `items: {id, label, icon?}[]`, `value`, `onChange`, `iconOnly` for 2–3 view choices (Grid | Table).
+**Tabs** — `Tabs` / `TabList aria-label look: 'line' | 'pills'` / `Tab id` / `TabPanel id`: `pills` for the parts of a page, `line` inside a panel. Parts that are pages of their own use `features/shell/SectionNav` (`label`, `items: {id, label, to, count?}[]`, `activeId`). **Segmented** — `label`, `items: {id, label, icon?}[]`, `value`, `onChange`, `iconOnly` for 2–5 views of one thing (Grid | Table).
 
 ## Status and labelling
 
@@ -30,7 +30,7 @@ Don't: use `danger-solid` outside a confirm dialog; put two primary buttons side
 **LabelChip** — `name`, `color`, `icon`, `count`, `size`, `onPress`, `onRemove` + `removeLabel`. Feature code with a `LabelData` uses `features/labels/Label`.
 **FilterChip** — `label`, `value`, `isActive`, `onPress`, `onClear`, `popover`.
 **SourceBadge** — `sourceId`, `kind` (`upload`, `watch`, or the source type), `name`, `type` (icon), `variant: 'tile' | 'chip'`, `showType`. Library rows use `features/library/SourceBadge` (`row`, `name`). **SourceTile** — the icon tile alone (`sourceId`, `kind`, `type`) for rows that print the name themselves (sidebar, lists).
-**ChangeTag** — children "New"/"Changed" (amber dot + word). **Kbd** — key text in the data face.
+**ChangeTag** — children "New"/"Changed" (ink dot + word). **Kbd** — key text in the data face.
 **Notice** — `tone: info | ok | warning | danger`, `title`, children, `action`, `onDismiss`, `live: 'alert' | 'status' | 'off'` (default: danger → alert), `prefix` (hidden word).
 ```tsx
 <Notice tone="danger" title={t('sync.unreachable', { host })} action={<Button variant="ghost" size="sm" onPress={edit}>{t('edit')}</Button>}>
@@ -41,11 +41,11 @@ Don't: use `danger-solid` outside a confirm dialog; put two primary buttons side
 
 ## Data
 
-**Card** — `as`, `padding: 'none' | 'sm' | 'md'`, `interactive`. The only way to get a surface panel. Don't nest Cards.
-**DocumentCard** — `title`, `thumbnail` (pass `DocumentThumbnail size="fill"`), `meta` (mono "PDF · 412 KB · 2d ago"), `status` (`StatusMark`), `labels` (first two + "+N"), `source` (`SourceBadge`), `flags` (top-right), `href` and/or `onOpen` (both fire on a link), `routerOptions` (history state sent with `href`, e.g. a drawer's `linkState`), `isSelected` + `onSelectionChange` + `selectLabel`, `isChanged`, `quickActions`, `as` (default `li` — wrap in a `ul`).
+**Card** — `as`, `padding: 'none' | 'sm' | 'md' | 'lg'`, `interactive`. The only way to get a surface panel. Don't nest Cards.
+**DocumentCard** — `title` (without the file ending: `lib/documentTitle`), `fullName`, `thumbnail` (`DocumentThumbnail size="page"`), `kind: 'paper' | 'photo'`, `ratio` (on a shelf: its own shape at one height), `meta` (one quiet line: who and when, or when and where), `status` (only while unfinished or failed), `labels` (dots, names for assistive tech), `newLabel` (the blue dot's word), `href` and/or `onOpen` (both fire on a link), `routerOptions` (history state sent with `href`, e.g. a drawer's `linkState`), `isSelected` + `onSelectionChange` + `selectLabel`, `quickActions`, `as` (default `li`: wrap in a `ul`). Feature code uses `DocumentTile`, which fills all of this from a document.
 **PhotoTile** — one photo in a wall of photos, a square without frame or caption: `label` (what it is, in words), `image`, `onOpen`, `isSelected` + `isSelecting` + `onSelectionChange` + `selectLabel`, `favoriteLabel`. **CoverTile** — many photos shown by one (album, year, person): `image`, `title`, `meta`, `onOpen`, `shape: 'square' | 'round'`, `footer`. Both are `li`s: wrap in a `ul`.
 **MapPin** — a mark on a map: `label`, `image` (a photo) or `icon`, `count`, `isSelected`, `onPress`. Placed by `Pin` in `features/map/MapCanvas`.
-**BoardTable** — `columns: BoardColumn[]` (`id`, `label`, `render`, `sortable`, `mono`, `isRowHeader`, `hideOnNarrow`, `fold`), `rows`, `getRowId`, `aria-label`, `sort`/`onSortChange`, `selectionMode`/`selectedKeys`/`onSelectionChange`, `onRowAction`, `isLoading`, `emptyState`, `density`.
+**BoardTable** — `columns: BoardColumn[]` (`id`, `label`, `render`, `sortable`, `mono`, `isRowHeader`, `hideOnNarrow`, `fold`), `rows`, `getRowId`, `aria-label`, `sort`/`onSortChange`, `selectionMode`/`selectedKeys`/`onSelectionChange`, `onRowAction`, `isLoading`, `emptyState`, `density`. Rows are 54px (`compact` 40); without rows the column headers are hidden and only `emptyState` shows.
 **Facts** — `items: {label, value, mono?}[]`, `title`. **YesNo** — `value`, `yes`, `no`. **Pass** + **PassCell** (`label`, `mono`, `span`, `wide`) for header strips.
 **EmptyState** — `title`, `description`, `action`, `icon` | `illustration`, `headingAs`.
 **Skeleton** — `width`, `height`, `lines`, `label`. **Pagination** — `page`, `pageSize`, `total`, `onChange(page, pageSize)`, `pageSizeOptions`.

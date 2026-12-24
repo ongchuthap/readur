@@ -20,7 +20,7 @@ export type FactChanges = { [K in keyof FactInput]?: FactInput[K] | null }
 /** People and organisations (`/parties`). */
 export const partyService = {
   catalogue: () => api.get<PartyCatalogue>('/parties/catalogue'),
-  list: (params: { kind?: PartyKind; query?: string; limit?: number; offset?: number }) =>
+  list: (params: { kind?: PartyKind; query?: string; order?: 'name' | 'recent'; limit?: number; offset?: number }) =>
     api.get<PartyPage>('/parties', { params }),
   /** Secret values come masked unless `reveal`. */
   get: (id: string, reveal = false) => api.get<PartyRecord>(`/parties/${id}`, { params: { reveal } }),

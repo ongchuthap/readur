@@ -470,9 +470,9 @@ export const BulkRetryModal: React.FC<BulkRetryModalProps> = ({
                 {preview.documents.slice(0, 10).map((doc) => (
                   <li key={doc.id}>
                     <span>{doc.filename}</span>
-                    <span className={styles.mono}> · {formatFileSize(doc.file_size)}</span>
+                    <span className={styles.mono}>, {formatFileSize(doc.file_size)}</span>
                     {doc.ocr_failure_reason ? (
-                      <span className={styles.muted}> · {doc.ocr_failure_reason}</span>
+                      <span className={styles.muted}>, {doc.ocr_failure_reason}</span>
                     ) : null}
                   </li>
                 ))}

@@ -10,8 +10,8 @@ import { Spinner } from '../Spinner';
 import styles from './Button.module.css';
 
 /**
- * `primary` is the filled accent action; `secondary` a quiet filled surface; `ghost` has no
- * chrome; `danger` is destructive text; `danger-solid` is the filled confirm inside a dialog.
+ * `primary` is the one black action of a page or dialog; `secondary` a white pill with a hairline;
+ * `ghost` has no chrome; `danger` is destructive text; `danger-solid` is the filled confirm inside a dialog.
  */
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-solid';
 
@@ -64,6 +64,7 @@ export function Button({
       {...rest}
       ref={setRef}
       isPending={isPending}
+      data-variant={variant}
       className={cx(styles.button, VARIANT_CLASS[variant], styles[size], className)}
     >
       {isPending ? (
@@ -93,7 +94,7 @@ export interface ButtonLinkProps extends Omit<RACLinkProps, 'children' | 'classN
  */
 export function ButtonLink({ variant = 'secondary', size = 'md', icon, children, className, ...rest }: ButtonLinkProps) {
   return (
-    <RACLink {...rest} className={cx(styles.button, VARIANT_CLASS[variant], styles[size], className)}>
+    <RACLink {...rest} data-variant={variant} className={cx(styles.button, VARIANT_CLASS[variant], styles[size], className)}>
       {icon ? (
         <span className={styles.icon} aria-hidden="true">
           {icon}

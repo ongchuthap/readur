@@ -93,10 +93,6 @@ export function OcrTextPanel({ document, ocr, ocrState: loadState, failure, init
   if (confidence != null) {
     stats.push(t('document.text.confidence', { value: Math.round(confidence), defaultValue: '{{value}}% confidence' }));
   }
-  const time = ocr?.ocr_processing_time_ms ?? document.ocr_processing_time_ms;
-  if (time) {
-    stats.push(t('document.text.time', { ms: formatNumber(time, i18n.language), defaultValue: '{{ms}} ms' }));
-  }
 
   return (
     <section className={styles.panel} aria-labelledby="document-text-heading">
@@ -169,7 +165,7 @@ export function OcrTextPanel({ document, ocr, ocrState: loadState, failure, init
         </div>
       </TextBody>
 
-      {stats.length > 0 ? <p className={styles.stats}>{stats.join(' · ')}</p> : null}
+      {stats.length > 0 ? <p className={styles.stats}>{stats.join(', ')}</p> : null}
     </section>
   );
 }

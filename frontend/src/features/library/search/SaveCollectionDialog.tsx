@@ -75,10 +75,10 @@ export function SaveCollectionDialog({ isOpen, onOpenChange, count, labels, sugg
 
   const validName = (): string | null => {
     const trimmed = name.trim();
-    if (!trimmed) return t('library.collection.nameRequired', 'Give the collection a name');
+    if (!trimmed) return t('library.collection.nameRequired', 'Give the label a name');
     if (trimmed.includes(',')) return t('labels.errors.commaNotAllowed', 'Label names cannot contain commas.');
     if (labels.some((l) => l.name.toLocaleLowerCase() === trimmed.toLocaleLowerCase())) {
-      return t('library.collection.nameTaken', 'A collection with this name exists. Pick it under “An existing collection”.');
+      return t('library.collection.nameTaken', 'A label with this name exists. Pick it under “An existing label”.');
     }
     return null;
   };
@@ -121,9 +121,9 @@ export function SaveCollectionDialog({ isOpen, onOpenChange, count, labels, sugg
         notifyLabelsChanged();
         setTarget('existing');
         setExistingId(collection.id);
-        toast.show({ title: t('library.collection.assignFailed', 'The collection was made, but the documents could not be added. Try again.'), tone: 'danger' });
+        toast.show({ title: t('library.collection.assignFailed', 'The label was made, but it could not be put on the documents. Try again.'), tone: 'danger' });
       } else if (target === 'new') {
-        setNameError(serverMessage(error) ?? t('library.collection.createFailed', 'The collection could not be made'));
+        setNameError(serverMessage(error) ?? t('library.collection.createFailed', 'The label could not be made'));
       } else {
         toast.show({ title: t('library.collection.assignFailedExisting', 'The documents could not be added'), tone: 'danger' });
       }
@@ -138,7 +138,7 @@ export function SaveCollectionDialog({ isOpen, onOpenChange, count, labels, sugg
     <Dialog
       isOpen={isOpen}
       onOpenChange={(next) => (next ? undefined : close())}
-      title={t('library.collection.title', { count, defaultValue: 'Save {{count}} documents as a collection', defaultValue_one: 'Save 1 document as a collection' })}
+      title={t('library.collection.title', { count, defaultValue: 'Save {{count}} documents under a label', defaultValue_one: 'Save 1 document under a label' })}
       actions={
         <>
           <Button variant="ghost" onPress={close} isDisabled={saving}>
@@ -170,10 +170,10 @@ export function SaveCollectionDialog({ isOpen, onOpenChange, count, labels, sugg
           isDisabled={saving}
         >
           <Radio value="new" className={styles.target}>
-            {t('library.collection.new', 'A new collection')}
+            {t('library.collection.new', 'A new label')}
           </Radio>
           <Radio value="existing" className={styles.target} isDisabled={labels.length === 0}>
-            {t('library.collection.existing', 'An existing collection')}
+            {t('library.collection.existing', 'An existing label')}
           </Radio>
         </RadioGroup>
         {target === 'new' ? (
@@ -196,8 +196,8 @@ export function SaveCollectionDialog({ isOpen, onOpenChange, count, labels, sugg
           </>
         ) : (
           <Select
-            label={t('library.collection.pick', 'Collection')}
-            placeholder={t('library.collection.pickPlaceholder', 'Choose a collection')}
+            label={t('library.collection.pick', 'Label')}
+            placeholder={t('library.collection.pickPlaceholder', 'Choose a label')}
             items={labels}
             selectedKey={existingId}
             onSelectionChange={(key) => setExistingId(key === null ? null : String(key))}

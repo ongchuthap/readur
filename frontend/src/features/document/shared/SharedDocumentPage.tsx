@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { sharedLinksPublicService, type SharedDocumentMetadata } from '../../../services/api';
-import { Button, EmptyState, Skeleton, TextField } from '../../../ui';
+import { BrandMark, Button, EmptyState, Skeleton, TextField } from '../../../ui';
 import { Download, Lock, Visibility } from '../../../ui/icons';
 import { filenameFromDisposition, saveBlob } from '../download';
 import { typeCodeOf } from '../../../lib/fileType';
@@ -127,7 +127,7 @@ export function SharedDocumentPage() {
     <div className={styles.page}>
       <header className={styles.header}>
         <span className={styles.wordmark}>
-          <img src="/readur-64.png" alt="" width={24} height={24} />
+          <BrandMark size={28} />
           Readur
         </span>
       </header>

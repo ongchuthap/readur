@@ -1144,13 +1144,13 @@
       "ai": "Analyse par IA"
     },
     "summary": {
-      "advanced": "fenêtre {{w}} · morphologie {{m}} · égalisation {{h}} · images {{s}}",
+      "advanced": "fenêtre {{w}}, morphologie {{m}}, égalisation {{h}}, images {{s}}",
       "defaultLanguage": "par défaut",
-      "enhancement": "luminosité {{b}} · contraste {{c}}× · bruit {{n}} · netteté {{s}}",
-      "enhancementSkipped": "ignorée · images originales uniquement",
-      "fileProcessing": "{{size}} · rotation {{rotate}}",
+      "enhancement": "luminosité {{b}}, contraste {{c}}×, bruit {{n}}, netteté {{s}}",
+      "enhancementSkipped": "ignorée, images originales uniquement",
+      "fileProcessing": "{{size}}, rotation {{rotate}}",
       "maxSize": "{{size}} Mo max",
-      "imageSize": "{{w}} × {{h}} px · agrandissement {{u}}×",
+      "imageSize": "{{w}} × {{h}} px, agrandissement {{u}}×",
       "off": "non",
       "on": "oui",
       "paused": "en pause",
@@ -1158,7 +1158,7 @@
       "running": "en cours",
       "serverLimit": "limite du serveur",
       "search": "approx. {{fuzzy}}",
-      "thresholds": "luminosité {{b}} · contraste {{c}} · bruit {{n}} · netteté {{s}}"
+      "thresholds": "luminosité {{b}}, contraste {{c}}, bruit {{n}}, netteté {{s}}"
     },
     "users": {
       "createDirFor": "Créer le dossier surveillé de {{name}}",
@@ -1914,23 +1914,23 @@
     "nav": {
       "label": "Principale",
       "tabBar": "Barre d’onglets",
-      "board": "Tableau",
-      "library": "Bibliothèque",
+      "library": "Documents",
       "intake": "Entrée",
       "settings": "Paramètres",
       "home": "Accueil",
       "search": "Recherche avancée",
       "sources": "Sources",
-      "searchShort": "Recherche",
       "people": "Personnes",
       "organizations": "Organisations",
       "photos": "Photos",
-      "map": "Carte"
+      "map": "Carte",
+      "contacts": "Contacts",
+      "relations": "Relations"
     },
     "search": {
-      "open": "Rechercher des documents",
-      "placeholder": "Rechercher des documents…",
-      "short": "Recherche rapide…"
+      "open": "Tout rechercher",
+      "placeholder": "Document, personne, organisation ou page",
+      "short": "Rechercher"
     },
     "palette": {
       "navigation": "Aller à",
@@ -1938,13 +1938,6 @@
       "recent": "Recherches récentes",
       "showAll": "Afficher tous les résultats pour « {{query}} »",
       "parties": "Personnes et organisations"
-    },
-    "synced": {
-      "justNow": "synchronisé à l’instant",
-      "minutes": "synchronisé il y a {{count}} min",
-      "hours": "synchronisé il y a {{count}} h",
-      "days": "synchronisé il y a {{count}} j",
-      "at": "synchronisé {{when}}"
     },
     "alerts": {
       "label": "Notifications",
@@ -1969,14 +1962,12 @@
     },
     "user": {
       "menu": "Menu du compte",
-      "settings": "Paramètres",
       "apiDocs": "Documentation de l’API",
       "logout": "Se déconnecter",
       "menuFor": "Menu du compte, {{name}}",
-      "role": {
-        "admin": "Administrateur",
-        "user": "Utilisateur"
-      }
+      "role": {},
+      "tools": "Outils",
+      "appearance": "Apparence"
     },
     "intake": {
       "title": "Entrée",
@@ -1995,20 +1986,13 @@
       "debug": "Débogage"
     },
     "collections": {
-      "title": "Collections",
-      "empty": "Aucune collection pour l'instant",
-      "all": "Toutes les collections"
+      "title": "Étiquettes",
+      "empty": "Pas encore d’étiquettes",
+      "all": "Toutes les étiquettes",
+      "everything": "Tous les documents"
     },
     "sources": {
-      "title": "Sources",
-      "uploads": "Téléversements",
-      "watch": "Dossier surveillé",
-      "health": {
-        "syncing": "Synchro",
-        "error": "Erreur",
-        "check": "À vérifier",
-        "off": "Désactivé"
-      }
+      "health": {}
     },
     "menu": {
       "label": "Menu",
@@ -2018,6 +2002,14 @@
     "sync": {
       "title": "Synchronisation de {{name}}",
       "files": "{{processed}} sur {{total}} fichiers"
+    },
+    "add": {
+      "label": "Ajouter",
+      "files": "Fichiers ou photos",
+      "person": "Personne",
+      "organization": "Organisation",
+      "group": "Groupe",
+      "source": "Source à synchroniser"
     }
   },
   "board": {
@@ -2059,10 +2051,7 @@
       "library": "Ouvrir la bibliothèque",
       "error": "Les documents récents n’ont pas pu être chargés.",
       "empty": "Aucun document pour l’instant",
-      "emptyHint": "Les documents ajoutés apparaissent ici dès leur arrivée.",
-      "bulkOne": "nouveau document",
-      "bulkMany": "nouveaux documents",
-      "bulkOpen": "Ouvrir dans la bibliothèque, les plus récents en premier"
+      "emptyHint": "Les documents ajoutés apparaissent ici dès leur arrivée."
     },
     "processing": {
       "title": "Traitement",
@@ -2071,13 +2060,7 @@
       "failed": "Échecs",
       "doneToday": "Terminés aujourd’hui",
       "oldestWait": "Attente la plus longue",
-      "error": "La file OCR n’a pas pu être chargée.",
-      "statusError": "L’état de l’OCR n’a pas pu être chargé.",
-      "ocr": "OCR",
-      "pause": "Suspendre l’OCR",
-      "resume": "Reprendre l’OCR",
-      "pauseFailed": "Impossible de suspendre l’OCR",
-      "resumeFailed": "Impossible de reprendre l’OCR"
+      "ocr": "OCR"
     },
     "connections": {
       "title": "Connexions",
@@ -2249,7 +2232,6 @@
       "copied": "Texte copié",
       "copyFailed": "Impossible de copier le texte",
       "confidence": "{{value}} % de confiance",
-      "time": "{{ms}} ms",
       "noMatches": "Aucun résultat",
       "matchPosition": "{{current}} sur {{total}}",
       "title": "Texte",
@@ -2333,8 +2315,7 @@
     "meta": {
       "pages_one": "{{count}} page",
       "pages_other": "{{count}} pages",
-      "added": "Ajouté le {{date}}",
-      "ocr": "OCR {{value}} %"
+      "added": "Ajouté le {{date}}"
     },
     "view": {
       "document": "Document"
@@ -2406,22 +2387,22 @@
       "none": "Pas encore de documents",
       "noneHint": "Importez des fichiers ou connectez un dossier pour démarrer votre bibliothèque.",
       "collection": "Rien dans « {{name}} » pour l’instant",
-      "collectionHint": "Cherchez des documents, cochez ceux qui vont ici et choisissez « Enregistrer comme collection ».",
+      "collectionHint": "Cherchez des documents, cochez ceux qui vont ici et choisissez « Ranger sous une étiquette ».",
       "goSearch": "Aller à la recherche"
     },
     "filters": {
       "added": "Ajouté",
       "any": "Tous",
       "clearAll": "Tout effacer",
-      "findLabel": "Rechercher une collection",
+      "findLabel": "Chercher une étiquette",
       "label": "Étiquette",
-      "noLabelMatch": "Aucune collection correspondante",
-      "noLabels": "Aucune collection pour l'instant",
+      "noLabelMatch": "Aucune étiquette ne correspond",
+      "noLabels": "Pas encore d’étiquettes",
       "region": "Rechercher et filtrer",
       "source": "Source",
       "status": "Statut",
       "type": "Type",
-      "collection": "Collection"
+      "collection": "Étiquette"
     },
     "help": {
       "boolean": "Opérateurs",
@@ -2459,7 +2440,6 @@
       "count_other": "{{formatted}} documents correspondent à « {{q}} »",
       "counting": "Recherche…",
       "error": "La recherche n’a pas abouti",
-      "everything": "Chercher dans tous les documents…",
       "inRange": "en {{range}}",
       "loading": "Recherche…",
       "monthCount_one": "1 résultat",
@@ -2498,7 +2478,7 @@
       "changed": "Modifié",
       "new": "Nouveau"
     },
-    "title": "Bibliothèque",
+    "title": "Documents",
     "type": {
       "image": "Images",
       "office": "Bureautique",
@@ -2507,24 +2487,24 @@
       "text": "Texte"
     },
     "collection": {
-      "action": "Enregistrer comme collection",
-      "assignFailed": "La collection a été créée, mais les documents n’ont pas pu être ajoutés. Réessayez.",
+      "action": "Ranger sous une étiquette",
+      "assignFailed": "L’étiquette est créée, mais n’a pas pu être posée sur les documents. Réessayez.",
       "assignFailedExisting": "Les documents n’ont pas pu être ajoutés",
       "color": "Couleur",
-      "createFailed": "La collection n’a pas pu être créée",
-      "existing": "Une collection existante",
+      "createFailed": "L’étiquette n’a pas pu être créée",
+      "existing": "Une étiquette existante",
       "name": "Nom",
-      "nameRequired": "Donnez un nom à la collection",
-      "nameTaken": "Une collection porte déjà ce nom. Choisissez-la sous « Une collection existante ».",
-      "new": "Une nouvelle collection",
-      "pick": "Collection",
-      "pickPlaceholder": "Choisissez une collection",
+      "nameRequired": "Donnez un nom à l’étiquette",
+      "nameTaken": "Une étiquette porte déjà ce nom. Choisissez-la sous « Une étiquette existante ».",
+      "new": "Une nouvelle étiquette",
+      "pick": "Étiquette",
+      "pickPlaceholder": "Choisissez une étiquette",
       "save": "Enregistrer",
       "saved_one": "1 document enregistré dans « {{name}} »",
       "saved_other": "{{count}} documents enregistrés dans « {{name}} »",
       "target": "Enregistrer dans",
-      "title_one": "Enregistrer 1 document comme collection",
-      "title_other": "Enregistrer {{count}} documents comme collection"
+      "title_one": "Ranger 1 document sous une étiquette",
+      "title_other": "Ranger {{count}} documents sous une étiquette"
     },
     "loading": "Chargement des documents",
     "monthCount_one": "1 document",
@@ -2619,7 +2599,7 @@
       "retryQueued": "{{queued}} documents sur {{matched}} en file d’attente",
       "retryStarted": "Nouvelle tentative OCR en file d’attente",
       "retryAlreadyQueued": "Déjà dans la file OCR",
-      "retryWait": "{{name}} · environ {{minutes}} min",
+      "retryWait": "{{name}}, environ {{minutes}} min",
       "size": "Taille",
       "source": "Source",
       "stage": {
@@ -2759,8 +2739,8 @@
       "errorsLoading": "Chargement des erreurs récentes…",
       "every": "toutes les {{minutes}} min",
       "extensions": "Types de fichiers",
-      "failureCount_one": "{{count}} échec · dernier {{when}}",
-      "failureCount_other": "{{count}} échecs · dernier {{when}}",
+      "failureCount_one": "{{count}} échec, dernier {{when}}",
+      "failureCount_other": "{{count}} échecs, dernier {{when}}",
       "folders": "Dossiers",
       "health": "Vérifier l’état",
       "healthFailed": "Impossible de lancer la vérification de l’état",
@@ -3013,8 +2993,6 @@
     "meta": {
       "attention_one": "{{count}} à traiter",
       "attention_other": "{{count}} à traiter",
-      "connections_one": "{{count}} connexion",
-      "connections_other": "{{count}} connexions",
       "processing": "{{count}} en traitement"
     },
     "notice": {
@@ -3040,8 +3018,8 @@
       "unsupported": "Pas d’aperçu pour ce type de fichier ({{type}})"
     },
     "recommend": {
-      "count_one": "{{count}} document · {{pattern}}",
-      "count_other": "{{count}} documents · {{pattern}}",
+      "count_one": "{{count}} document, {{pattern}}",
+      "count_other": "{{count}} documents, {{pattern}}",
       "criteria": "Critères",
       "empty": "Aucune recommandation de relance pour le moment. Cela signifie généralement :",
       "emptyPattern": "Aucun schéma d’échec n’indique qu’une relance réussirait",
@@ -3081,7 +3059,7 @@
         "veryHigh": "Très élevée",
         "veryLow": "Très faible"
       },
-      "queued": "En file d’attente · {{id}}",
+      "queued": "En file d’attente, {{id}}",
       "reason": {
         "auto": "Relance automatique",
         "bulkAll": "Relance groupée (tous)",
@@ -3187,8 +3165,6 @@
       "dropLabel": "Déposez des fichiers pour les ajouter",
       "dropNow": "Relâchez pour ajouter",
       "dropTitle": "Déposez des fichiers pour les ajouter",
-      "emptyBody": "Déposez des fichiers ci-dessus ou choisissez-les sur votre ordinateur.",
-      "emptyTitle": "Aucun fichier pour l’instant",
       "errors": {
         "format": "Ce type de fichier n’est pas pris en charge.",
         "generic": "Échec de l’envoi",
@@ -3303,80 +3279,64 @@
     "unknown": "Une erreur s'est produite"
   },
   "home": {
-    "greeting": {
-      "morning": "Bonjour, {{name}}",
-      "morningPlain": "Bonjour",
-      "afternoon": "Bon après-midi, {{name}}",
-      "afternoonPlain": "Bon après-midi",
-      "evening": "Bonsoir, {{name}}",
-      "eveningPlain": "Bonsoir"
-    },
-    "week": {
-      "count": "{{formatted}} arrivés cette semaine",
-      "none": "Rien n'est arrivé cette semaine"
-    },
-    "kind": {
-      "upload": "Envois web et API",
-      "watch": "Dossier surveillé",
-      "webdav": "WebDAV",
-      "s3": "S3",
-      "local": "Dossier local"
-    },
-    "lanes": {
-      "title": "Arrivées",
-      "manage": "Gérer les sources",
-      "error": "Les arrivées n'ont pas pu être chargées.",
-      "empty": "Aucune source pour l'instant",
-      "today": "aujourd'hui",
-      "lastArrival": "Dernière arrivée {{age}}",
-      "never": "Rien pour l'instant",
-      "quiet": "Calme",
-      "idle": "Inactif",
-      "uploads": "Envois",
-      "source": "Source",
-      "barsLabel": "{{total}} sur les {{days}} derniers jours, le plus le {{day}} ({{most}})",
-      "barsEmpty": "Rien sur les {{days}} derniers jours",
-      "more": "{{formatted}} autres sources",
-      "allSilent": "Rien n'est arrivé d'aucune source ces {{days}} derniers jours.",
-      "todayCount_one": "{{formatted}} aujourd’hui",
-      "todayCount_other": "{{formatted}} aujourd’hui"
-    },
-    "pipeline": {
-      "title": "Traitement",
-      "paused": "L'OCR est en pause",
-      "failed": "{{formatted}} en échec",
-      "failedError": "Les documents en échec n'ont pas pu être chargés.",
-      "review": "Examiner",
-      "showRecent": "Afficher les derniers échecs",
-      "rawError": "Texte de l'erreur",
-      "doneToday": "{{done}} traités aujourd'hui",
-      "oldest": "le plus ancien attend depuis {{wait}}",
-      "cardTitle": "Traitement",
-      "done": "Terminés aujourd’hui",
-      "processing": "En cours",
-      "failedSegment": "Échecs",
-      "queued": "En attente"
-    },
+    "kind": {},
     "recent": {
-      "title": "Tout juste arrivés",
-      "viewAll": "Tout afficher"
+      "title": "Derniers ajouts",
+      "viewAll": "Tous les documents",
+      "bulk_one": "{{formatted}} nouveau document est arrivé.",
+      "bulk_other": "{{formatted}} nouveaux documents sont arrivés d’un coup.",
+      "bulkOpen": "Tout voir, du plus récent au plus ancien"
     },
     "status": {
       "label": "Résumé",
-      "idle": "rien en attente",
-      "busy": "{{processing}} en traitement · {{pending}} en attente",
-      "pending": "{{pending}} en attente"
+      "today_one": "{{formatted}} nouveau aujourd’hui.",
+      "today_other": "{{formatted}} nouveaux aujourd’hui.",
+      "week_one": "{{formatted}} nouveau cette semaine.",
+      "week_other": "{{formatted}} nouveaux cette semaine.",
+      "nothing": "Rien de nouveau cette semaine.",
+      "reading_one": "{{formatted}} en cours de lecture.",
+      "reading_other": "{{formatted}} en cours de lecture.",
+      "paused_one": "{{formatted}} en attente, la lecture est en pause.",
+      "paused_other": "{{formatted}} en attente, la lecture est en pause."
     },
     "connectSource": "Connecter une source",
     "upload": "Importer",
-    "attention": {
-      "title": "À traiter",
-      "failed_one": "{{formatted}} document en échec d’OCR",
-      "failed_other": "{{formatted}} documents en échec d’OCR"
+    "decide": {
+      "title": "À vous de décider",
+      "error": "Une partie de ce qui vous attend n’a pas pu être chargée.",
+      "none": "Rien ne vous attend.",
+      "source": "{{name}} est illisible",
+      "sourceDetail": "Rien de nouveau n’en viendra avant réparation",
+      "failed_one": "{{formatted}} document n’a pas pu être lu",
+      "failed_other": "{{formatted}} documents n’ont pas pu être lus",
+      "sameName": "Les deux fiches de {{name}} n’en font-elles qu’une ?",
+      "same": "{{first}} et {{second}}, est-ce la même fiche ?",
+      "sameDetail": "Les deux ont {{reason}}",
+      "who": "Qui est « {{name}} » ?",
+      "which": "Qu’est-ce que « {{name}} » ?",
+      "inDocuments_one": "Dans {{formatted}} document",
+      "inDocuments_other": "Dans {{formatted}} documents",
+      "maybe": "peut-être {{name}}",
+      "facts_one": "{{formatted}} information à vérifier",
+      "facts_other": "{{formatted}} informations à vérifier",
+      "aboutPeople": "Sur des personnes, lues dans des documents",
+      "aboutOrganizations": "Sur des organisations, lues dans des documents",
+      "sourceWarning": "{{name}} est à vérifier",
+      "sourceWarningDetail": "La dernière vérification de cette source a trouvé un problème",
+      "sourceQuiet": "Plus rien n’arrive de {{name}}",
+      "sourceQuietDetail": "Le dernier document est arrivé {{when}}"
     },
-    "sources": {
-      "title": "Sources",
-      "manage": "Gérer"
+    "dates": {
+      "title": "À venir",
+      "all": "Toutes les dates",
+      "error": "Les prochaines dates n’ont pas pu être chargées.",
+      "none": "Aucun anniversaire ni échéance dans les trois prochains mois."
+    },
+    "often": {
+      "title": "Souvent ces temps-ci",
+      "all": "Tous les contacts",
+      "error": "Les personnes et organisations n’ont pas pu être chargées.",
+      "none": "Les personnes et organisations apparaissent ici dès que des documents les nomment."
     }
   },
   "sourcesPage": {
@@ -3474,7 +3434,6 @@
     "addFact": "Ajouter une information",
     "age_one": "{{count}} an",
     "age_other": "{{count}} ans",
-    "all": "Tous",
     "andMore_one": "et {{count}} autre",
     "andMore_other": "et {{count}} autres",
     "born": "Naissance",
@@ -3488,7 +3447,7 @@
     "createPerson": "Nouvelle personne « {{name}} »",
     "customLabel": "Nom du champ",
     "dates": {
-      "birthday": "Anniversaire · {{years}} ans",
+      "birthday": "Anniversaire, {{years}} ans",
       "birthdayPlain": "Anniversaire",
       "days_one": "{{count}} jour",
       "days_other": "{{count}} jours",
@@ -3516,9 +3475,7 @@
     "emptyHint": "Les noms trouvés dans les documents analysés attendent sous « À décider ». Vous pouvez aussi importer un carnet d'adresses ou créer une fiche.",
     "evidence": "Document qui l'atteste",
     "expiresOn": "expire le {{date}}",
-    "exportCsv": "Exporter en CSV",
     "exportFailed": "Impossible d'exporter les fiches",
-    "exportVcard": "Exporter en vCard",
     "field": "Champ",
     "fieldPlaceholder": "Saisissez pour trouver un champ",
     "find": "Trouver une fiche",
@@ -3614,7 +3571,11 @@
       "id_sex": "À vérifier : le numéro ne correspond pas au sexe.",
       "tax_code": "À vérifier : ce n'est pas un code fiscal vietnamien valide."
     },
-    "whoIs": "Qui est « {{name}} » ?"
+    "whoIs": "Qui est « {{name}} » ?",
+    "exportPeopleVcard": "Exporter les personnes en vCard",
+    "exportPeopleCsv": "Exporter les personnes en CSV",
+    "exportOrganizationsVcard": "Exporter les organisations en vCard",
+    "exportOrganizationsCsv": "Exporter les organisations en CSV"
   },
   "map": {
     "title": "Carte",
@@ -3799,5 +3760,10 @@
     "skipped_other": "{{count}} fichiers n’ont pas été ajoutés",
     "skippedMore": "et {{count}} de plus",
     "skippedWhy": "Seules les images sont conservées ici. Les documents s’ajoutent depuis la page de réception ; les vidéos ne peuvent pas être conservées."
+  },
+  "fileFamilies": {
+    "pictures": "images",
+    "text": "texte",
+    "data": "pages web et données"
   }
 }

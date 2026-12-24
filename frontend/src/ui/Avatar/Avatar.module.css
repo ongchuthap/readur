@@ -1,5 +1,29 @@
-.avatar { display: inline-grid; place-items: center; flex: none; border-radius: var(--radius-pill); color: var(--accent-fg); background: linear-gradient(135deg, var(--accent), var(--src-1)); font-family: var(--font-ui); font-weight: 700; }
-.sm { width: 26px; height: 26px; font-size: var(--fs-xs); }
-.md { width: 32px; height: 32px; font-size: var(--fs-sm); }
-.lg { width: 56px; height: 56px; font-size: var(--fs-lg); }
-.face { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  color: var(--kind-person);
+  background: var(--kind-person-soft);
+  border-radius: var(--radius-pill);
+}
+
+.avatar[data-kind='organization'] {
+  color: var(--kind-org);
+  background: var(--kind-org-soft);
+  border-radius: 27%;
+}
+
+.avatar[data-kind='account'] {
+  color: var(--fg);
+  background: var(--surface-sunken);
+}
+
+.sm { width: 28px; height: 28px; font-size: 11px; }
+.md { width: 40px; height: 40px; font-size: var(--fs-md); }
+.lg { width: 64px; height: 64px; font-size: var(--fs-xl); }
+.xl { width: 104px; height: 104px; font-size: var(--fs-2xl); font-weight: 500; }
+
+.face { display: block; width: 100%; height: 100%; object-fit: cover; }

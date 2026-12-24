@@ -110,7 +110,7 @@ export const RetryHistoryList: React.FC<{ documentId: string; enabled?: boolean 
       render: (i) =>
         [i.previous_status, i.previous_failure_reason?.replace(/_/g, ' ')]
           .filter(Boolean)
-          .join(' · ') || '—',
+          .join(', ') || '—',
     },
     {
       id: 'priority',
@@ -124,7 +124,7 @@ export const RetryHistoryList: React.FC<{ documentId: string; enabled?: boolean 
       width: 150,
       render: (i) =>
         i.queue_id
-          ? t('intake.retry.queued', 'Queued · {{id}}', { id: i.queue_id.slice(0, 8) })
+          ? t('intake.retry.queued', 'Queued, {{id}}', { id: i.queue_id.slice(0, 8) })
           : t('intake.retry.notQueued', 'Not queued'),
     },
   ];

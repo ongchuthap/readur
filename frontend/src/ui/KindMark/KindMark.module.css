@@ -1,0 +1,37 @@
+.mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  font-size: 18px;
+  color: var(--fg-2);
+  background: var(--surface-sunken);
+  border-radius: var(--radius);
+}
+
+.mark[data-kind='person'] {
+  color: var(--kind-person);
+  background: var(--kind-person-soft);
+  border-radius: var(--radius-pill);
+}
+
+.mark[data-kind='organization'] {
+  color: var(--kind-org);
+  background: var(--kind-org-soft);
+}
+
+.mark[data-kind='document'] {
+  color: var(--kind-doc);
+  background: var(--kind-doc-soft);
+}
+
+.mark[data-kind='photo'] {
+  color: var(--kind-photo);
+  background: var(--kind-photo-soft);
+}
+
+.mark[data-kind='place'] {
+  color: var(--kind-place);
+  background: var(--kind-place-soft);
+}

@@ -1,5 +1,5 @@
 .container {
-  --row-height: 40px;
+  --row-height: 54px;
   /* Contains absolutely positioned cell content (visually hidden text) inside the scroll box. */
   position: relative;
   min-width: 0;
@@ -23,12 +23,7 @@
 }
 
 .container[data-density='compact'] {
-  --row-height: 32px;
-}
-
-/* A compact row that holds controls grows just enough to keep them inset from its hairlines. */
-.container[data-density='compact']:not([data-layout='stacked']) .row:has(.cell button:not([slot])) > .cell {
-  height: 36px;
+  --row-height: 40px;
 }
 
 .container[aria-busy='true'] .body {
@@ -57,29 +52,36 @@
   position: sticky;
   top: 0;
   z-index: var(--z-local);
-  height: 36px;
+  height: 44px;
   padding: 0 var(--s-3);
   text-align: left;
   vertical-align: middle;
   white-space: nowrap;
-  font-family: var(--font-label);
-  font-stretch: var(--font-label-stretch);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-label);
-  color: var(--fg-2);
-  background: var(--surface-sunken);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--fg-meta);
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
   outline: none;
 }
 
+/* Column names over nothing only add noise to the message that there is nothing. */
+.container[data-empty] .column {
+  height: 0;
+  padding: 0;
+  font-size: 0;
+  border: 0;
+  visibility: hidden;
+}
+
+.container[data-empty] .column > * { display: none; }
+
 .column:first-child {
-  border-top-left-radius: var(--radius);
+  border-top-left-radius: var(--radius-lg);
 }
 
 .column:last-child {
-  border-top-right-radius: var(--radius);
+  border-top-right-radius: var(--radius-lg);
 }
 
 .column[data-allows-sorting] {
@@ -123,18 +125,22 @@
   color: var(--accent);
 }
 
+/* The outer cells keep the text clear of the rounded corners. */
+.container:not([data-layout='stacked']) .column:first-child,
+.container:not([data-layout='stacked']) .cell:first-child { padding-left: var(--s-5); }
+
+.container:not([data-layout='stacked']) .column:last-child,
+.container:not([data-layout='stacked']) .cell:last-child { padding-right: var(--s-5); }
+
 .selectColumn,
 .selectCell {
-  width: 40px;
+  width: 52px;
   padding: 0 var(--s-2) 0 var(--s-3);
 }
 
-/*
- * Controls inside a row are compact and inset from the hairlines: 28px tall in a 40px (or 32px
- * compact) row, never the full row height.
- */
+/* Controls inside a row stay inset from its hairlines. */
 .cell button:not([slot]) {
-  height: 28px;
+  height: 32px;
   min-height: 0;
   padding-block: 0;
 }
@@ -150,18 +156,10 @@
   cursor: pointer;
 }
 
-.body .row:nth-child(even) > .cell {
-  background: color-mix(in srgb, var(--surface-sunken) 45%, var(--surface));
-}
-
-.row[data-hovered] > .cell,
-.body .row[data-hovered]:nth-child(even) > .cell {
-  background: color-mix(in srgb, var(--surface-sunken) 80%, var(--surface));
-}
+.row[data-hovered] > .cell { background: color-mix(in srgb, var(--surface-sunken) 45%, var(--surface)); }
 
 .row[data-selected] > .cell,
-.row[data-selected][data-hovered] > .cell,
-.body .row[data-selected]:nth-child(even) > .cell {
+.row[data-selected][data-hovered] > .cell {
   background: var(--accent-soft);
 }
 
@@ -203,7 +201,7 @@
   outline-offset: -2px;
 }
 
-/* A changed row carries a coral dot in its first cell's gutter (its tag carries the word). */
+/* A changed row carries a dot in its first cell's gutter (its tag carries the word). */
 .changed > .cell:first-child::before {
   content: '';
   position: absolute;
@@ -274,10 +272,6 @@
   color: var(--fg-meta);
 }
 
-.metaSep {
-  color: var(--fg-meta);
-}
-
 .foldText {
   margin-top: var(--s-1);
   overflow: hidden;
@@ -330,7 +324,7 @@
  * text and any kept columns (actions) follow on their own lines. The table never scrolls sideways.
  */
 .container[data-layout='stacked'] {
-  overflow-x: visible;
+  overflow: clip;
 }
 
 .container[data-layout='stacked'] .table,
@@ -344,8 +338,14 @@
   display: flex;
   align-items: center;
   border-bottom: 1px solid var(--line);
-  background: var(--surface-2);
+  background: var(--surface);
 }
+
+/* With nothing in it, only the message is left, at the full width. */
+.container[data-layout='stacked'][data-empty] .head > * { border-bottom: 0; }
+
+.container[data-layout='stacked'][data-empty] .body > *,
+.container[data-layout='stacked'][data-empty] .body > * > * { display: block; }
 
 .container[data-layout='stacked'] .column {
   position: static;

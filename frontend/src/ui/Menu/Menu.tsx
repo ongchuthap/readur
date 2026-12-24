@@ -11,7 +11,7 @@ import {
 import { cx } from '../shared/FieldParts';
 import styles from './Menu.module.css';
 
-export { MenuTrigger } from 'react-aria-components';
+export { MenuTrigger, SubmenuTrigger } from 'react-aria-components';
 
 export type MenuProps<T extends object> = Omit<RACMenuProps<T>, 'className'> & { className?: string };
 

@@ -82,8 +82,8 @@ describe('RetryHistoryModal', () => {
     const rows = (await within(grid).findAllByRole('row')).slice(1);
     expect(rows[0]).toHaveTextContent('Bulk retry (all)');
     expect(rows[0]).toHaveTextContent('Very high (16)');
-    expect(rows[0]).toHaveTextContent('Queued · 12345678');
-    expect(rows[0]).toHaveTextContent('failed · ocr timeout');
+    expect(rows[0]).toHaveTextContent('Queued, 12345678');
+    expect(rows[0]).toHaveTextContent('failed, ocr timeout');
     expect(rows[1]).toHaveTextContent('custom reason');
     expect(rows[1]).toHaveTextContent('Very low (3)');
     expect(rows[1]).toHaveTextContent('Not queued');

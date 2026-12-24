@@ -28,7 +28,7 @@ export function MentionRow({ mention, catalogue, showDocuments = false }: Mentio
     setPicking(false);
     void act(() => partyService.settle({ kind, name, ...decision }));
   };
-  const about = [...mention.roles.map(catalogue.roleName), ...mention.numbers].join(' · ');
+  const about = [...mention.roles.map(catalogue.roleName), ...mention.numbers].join(', ');
   const more = mention.document_count - documents.length;
 
   return (

@@ -47,7 +47,7 @@
   font-family: var(--font-data);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-sm);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--accent-fg);
   background: var(--accent);
   border-radius: var(--radius-sm);

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { act, render } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { RouterProvider } from 'react-aria-components';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { I18nextProvider } from 'react-i18next';
 import i18n from 'i18next';
 import '../../../test/test-utils';
@@ -11,6 +12,11 @@ import { DocumentDrawerHost } from '../../document/drawer/DocumentDrawerHost';
 import Library from '../Library';
 import SearchRoute from '../SearchRoute';
 import { documentService, searchService } from './serviceMocks';
+
+/** Links of the ui primitives follow the router, as in the app. */
+function AriaLinks({ children }: { children: ReactNode }) {
+  return <RouterProvider navigate={useNavigate()}>{children}</RouterProvider>;
+}
 
 const auth = {
   user: { id: 'u1', username: 'ada', email: 'ada@example.com', role: 'user' as const },
@@ -44,16 +50,18 @@ export function renderLibrary(url = '/documents', extra?: ReactNode) {
       <ToastProvider>
         <AuthContext.Provider value={auth}>
           <MemoryRouter initialEntries={[url]}>
-            <DocumentDrawerProvider>
-              <Routes>
-                <Route path="/documents" element={<Library />} />
-                <Route path="/search" element={<SearchRoute />} />
-                <Route path="/intake" element={<p>Intake page</p>} />
-              </Routes>
-              <DocumentDrawerHost />
-              <LocationProbe />
-              {extra}
-            </DocumentDrawerProvider>
+            <AriaLinks>
+              <DocumentDrawerProvider>
+                <Routes>
+                  <Route path="/documents" element={<Library />} />
+                  <Route path="/search" element={<SearchRoute />} />
+                  <Route path="/intake" element={<p>Intake page</p>} />
+                </Routes>
+                <DocumentDrawerHost />
+                <LocationProbe />
+                {extra}
+              </DocumentDrawerProvider>
+            </AriaLinks>
           </MemoryRouter>
         </AuthContext.Provider>
       </ToastProvider>

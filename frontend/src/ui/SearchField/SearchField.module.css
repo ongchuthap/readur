@@ -61,3 +61,24 @@
 .field[data-empty] .clear {
   display: none;
 }
+
+.wrap[data-size='lg'] .searchIcon {
+  left: var(--s-5);
+  font-size: 22px;
+}
+
+.wrap[data-size='lg'] .input {
+  min-height: 60px;
+  padding-left: 56px;
+  padding-right: 56px;
+  font-size: var(--fs-xl);
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+
+.wrap[data-size='lg'] .input[data-focused] {
+  box-shadow: 0 0 0 3px var(--focus-halo);
+}
+
+.wrap[data-size='lg'] .clear { right: 10px; }

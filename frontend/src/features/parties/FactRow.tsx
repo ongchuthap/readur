@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { PartyFact } from '../../types/generated';
+import { Warning as WarningIcon } from '../../ui/icons';
 import { useDocumentDrawer } from '../document/drawer/DocumentDrawerContext';
 import type { Catalogue } from './catalogue';
 import { capacity, headline, partyHref, period } from './party';
@@ -20,6 +21,7 @@ export function FactRow({ fact, catalogue, actions }: FactRowProps) {
   const said = headline(fact);
   const isId = catalogue.find(fact.party.kind, fact.field)?.shape === 'id';
   const more = [
+    fact.related ? capacity(fact.value, fact.related) : null,
     isId && fact.start ? t('parties.issuedOn', { date: fact.start, defaultValue: 'issued {{date}}' }) : null,
     isId && fact.end ? t('parties.expiresOn', { date: fact.end, defaultValue: 'expires {{date}}' }) : null,
     isId ? null : period(fact),
@@ -31,22 +33,19 @@ export function FactRow({ fact, catalogue, actions }: FactRowProps) {
   const evidence = fact.document;
 
   return (
-    <li className={`${styles.row} ${styles.wrapRow}`}>
+    <li className={styles.fact}>
+      <span className={styles.label}>{catalogue.fieldName(fact.party.kind, fact.field, fact.label)}</span>
       <span className={styles.rowMain}>
-        <span className={styles.label}>{catalogue.fieldName(fact.party.kind, fact.field, fact.label)}</span>
         <span className={styles.value}>
           {fact.related ? (
-            <>
-              <Link to={partyHref(fact.related)} className={styles.link}>
-                {fact.related.name}
-              </Link>
-              {capacity(fact.value, fact.related) ? ` · ${capacity(fact.value, fact.related)}` : ''}
-            </>
+            <Link to={partyHref(fact.related)} className={styles.link}>
+              {fact.related.name}
+            </Link>
           ) : (
             said
           )}
         </span>
-        {more.length > 0 ? <span className={styles.hint}>{more.join(' · ')}</span> : null}
+        {more.length > 0 ? <span className={styles.hint}>{more.join(', ')}</span> : null}
         {fact.warning ? <Warning code={fact.warning} /> : null}
         {fact.quote ? <q className={styles.quote}>{fact.quote}</q> : null}
         {evidence ? (
@@ -71,5 +70,10 @@ function Warning({ code }: { code: string }) {
     id_sex: t('parties.warnings.id_sex', 'Check it: the number does not match the sex.'),
     tax_code: t('parties.warnings.tax_code', 'Check it: this is not a valid Vietnamese tax code.'),
   };
-  return <span className={styles.hint}>⚠ {said[code] ?? code}</span>;
+  return (
+    <span className={styles.warning}>
+      <WarningIcon fontSize="inherit" aria-hidden="true" />
+      {said[code] ?? code}
+    </span>
+  );
 }

@@ -16,7 +16,10 @@
   max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  /* Room for the focus ring, which the scroll box would cut. */
+  padding: 3px;
+  margin: -3px;
 }
 
 .tabList {

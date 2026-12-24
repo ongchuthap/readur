@@ -6,7 +6,7 @@ import { SettingGroup } from '../fold/SettingGroup';
 import { renderSettings } from './settingsTestUtils';
 
 const group = (
-  <SettingGroup id="ocr-processing" title="Processing" summary="4 jobs · 300s">
+  <SettingGroup id="ocr-processing" title="Processing" summary="4 jobs, 300s">
     <label>
       Jobs <input defaultValue="4" />
     </label>
@@ -27,7 +27,7 @@ describe('SettingGroup', () => {
   it('starts as a summary row with the name, current values and an Edit button', () => {
     renderSettings(group, { media: null });
     expect(screen.getByRole('heading', { level: 3, name: 'Processing' })).toBeInTheDocument();
-    expect(screen.getByText('4 jobs · 300s')).toBeInTheDocument();
+    expect(screen.getByText('4 jobs, 300s')).toBeInTheDocument();
     const toggle = screen.getByRole('button', { name: 'Edit Processing' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();

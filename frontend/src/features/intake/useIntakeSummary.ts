@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { documentService, queueService, sourcesService } from '../../services/api';
+import { documentService, queueService } from '../../services/api';
 
 export interface IntakeSummary {
-  connections: number | null;
   attention: number | null;
   processing: number | null;
 }
@@ -17,18 +16,16 @@ const settle = async <T,>(p: Promise<T>): Promise<T | null> => {
 
 /** Counts for the page header; each one is independent, so a failing request just hides its part. */
 export function useIntakeSummary(refreshKey: unknown): IntakeSummary {
-  const [summary, setSummary] = useState<IntakeSummary>({ connections: null, attention: null, processing: null });
+  const [summary, setSummary] = useState<IntakeSummary>({ attention: null, processing: null });
 
   useEffect(() => {
     let alive = true;
     void Promise.all([
-      settle(sourcesService.list()),
       settle(documentService.getFailedOcrDocuments(1, 0)),
       settle(queueService.getStats()),
-    ]).then(([sources, failed, stats]) => {
+    ]).then(([failed, stats]) => {
       if (!alive) return;
       setSummary({
-        connections: Array.isArray(sources?.data) ? sources.data.length : null,
         attention:
           failed?.data?.pagination?.total ?? failed?.data?.statistics?.total_failed ?? null,
         processing: stats?.data ? (stats.data.pending_count ?? 0) + (stats.data.processing_count ?? 0) : null,

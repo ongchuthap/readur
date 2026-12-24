@@ -11,7 +11,7 @@
 .secretValue {
   flex: 1;
   min-width: 0;
-  font-family: var(--font-data);
+  font-family: var(--font-code);
   font-size: var(--fs-sm);
   color: var(--fg);
   overflow-wrap: anywhere;
@@ -19,7 +19,7 @@
 }
 
 .inlineCode {
-  font-family: var(--font-data);
+  font-family: var(--font-code);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
@@ -35,7 +35,7 @@
 }
 
 .prefix {
-  font-family: var(--font-data);
+  font-family: var(--font-code);
   font-size: var(--fs-sm);
 }
 
@@ -43,7 +43,7 @@
   margin: 0 0 var(--s-1);
   font-family: var(--font-ui);
   font-size: var(--fs-lg);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg);
 }
 
@@ -70,7 +70,7 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-family: var(--font-data);
+  font-family: var(--font-code);
   font-size: var(--fs-sm);
   color: var(--fg);
   white-space: pre-wrap;

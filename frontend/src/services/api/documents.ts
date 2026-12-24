@@ -165,6 +165,14 @@ export const documentService = {
     });
   },
 
+  /** The first page or the picture, large enough for a card; 404 when the format has none. */
+  getPagePicture: (id: string) => {
+    return api.get(`/documents/${id}/thumbnail`, {
+      params: { size: 'page' },
+      responseType: 'blob',
+    });
+  },
+
   getProcessedImage: (id: string) => {
     return api.get(`/documents/${id}/processed/image`, {
       responseType: 'blob',

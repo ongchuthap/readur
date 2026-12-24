@@ -11,7 +11,7 @@
 .label {
   font-family: var(--font-ui);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg);
 }
 

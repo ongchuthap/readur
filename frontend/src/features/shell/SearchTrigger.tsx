@@ -3,7 +3,7 @@ import { Button as RACButton } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { IconButton, Kbd } from '../../ui';
 import { Search } from '../../ui/icons';
-import styles from './AppShell.module.css';
+import styles from './SearchTrigger.module.css';
 
 const SHORTCUTS = 'Meta+K Control+K';
 
@@ -22,7 +22,7 @@ export interface SearchTriggerProps {
 /** Opens the command palette: a search-field lookalike, or an icon button on narrow screens. */
 export function SearchTrigger({ onOpen, compact }: SearchTriggerProps) {
   const { t } = useTranslation();
-  const label = t('shell.search.open', 'Search documents');
+  const label = t('shell.search.open', 'Find anything');
   const ref = useRef<HTMLButtonElement>(null);
 
   // RAC drops aria-keyshortcuts, so it is set on the DOM node directly.
@@ -37,7 +37,6 @@ export function SearchTrigger({ onOpen, compact }: SearchTriggerProps) {
         icon={<Search fontSize="inherit" />}
         onPress={onOpen}
         ref={ref}
-        className={styles.toolIcon}
       />
     );
   }
@@ -53,7 +52,7 @@ export function SearchTrigger({ onOpen, compact }: SearchTriggerProps) {
       <span className={styles.searchIcon} aria-hidden="true">
         <Search fontSize="inherit" />
       </span>
-      <span className={styles.searchText}>{t('shell.search.short', 'Quick find…')}</span>
+      <span className={styles.searchText}>{t('shell.search.short', 'Find anything')}</span>
       <Kbd aria-hidden="true" className={styles.searchKbd}>
         {mac ? '⌘K' : 'Ctrl K'}
       </Kbd>

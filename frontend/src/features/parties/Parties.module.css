@@ -28,8 +28,8 @@
 
 .heading {
   margin: 0;
-  font-size: var(--fs-md);
-  font-weight: 600;
+  font-size: var(--fs-lg);
+  font-weight: 500;
   color: var(--fg);
 }
 
@@ -42,7 +42,6 @@
 }
 
 .meta {
-  font-family: var(--font-data);
   font-size: var(--fs-sm);
   color: var(--fg-meta);
 }
@@ -51,12 +50,18 @@
   max-width: 420px;
 }
 
+/* A list of short lines reads best when its ends are near each other. */
+.narrow { max-width: 820px; }
+
+.centered { align-items: center; }
+
 .name {
   display: inline-flex;
   align-items: center;
   gap: var(--s-3);
   min-width: 0;
   max-width: 100%;
+  font-weight: 500;
 }
 
 .actions {
@@ -67,6 +72,7 @@
 }
 
 .list {
+  container-type: inline-size;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -76,12 +82,67 @@
   display: flex;
   align-items: flex-start;
   gap: var(--s-3);
-  padding: var(--s-2) 0;
+  padding: var(--s-3) 0;
   border-bottom: 1px solid var(--line);
 }
 
 .row:last-child {
   border-bottom: 0;
+}
+
+/* A fact: what it is beside what it says; one above the other where there is no room. */
+.fact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--s-3);
+  padding: var(--s-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.fact:last-child { border-bottom: 0; }
+
+.fact > .label,
+.fact > .rowMain { grid-column: 1; }
+
+.fact > .actions {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  flex-wrap: nowrap;
+  gap: 0;
+  align-self: start;
+  margin-block: -6px;
+}
+
+@container (min-width: 480px) {
+  .fact { grid-template-columns: 168px minmax(0, 1fr) auto; }
+  .fact > .label { padding-top: 1px; }
+  .fact > .rowMain { grid-row: 1; grid-column: 2; }
+  .fact > .actions { grid-row: 1; grid-column: 3; }
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding-top: var(--s-3);
+}
+
+/* What analysis found and nobody has confirmed lies apart from what is known. */
+.toCheck {
+  padding: var(--s-4) var(--s-5);
+  background: var(--bg);
+  border-radius: var(--radius-lg);
+}
+
+/* Offers to fill in what is missing, their icons in line with the text above. */
+.missing { margin-left: calc(-1 * var(--s-3)); }
+
+.warning {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-1);
+  font-size: var(--fs-sm);
+  color: var(--fg-2);
 }
 
 .rowMain {
@@ -132,12 +193,6 @@
   overflow-wrap: anywhere;
 }
 
-.pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--s-4);
-}
-
 .roles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
@@ -159,9 +214,8 @@
 
 .when {
   flex: none;
-  width: 104px;
+  width: 120px;
   padding-top: 1px;
-  font-family: var(--font-data);
   font-size: var(--fs-sm);
   color: var(--fg-meta);
 }

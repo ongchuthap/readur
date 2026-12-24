@@ -2,7 +2,15 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { documentService } from '../../services/api';
 import { shortType } from '../../lib/fileType';
 import { fileKind, isPicture } from './format';
-import { cachedThumbnail, hasNoThumbnail, loadThumbnail, requestThumbnail } from './thumbnailLoader';
+import {
+  cachedPage,
+  cachedThumbnail,
+  hasNoPage,
+  hasNoThumbnail,
+  loadThumbnail,
+  requestPage,
+  requestThumbnail,
+} from './thumbnailLoader';
 import styles from './DocumentThumbnail.module.css';
 
 export interface DocumentThumbnailProps {
@@ -10,9 +18,10 @@ export interface DocumentThumbnailProps {
   mimeType: string;
   /**
    * `row` is a 40×28 stub for table rows; `small`, `medium` and `large` are 40, 80 and 120px
-   * squares; `fill` takes its container's width at 4:3. Default `medium`.
+   * squares; `fill` takes its container's width at 4:3; `page` fills its container edge to edge
+   * with a sharper picture, from the top of the paper (always lazy). Default `medium`.
    */
-  size?: 'row' | 'small' | 'medium' | 'large' | 'fill';
+  size?: 'row' | 'small' | 'medium' | 'large' | 'fill' | 'page';
   /** Show the type-code stub when there is no thumbnail. Default true. */
   fallbackIcon?: boolean;
   /** Shown under the type code once it is known there is no preview (for example "No preview yet"). */
@@ -42,20 +51,23 @@ export function DocumentThumbnail({
   size = 'medium',
   fallbackIcon = true,
   emptyText,
-  lazy = false,
+  lazy: lazyAsked = false,
 }: DocumentThumbnailProps) {
   const previewable = hasPreview(mimeType);
+  const page = size === 'page';
+  const lazy = lazyAsked || page;
   const eager = useEagerThumbnail(lazy || !previewable ? null : documentId);
   const holder = useRef<HTMLSpanElement>(null);
-  const lazyState = useLazyThumbnail(lazy && previewable ? documentId : null, holder);
+  const lazyState = useLazyThumbnail(lazy && previewable ? documentId : null, holder, page ? PAGE : THUMBNAIL);
   const state: ThumbState = !previewable ? NONE : lazy ? lazyState : eager;
 
   const box = `${styles.box} ${styles[size]}`;
+  const frame = page ? '' : styles.frame;
 
   if (state.url) {
     return (
-      <span className={`${box} ${styles.frame}`} ref={holder}>
-        <img className={styles.image} src={state.url} alt="" />
+      <span className={`${box} ${frame}`} ref={holder}>
+        <img className={page && !isPicture(mimeType) ? styles.paper : styles.image} src={state.url} alt="" />
       </span>
     );
   }
@@ -63,7 +75,7 @@ export function DocumentThumbnail({
 
   const showEmpty = state.done && emptyText;
   return (
-    <span ref={holder} className={`${box} ${styles.frame} ${styles.stub}`} data-state={state.done ? 'none' : 'loading'}>
+    <span ref={holder} className={`${box} ${frame} ${styles.stub}`} data-state={state.done ? 'none' : 'loading'}>
       <span className={styles.code} aria-hidden="true">
         {shortType(mimeType)}
       </span>
@@ -110,23 +122,45 @@ function useEagerThumbnail(documentId: string | null): ThumbState {
   return state;
 }
 
-/** What the shared cache already knows about a document's thumbnail. */
-function initial(id: string | null): ThumbState {
+interface PictureSource {
+  cached: (id: string) => string | undefined;
+  hasNone: (id: string) => boolean;
+  request: (id: string, done: (url: string | null) => void) => () => void;
+}
+
+const THUMBNAIL: PictureSource = {
+  cached: cachedThumbnail,
+  hasNone: hasNoThumbnail,
+  request: (id, done) => requestThumbnail(id, documentService.getThumbnail, done),
+};
+
+const PAGE: PictureSource = {
+  cached: cachedPage,
+  hasNone: hasNoPage,
+  request: (id, done) => requestPage(id, documentService.getPagePicture, done),
+};
+
+/** What the shared cache already knows about a document's picture. */
+function initial(id: string | null, source: PictureSource): ThumbState {
   if (!id) return PENDING;
-  const hit = cachedThumbnail(id);
+  const hit = source.cached(id);
   if (hit) return { url: hit, done: true };
-  return hasNoThumbnail(id) ? NONE : PENDING;
+  return source.hasNone(id) ? NONE : PENDING;
 }
 
 /** Fetch once visible, through the shared queue and cache (which owns the object URL). */
-function useLazyThumbnail(documentId: string | null, holder: RefObject<HTMLSpanElement | null>): ThumbState {
-  const [state, setState] = useState<ThumbState>(() => initial(documentId));
+function useLazyThumbnail(
+  documentId: string | null,
+  holder: RefObject<HTMLSpanElement | null>,
+  source: PictureSource,
+): ThumbState {
+  const [state, setState] = useState<ThumbState>(() => initial(documentId, source));
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    setState(initial(documentId));
+    setState(initial(documentId, source));
     setVisible(false);
-  }, [documentId]);
+  }, [documentId, source]);
 
   useEffect(() => {
     const el = holder.current;
@@ -150,8 +184,8 @@ function useLazyThumbnail(documentId: string | null, holder: RefObject<HTMLSpanE
 
   useEffect(() => {
     if (!documentId || !visible || state.done) return undefined;
-    return requestThumbnail(documentId, documentService.getThumbnail, (next) => setState({ url: next, done: true }));
-  }, [documentId, visible, state.done]);
+    return source.request(documentId, (next) => setState({ url: next, done: true }));
+  }, [documentId, visible, state.done, source]);
 
   return state;
 }

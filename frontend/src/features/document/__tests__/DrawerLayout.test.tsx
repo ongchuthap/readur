@@ -52,7 +52,7 @@ beforeEach(() => {
 });
 
 describe('document drawer: facts line', () => {
-  it('shows type, pages, size, source, added and OCR confidence on one line', async () => {
+  it('shows type, pages, size, source and added on one line', async () => {
     load(makeDocument(), { ...makeOcr(), pages_processed: 2 } as ReturnType<typeof makeOcr>);
     renderDrawer();
     await title();
@@ -63,7 +63,6 @@ describe('document drawer: facts line', () => {
       '2.0 MB',
       'Upload',
       expect.stringMatching(/^Added .*2025/),
-      'OCR 96%',
     ]);
     expect(within(summary()).getByText('Indexed')).toBeInTheDocument();
   });
@@ -96,7 +95,7 @@ describe('document drawer: facts line', () => {
     expect(within(details).queryByText('Page count')).not.toBeInTheDocument();
   });
 
-  it('shows the pages and language the OCR endpoint reports, and the sync source', async () => {
+  it('shows the pages the OCR endpoint reports, and the sync source', async () => {
     load(makeDocument({ source_type: 'web_dav' }), {
       ...makeOcr(),
       pages_processed: 12,
@@ -105,8 +104,9 @@ describe('document drawer: facts line', () => {
     renderDrawer();
     await title();
     await waitFor(() => expect(facts()).toContain('12 pages'));
-    expect(facts()).toContain('DEU');
     expect(facts()).toContain('WebDAV');
+    // The language and the certainty belong to the text, so they stand beside it.
+    expect(facts()).not.toContain('DEU');
   });
 
   it('names the connection a synced file came through', async () => {

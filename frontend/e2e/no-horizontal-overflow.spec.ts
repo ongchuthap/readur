@@ -45,7 +45,7 @@ test.describe('No horizontal overflow at 390px', () => {
     expect((await helpers.waitForOCRComplete(broken)).ocr_status).toBe('failed');
 
     await visit(page, '/home', async (p) => {
-      await expect(p.getByText(LONG_NAME).first()).toBeVisible({ timeout: TIMEOUTS.medium });
+      await expect(p.getByRole('link', { name: /quarterly-statement/ }).first()).toBeVisible({ timeout: TIMEOUTS.medium });
     });
 
     // The Library opens as cards; the table's folded rows are checked after switching layout.
@@ -55,8 +55,8 @@ test.describe('No horizontal overflow at 390px', () => {
     await helpers.useLibraryView('table');
     await expect(helpers.documentRows()).toHaveCount(2, { timeout: TIMEOUTS.medium });
     await expectNoOverflow(page, '/documents (table)');
-    // Columns dropped on a phone fold into the row: a visible mono meta line of values
-    // (PNG · 2.0 KB · 3 min ago · Upload), announced with their labels as the row's description.
+    // Columns dropped on a phone fold into the row: a visible line of values
+    // (PNG, 2.0 KB, 3 min ago, Upload), announced with their labels as the row's description.
     const row = helpers.documentRows().filter({ hasText: LONG_NAME });
     await expect(row.getByText(/^PNG$/).filter({ visible: true })).toBeVisible();
     await expect(row.getByText(/^\d+(\.\d+)? (B|KB|MB)$/).filter({ visible: true })).toBeVisible();

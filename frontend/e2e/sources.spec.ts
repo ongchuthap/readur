@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures/auth';
 import type { Page } from '@playwright/test';
 import { TIMEOUTS } from './utils/test-data';
-import { TestHelpers } from './utils/test-helpers';
+import { ADD_CONNECTION, TestHelpers } from './utils/test-helpers';
 
 /**
  * Sources have their own page: /sources?section=connections (old Intake links redirect).
@@ -23,15 +23,14 @@ test.describe('Source Management', () => {
     await page.goto('/sources');
     await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Connections', selected: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add connection' }).first()).toBeVisible();
-    await expect(page.getByRole('grid', { name: 'Connections' })).toBeVisible();
+    await expect(page.getByRole('button', { name: ADD_CONNECTION }).first()).toBeVisible();
     await expect(page.getByRole('heading', { name: 'No connections yet' })).toBeVisible();
   });
 
   test('should refuse a local folder source for a regular user', async ({ dynamicUserPage: page }) => {
     // A local folder reads the server's own disk, so only admins may add one unless
     // LOCAL_SOURCE_ALLOWED_PATHS names folders users are allowed to watch.
-    await page.getByRole('button', { name: 'Add connection' }).first().click();
+    await page.getByRole('button', { name: ADD_CONNECTION }).first().click();
     const dialog = addDialog(page);
     await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(helpers.uniqueName('Test Local Folder'));
     await dialog.getByRole('radio', { name: /^Local folder/ }).check({ force: true });
@@ -161,7 +160,7 @@ test.describe('Source Management', () => {
   });
 
   test('should test source connection', async ({ dynamicUserPage: page }) => {
-    await page.getByRole('button', { name: 'Add connection' }).first().click();
+    await page.getByRole('button', { name: ADD_CONNECTION }).first().click();
     const dialog = addDialog(page);
     await expect(dialog.getByRole('button', { name: 'Test connection' })).toBeDisabled();
 
@@ -206,7 +205,7 @@ test.describe('Source Management', () => {
   });
 
   test('should validate required fields in source creation', async ({ dynamicUserPage: page }) => {
-    await page.getByRole('button', { name: 'Add connection' }).first().click();
+    await page.getByRole('button', { name: ADD_CONNECTION }).first().click();
     const dialog = addDialog(page);
 
     let created = false;

@@ -118,7 +118,7 @@ describe('RetryRecommendations', () => {
     render(<RetryRecommendations onRetrySuccess={mockProps.onRetrySuccess} />);
     expect(await screen.findByText('Low Confidence Results')).toBeInTheDocument();
     expect(screen.getByText('80% likely (high)')).toBeInTheDocument();
-    expect(screen.getByText('15 documents · low confidence')).toBeInTheDocument();
+    expect(screen.getByText('15 documents, low confidence')).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Criteria' })).toHaveTextContent('low confidence');
   });
 

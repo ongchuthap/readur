@@ -29,7 +29,7 @@ beforeEach(() => {
 describe('GeneralSection', () => {
   it('loads settings and summarises each group', async () => {
     renderSettings(<GeneralSection />);
-    expect(await screen.findByText('80 MB max · rotate off')).toBeInTheDocument();
+    expect(await screen.findByText('80 MB max, rotate off')).toBeInTheDocument();
     expect(screen.getByText('fuzzy 0.6')).toBeInTheDocument();
     expect(apiMock.get).toHaveBeenCalledWith('/settings');
   });
@@ -109,7 +109,7 @@ describe('GeneralSection', () => {
       expect(apiMock.put).toHaveBeenCalledWith('/settings', { max_file_size_mb: 200 }),
     );
     expect(await screen.findByText('Settings updated successfully')).toBeInTheDocument();
-    expect(await screen.findByText('200 MB max · rotate off')).toBeInTheDocument();
+    expect(await screen.findByText('200 MB max, rotate off')).toBeInTheDocument();
     expect(within(region).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
 
@@ -154,7 +154,7 @@ describe('GeneralSection', () => {
     await waitFor(() =>
       expect(apiMock.put).toHaveBeenCalledWith('/settings', { max_file_size_mb: null }),
     );
-    expect(await screen.findByText('server limit · rotate off')).toBeInTheDocument();
+    expect(await screen.findByText('server limit, rotate off')).toBeInTheDocument();
     expect(within(region).getByRole('spinbutton', { name: 'Max File Size (MB)' })).toHaveValue(
       null,
     );
@@ -163,7 +163,7 @@ describe('GeneralSection', () => {
   it('shows the server limit when the user has no limit of their own', async () => {
     apiMock.get.mockResolvedValue(ok({ ...SERVER_SETTINGS, max_file_size_mb: null }));
     renderSettings(<GeneralSection />);
-    expect(await screen.findByText('server limit · rotate off')).toBeInTheDocument();
+    expect(await screen.findByText('server limit, rotate off')).toBeInTheDocument();
   });
 
   it('requires a value unless the field may be empty', async () => {
@@ -226,7 +226,7 @@ describe('GeneralSection', () => {
   it('falls back to defaults when the server has no settings yet (404)', async () => {
     apiMock.get.mockRejectedValue(httpError(404));
     renderSettings(<GeneralSection />);
-    expect(await screen.findByText('server limit · rotate on')).toBeInTheDocument();
+    expect(await screen.findByText('server limit, rotate on')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

@@ -220,7 +220,7 @@ describe('Library and the document drawer', () => {
       const user = userEvent.setup();
       searchService.enhancedSearch.mockResolvedValue(searchResponse([hit(DOCS[0], 'Invoice for March', [[0, 7]])]));
       renderLibrary('/search?q=total');
-      const link = await screen.findByRole('link', { name: 'invoice-march.pdf' });
+      const link = await screen.findByRole('link', { name: 'invoice-march' });
       expect(link).toHaveAttribute('href', '/search?q=total&document=d1');
       await user.click(link);
       const drawer = await drawerNamed('invoice-march.pdf');

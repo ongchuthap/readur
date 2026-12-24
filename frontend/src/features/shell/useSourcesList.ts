@@ -1,25 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import api from '../../services/api';
 import type { SourceResponse } from '../../services/api';
 
 export const SYNC_POLL_MS = 60_000;
 /** While a source is syncing the list is checked this often, so the sync toast starts and ends promptly. */
 export const ACTIVE_SYNC_POLL_MS = 10_000;
-
-interface SourceLike {
-  last_sync_at?: string | null;
-}
-
-/** Latest `last_sync_at` across a sources list, or null when none has synced. */
-export function latestSync(sources: unknown): Date | null {
-  if (!Array.isArray(sources)) return null;
-  let best: number | null = null;
-  for (const s of sources as SourceLike[]) {
-    const at = s?.last_sync_at ? Date.parse(s.last_sync_at) : NaN;
-    if (!Number.isNaN(at) && (best === null || at > best)) best = at;
-  }
-  return best === null ? null : new Date(best);
-}
 
 /** Fired (on window) by any screen that adds, edits or removes a source. */
 export const SOURCES_CHANGED_EVENT = 'readur:sources-changed';
@@ -71,15 +56,4 @@ export function useSourcesList(): SourceResponse[] | null {
   }, [anySyncing]);
 
   return sources;
-}
-
-/** Most recent sync across `sources`; the same Date instance while the time is unchanged. */
-export function useLatestSync(sources: SourceResponse[] | null): Date | null {
-  const time = latestSync(sources)?.getTime() ?? null;
-  return useMemo(() => (time === null ? null : new Date(time)), [time]);
-}
-
-/** Polls the sources list and returns the most recent sync time, or null. */
-export function useLastSynced(): Date | null {
-  return useLatestSync(useSourcesList());
 }

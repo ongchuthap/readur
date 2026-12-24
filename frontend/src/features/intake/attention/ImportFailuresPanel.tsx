@@ -50,7 +50,13 @@ export function ImportFailuresPanel() {
     { id: 'failed', hideOnNarrow: true, label: t('intake.attention.col.failed', 'Failed'), mono: true, width: 130, render: (d) => formatRelative(d.updated_at, i18n.language) },
   ];
 
-  const reset = () => setPage(1);
+  const [filtered, setFiltered] = useState(false);
+  const reset = () => {
+    setPage(1);
+    setFiltered(true);
+  };
+  // Nothing failed this way: no heading, filters and empty table to say so. Once somebody filters it stays.
+  if (!filtered && !list.error && rows.length === 0) return null;
 
   return (
     <section className={sharedStyles.stack} aria-labelledby={headingId}>

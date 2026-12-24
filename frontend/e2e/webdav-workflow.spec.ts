@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures/auth';
 import { TIMEOUTS } from './utils/test-data';
-import { TestHelpers } from './utils/test-helpers';
+import { ADD_CONNECTION, TestHelpers } from './utils/test-helpers';
 
 /**
  * WebDAV connections in Intake → Connections. The server address is one nothing listens
@@ -16,7 +16,7 @@ test.describe('WebDAV Workflow', () => {
 
   test('should create and configure WebDAV source', async ({ dynamicAdminPage: page }) => {
     const name = helpers.uniqueName('Test WebDAV Source');
-    await page.getByRole('button', { name: 'Add connection' }).first().click();
+    await page.getByRole('button', { name: ADD_CONNECTION }).first().click();
     const dialog = page.getByRole('dialog', { name: 'Add connection' });
 
     await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(name);

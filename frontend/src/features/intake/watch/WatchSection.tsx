@@ -94,7 +94,7 @@ export function WatchSection() {
         hours ? t('intake.watch.upToHours', 'files up to {{hours}} h old', { hours }) : null,
       ]
         .filter(Boolean)
-        .join(' · '),
+        .join(', '),
     });
   }
   if (perUser && personal.data) {

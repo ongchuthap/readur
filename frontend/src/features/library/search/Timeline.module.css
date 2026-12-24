@@ -35,7 +35,7 @@
   font: inherit;
   background: none;
   border: 0;
-  border-radius: 3px 3px 0 0;
+  border-radius: var(--radius-paper) var(--radius-paper) 0 0;
 }
 
 button.slot {
@@ -46,7 +46,7 @@ button.slot {
   display: block;
   width: 100%;
   background: var(--accent);
-  border-radius: 3px 3px 0 0;
+  border-radius: var(--radius-paper) var(--radius-paper) 0 0;
 }
 
 .empty {

@@ -24,7 +24,7 @@ describe('OcrLanguageSelector', () => {
     render(<OcrLanguageSelector value="eng" onChange={vi.fn()} />);
     expect(screen.getByRole('status')).toHaveTextContent('Loading languages...');
     expect(await screen.findByRole('combobox', { name: 'OCR Language' })).toHaveValue('eng');
-    expect(screen.getByRole('option', { name: /German \(deu\) · Current/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /German \(deu\), Current/ })).toBeInTheDocument();
   });
 
   it('defaults to the current user language when no value is given', async () => {

@@ -76,8 +76,9 @@ export function SearchBox({ value, onChange, autoFocus = false, size = 'md', pla
   const showHint = commitOn === 'typing' && trimmed.length > 0 && trimmed.length < MIN_QUERY;
 
   return (
-    <div ref={wrapRef} className={size === 'lg' ? `${styles.search} ${styles.searchLarge}` : styles.search}>
+    <div ref={wrapRef} className={styles.search}>
       <SearchField
+        size={size}
         aria-label={t('library.search.label', 'Search documents')}
         placeholder={placeholder ?? t('library.search.placeholder', 'Search names and text…')}
         value={text}

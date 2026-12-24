@@ -195,7 +195,7 @@ function FieldChoice({
   const groups = new Map(catalogue.groups.map((g) => [g.key, catalogue.say(g)]));
   const items = catalogue.fields
     .filter((f) => f.kind === kind)
-    .map((f) => ({ id: f.key, name: `${catalogue.say(f)} · ${groups.get(f.group) ?? ''}` }));
+    .map((f) => ({ id: f.key, name: `${catalogue.say(f)} (${groups.get(f.group) ?? ''})` }));
   return (
     <ComboBox
       label={t('parties.field', 'Field')}

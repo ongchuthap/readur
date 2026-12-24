@@ -91,7 +91,7 @@ export function FailedDocumentPanel({
         title: t('intake.attention.retryStarted', 'OCR retry queued'),
         description:
           data?.estimated_wait_minutes !== undefined
-            ? t('intake.attention.retryWait', '{{name}} · about {{minutes}} min', {
+            ? t('intake.attention.retryWait', '{{name}}, about {{minutes}} min', {
                 name,
                 minutes: data.estimated_wait_minutes,
               })

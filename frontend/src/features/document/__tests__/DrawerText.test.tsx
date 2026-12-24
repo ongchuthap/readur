@@ -33,7 +33,7 @@ describe('extracted text: word count and stats', () => {
     renderDrawer();
     await title();
     await waitFor(() => expect(m.documentService.getOcrText).toHaveBeenCalled());
-    expect(await within(textSection()).findByText(/(^|· )0 words/)).toBeInTheDocument();
+    expect(await within(textSection()).findByText(/^0 words/)).toBeInTheDocument();
   });
 
   it('shows no word count when it is null', async () => {
@@ -54,15 +54,13 @@ describe('extracted text: word count and stats', () => {
     expect(screen.queryByText(/\d+ words/i)).not.toBeInTheDocument();
   });
 
-  it('shows confidence, words and processing time in one line', async () => {
+  it('shows the words and how sure the reading was in one line, not how long it took', async () => {
     load();
     renderDrawer();
     await title();
     await textBody();
     const stats = within(textSection()).getByText(/confidence/);
-    expect(stats).toHaveTextContent('96% confidence');
-    expect(stats).toHaveTextContent('290 words');
-    expect(stats).toHaveTextContent('1,500 ms');
+    expect(stats).toHaveTextContent(/^290 words, 96% confidence$/);
   });
 
   it('says so when OCR found no text', async () => {

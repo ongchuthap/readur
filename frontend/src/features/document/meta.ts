@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import type { Document, OcrResponse } from '../../services/api';
 import { typeCodeOf } from '../../lib/fileType';
 import { formatAbsoluteDate } from '../../lib/relativeTime';
-import { formatBytes, ocrState, sourceLabel, type OcrExtras } from './format';
+import { formatBytes, sourceLabel, type OcrExtras } from './format';
 
 /** "30 Sep 2026 08:04" in the reader's language and time zone, or null for a missing date. */
 export function formatAdded(value: string | null | undefined, lng?: string): string | null {
@@ -36,8 +36,9 @@ export interface MetaInput {
 }
 
 /**
- * The document's facts as short phrases for one line: "PDF · 2 pages · 2.1 KB · Upload ·
- * Added 30 Sep 2026 08:04 · OCR 85%". Values that are unknown are left out, never shown as "—".
+ * The document's facts as short phrases for one line: "PDF", "2 pages", "2.1 KB", "Upload",
+ * "Added 30 Sep 2026 08:04". Values that are unknown are left out, never shown as "—". How the
+ * text was read is told where the text is.
  */
 export function metaParts({ document: doc, ocr, sourceName, t, lng }: MetaInput): string[] {
   const parts: string[] = [typeCodeOf(doc.mime_type, doc.original_filename || doc.filename)];
@@ -47,11 +48,5 @@ export function metaParts({ document: doc, ocr, sourceName, t, lng }: MetaInput)
   parts.push(sourceName || sourceLabel(doc.source_type, (key, fallback) => t(key, fallback)));
   const added = formatAdded(doc.created_at, lng);
   if (added) parts.push(t('document.meta.added', { date: added, defaultValue: 'Added {{date}}' }));
-  const language = (ocr as OcrExtras | null)?.detected_language;
-  if (language) parts.push(language.toUpperCase());
-  const confidence = ocr?.ocr_confidence ?? doc.ocr_confidence;
-  if (confidence != null && ocrState(doc.ocr_status) === 'completed') {
-    parts.push(t('document.meta.ocr', { value: Math.round(confidence), defaultValue: 'OCR {{value}}%' }));
-  }
   return parts;
 }

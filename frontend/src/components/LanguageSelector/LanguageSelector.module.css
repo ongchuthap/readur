@@ -13,7 +13,7 @@
   margin: 0;
   font-family: var(--font-ui);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg-2);
 }
 
@@ -44,7 +44,7 @@
 
 .primaryNote {
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg-2);
 }
 
@@ -64,7 +64,7 @@
   padding: var(--s-2) var(--s-3);
   font-size: var(--fs-sm);
   color: var(--fg);
-  background: var(--danger-bg);
+  background: var(--danger-soft);
   border: 1px solid var(--danger);
   border-radius: var(--radius);
 }
@@ -112,12 +112,9 @@
 
 .primaryTag {
   padding: 0 var(--s-2);
-  font-family: var(--font-label);
-  font-stretch: var(--font-label-stretch);
+  font-family: var(--font-ui);
   font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  font-weight: 500;
   color: var(--fg);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);

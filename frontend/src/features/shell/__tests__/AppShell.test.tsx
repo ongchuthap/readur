@@ -1,9 +1,9 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from 'i18next';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api, { documentService, labelService } from '../../../services/api';
-import { installStorage, renderShell, setMedia } from './shellTestUtils';
+import { NARROW, installStorage, renderShell, setMedia } from './shellTestUtils';
 
 vi.mock('../../../services/api', () => ({
   default: { get: vi.fn() },
@@ -13,13 +13,11 @@ vi.mock('../../../services/api', () => ({
 }));
 
 vi.mock('../../document/drawer/DocumentDrawer', () => ({
-  default: ({ id, isOpen }: { id: string; isOpen: boolean }) =>
-    isOpen ? <div role="dialog" aria-label={`Document ${id}`} /> : null,
+  default: ({ id, isOpen }: { id: string; isOpen: boolean }) => (isOpen ? <div role="dialog" aria-label={`Document ${id}`} /> : null),
 }));
 
 const mockedGet = vi.mocked(api.get);
 const mockedLabels = vi.mocked(labelService.list);
-const sourcesCalls = () => mockedGet.mock.calls.filter(([url]) => url === '/sources').length;
 const mockedSearch = vi.mocked(documentService.enhancedSearch);
 
 const location = () => screen.getByRole('status', { name: 'location' });
@@ -28,14 +26,10 @@ beforeEach(() => {
   setMedia();
   installStorage();
   document.documentElement.removeAttribute('data-theme');
-  // Unresolved by default so the sync readout doesn't update outside act() in unrelated tests.
+  // Unresolved by default, so nothing updates outside act() in unrelated tests.
   mockedGet.mockReturnValue(new Promise(() => {}) as never);
   mockedSearch.mockResolvedValue({ data: { documents: [], total: 0 } } as never);
   mockedLabels.mockReturnValue(new Promise(() => {}) as never);
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe('document drawer', () => {
@@ -67,14 +61,6 @@ describe('AppShell layout', () => {
     expect(screen.getByRole('link', { name: 'Readur home' })).toHaveAttribute('href', '/home');
   });
 
-  it('puts the destinations, collections and sources in the sidebar', () => {
-    renderShell();
-    const banner = screen.getByRole('banner');
-    expect(within(banner).getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
-    expect(within(banner).getByRole('navigation', { name: 'Collections' })).toBeInTheDocument();
-    expect(within(banner).getByRole('navigation', { name: 'Sources' })).toBeInTheDocument();
-  });
-
   it('renders the matched page inside main', () => {
     renderShell({ path: '/documents', page: <p>Page body</p> });
     expect(within(screen.getByRole('main')).getByText('Page body')).toBeInTheDocument();
@@ -82,61 +68,44 @@ describe('AppShell layout', () => {
 });
 
 describe('primary navigation', () => {
-  it('shows the destinations in order', () => {
+  it("shows where the user's things are, in order", () => {
     renderShell();
-    const nav = screen.getByRole('navigation', { name: 'Main' });
-    const links = within(nav).getAllByRole('link');
-    expect(links.map((l) => l.textContent)).toEqual([
-      'Home',
-      'Advanced search',
-      'Library',
-      'Photos',
-      'People',
-      'Organisations',
-      'Map',
-      'Intake',
-      'Sources',
-      'Settings',
-    ]);
-    expect(links.map((l) => l.getAttribute('href'))).toEqual([
-      '/home',
-      '/search',
-      '/documents',
-      '/photos',
-      '/people',
-      '/organizations',
-      '/map',
-      '/intake',
-      '/sources',
-      '/settings',
+    const links = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link');
+    expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+      ['Home', '/home'],
+      ['Documents', '/documents'],
+      ['Photos', '/photos'],
+      ['Contacts', '/people'],
+      ['Map', '/map'],
     ]);
   });
 
   it.each([
     ['/home', 'Home'],
-    ['/documents', 'Library'],
-    ['/documents/abc', 'Library'],
-    ['/search', 'Advanced search'],
-    ['/organizations', 'Organisations'],
-    ['/intake', 'Intake'],
-    ['/settings/labels', 'Settings'],
+    ['/documents/abc', 'Documents'],
+    ['/search', 'Documents'],
+    ['/people', 'Contacts'],
+    ['/organizations', 'Contacts'],
+    ['/map', 'Map'],
   ])('marks the current destination for %s', (path, name) => {
     renderShell({ path });
-    const nav = screen.getByRole('navigation', { name: 'Main' });
-    const current = within(nav)
-      .getAllByRole('link')
-      .filter((l) => l.getAttribute('aria-current') === 'page');
-    expect(current).toHaveLength(1);
-    expect(current[0]).toHaveTextContent(name);
+    const links = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link');
+    expect(links.filter((l) => l.getAttribute('aria-current') === 'page').map((l) => l.textContent)).toEqual([name]);
+  });
+
+  it('marks none on a page behind the account menu', () => {
+    renderShell({ path: '/settings/labels' });
+    const links = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link');
+    expect(links.some((l) => l.hasAttribute('aria-current'))).toBe(false);
   });
 
   it('moves aria-current when navigating', async () => {
     const user = userEvent.setup();
     renderShell({ path: '/home' });
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    await user.click(within(nav).getByRole('link', { name: 'Intake' }));
-    expect(location()).toHaveTextContent('/intake');
-    expect(within(nav).getByRole('link', { name: 'Intake' })).toHaveAttribute('aria-current', 'page');
+    await user.click(within(nav).getByRole('link', { name: 'Photos' }));
+    expect(location()).toHaveTextContent('/photos');
+    expect(within(nav).getByRole('link', { name: 'Photos' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
   });
 });
@@ -157,7 +126,7 @@ describe('command palette', () => {
   it('opens from the search trigger, which shows a shortcut hint', async () => {
     const user = userEvent.setup();
     renderShell();
-    const trigger = screen.getByRole('button', { name: 'Search documents' });
+    const trigger = screen.getByRole('button', { name: 'Find anything' });
     expect(trigger).toHaveAttribute('aria-keyshortcuts', 'Meta+K Control+K');
     expect(within(trigger).getByText(/K$/)).toBeInTheDocument();
     await user.click(trigger);
@@ -167,7 +136,7 @@ describe('command palette', () => {
   it('lists destinations on open and navigates to the chosen one', async () => {
     const user = userEvent.setup();
     renderShell({ path: '/home' });
-    await user.click(screen.getByRole('button', { name: 'Search documents' }));
+    await user.click(screen.getByRole('button', { name: 'Find anything' }));
     const intake = await screen.findByRole('menuitem', { name: 'Intake' });
     await user.click(intake);
     expect(location()).toHaveTextContent('/intake');
@@ -177,12 +146,12 @@ describe('command palette', () => {
   it('offers intake and settings sections', async () => {
     const user = userEvent.setup();
     renderShell();
-    await user.click(screen.getByRole('button', { name: 'Search documents' }));
+    await user.click(screen.getByRole('button', { name: 'Find anything' }));
     await user.keyboard('attention');
     await user.click(await screen.findByRole('menuitem', { name: /Needs attention/ }));
     expect(location()).toHaveTextContent('/intake?section=attention');
 
-    await user.click(screen.getByRole('button', { name: 'Search documents' }));
+    await user.click(screen.getByRole('button', { name: 'Find anything' }));
     await user.keyboard('labels');
     await user.click(await screen.findByRole('menuitem', { name: /^Labels/ }));
     expect(location()).toHaveTextContent('/settings/labels');
@@ -191,16 +160,14 @@ describe('command palette', () => {
   it('searches documents with a limit of 8 and opens the chosen one', async () => {
     mockedSearch.mockResolvedValue({
       data: {
-        documents: [
-          { id: 'd1', filename: 'inv.pdf', original_filename: 'Invoice March.pdf', snippets: [{ text: 'total due' }] },
-        ],
+        documents: [{ id: 'd1', filename: 'inv.pdf', original_filename: 'Invoice March.pdf', snippets: [{ text: 'total due' }] }],
         total: 1,
       },
     } as never);
     const storage = installStorage();
     const user = userEvent.setup();
     renderShell();
-    await user.click(screen.getByRole('button', { name: 'Search documents' }));
+    await user.click(screen.getByRole('button', { name: 'Find anything' }));
     await user.keyboard('invoice');
     const doc = await screen.findByRole('menuitem', { name: /Invoice March\.pdf/ });
     expect(mockedSearch).toHaveBeenCalledWith(expect.objectContaining({ query: 'invoice', limit: 8 }));
@@ -213,7 +180,7 @@ describe('command palette', () => {
     mockedSearch.mockRejectedValue(new Error('down'));
     const user = userEvent.setup();
     renderShell();
-    await user.click(screen.getByRole('button', { name: 'Search documents' }));
+    await user.click(screen.getByRole('button', { name: 'Find anything' }));
     await user.keyboard('tax');
     await user.click(await screen.findByRole('menuitem', { name: /Show all results for “tax”/ }));
     expect(location()).toHaveTextContent('/search?q=tax');
@@ -224,7 +191,7 @@ describe('command palette', () => {
     storage.setItem('recentSearches', JSON.stringify(['contract', 'receipt']));
     const user = userEvent.setup();
     renderShell();
-    await user.click(screen.getByRole('button', { name: 'Search documents' }));
+    await user.click(screen.getByRole('button', { name: 'Find anything' }));
     const recent = await screen.findByRole('menuitem', { name: 'receipt' });
     expect(mockedSearch).not.toHaveBeenCalled();
     await user.click(recent);
@@ -233,31 +200,98 @@ describe('command palette', () => {
   });
 });
 
-describe('theme toggle', () => {
-  it('flips data-theme and names the target mode', async () => {
+const openAccount = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByRole('button', { name: /^Account menu/ }));
+  return screen.findByRole('menu', { name: /^Account menu/ });
+};
+
+describe('appearance', () => {
+  it('switches between light and dark from the account menu', async () => {
     const user = userEvent.setup();
     renderShell();
     expect(document.documentElement.dataset.theme).toBe('light');
-    await user.click(screen.getByRole('button', { name: 'Switch to dark mode' }));
+    await user.click(within(await openAccount(user)).getByRole('menuitem', { name: 'Switch to dark mode' }));
     expect(document.documentElement.dataset.theme).toBe('dark');
-    await user.click(screen.getByRole('button', { name: 'Switch to light mode' }));
+    await user.click(within(await openAccount(user)).getByRole('menuitem', { name: 'Switch to light mode' }));
     expect(document.documentElement.dataset.theme).toBe('light');
   });
-});
 
-describe('language menu', () => {
-  it('lists the supported languages with the current one checked, and switches language', async () => {
+  it('lists the languages with the current one checked, and switches', async () => {
     const change = vi.spyOn(i18n, 'changeLanguage').mockResolvedValue((() => '') as never);
     const user = userEvent.setup();
     renderShell();
-    await user.click(screen.getByRole('button', { name: 'Change language' }));
-    const menu = await screen.findByRole('menu');
-    const items = within(menu).getAllByRole('menuitemradio');
-    expect(items.map((i) => i.textContent)).toEqual(['English', 'Español', 'Deutsch', 'Français', 'Tiếng Việt']);
+    within(await openAccount(user))
+      .getByRole('menuitem', { name: 'Change language' })
+      .focus();
+    await user.keyboard('{ArrowRight}');
+    const menu = await screen.findByRole('menu', { name: 'Change language' });
+    expect(
+      within(menu)
+        .getAllByRole('menuitemradio')
+        .map((i) => i.textContent),
+    ).toEqual(['English', 'Español', 'Deutsch', 'Français', 'Tiếng Việt']);
     expect(within(menu).getByRole('menuitemradio', { name: 'English' })).toHaveAttribute('aria-checked', 'true');
     await user.click(within(menu).getByRole('menuitemradio', { name: 'Deutsch' }));
     expect(change).toHaveBeenCalledWith('de');
     change.mockRestore();
+  });
+});
+
+describe('adding', () => {
+  it.each([
+    ['Files or photos', '/intake?section=upload'],
+    ['Person', '/people?new=1'],
+    ['Organisation', '/organizations?new=1'],
+    ['Source to sync', '/sources?section=connections&new=1'],
+  ])('%s leads to where one is made', async (name, path) => {
+    const user = userEvent.setup();
+    renderShell();
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(await screen.findByRole('menuitem', { name }));
+    expect(location()).toHaveTextContent(path);
+  });
+
+  it('makes a group on the spot', async () => {
+    const user = userEvent.setup();
+    renderShell({ path: '/map' });
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Group' }));
+    expect(await screen.findByRole('dialog', { name: 'New group' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'location', hidden: true })).toHaveTextContent('/map');
+  });
+});
+
+describe('phone menu', () => {
+  beforeEach(() => setMedia(NARROW));
+  const open = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: 'Open menu' }));
+    return within(await screen.findByRole('dialog', { name: 'Menu' }));
+  };
+  const gone = () => waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument());
+
+  it('holds what is browsed by, the tools and the account', async () => {
+    const user = userEvent.setup();
+    renderShell();
+    expect(screen.queryByRole('navigation', { name: 'Labels' })).not.toBeInTheDocument();
+    const menu = await open(user);
+    expect(menu.getByRole('navigation', { name: 'Labels' })).toBeInTheDocument();
+    expect(menu.getByRole('navigation', { name: 'Groups' })).toBeInTheDocument();
+    expect(menu.getByRole('button', { name: /^Account menu/ })).toBeInTheDocument();
+    expect(
+      within(menu.getByRole('navigation', { name: 'Tools' }))
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Intake', 'Sources', 'Settings']);
+  });
+
+  it('closes after following a link, and with its close button', async () => {
+    const user = userEvent.setup();
+    renderShell();
+    await user.click((await open(user)).getByRole('link', { name: 'Settings' }));
+    expect(location()).toHaveTextContent('/settings');
+    await gone();
+    await user.click((await open(user)).getByRole('button', { name: 'Close menu' }));
+    await gone();
   });
 });
 
@@ -274,7 +308,7 @@ describe('user menu', () => {
     expect(location()).toHaveTextContent('/login');
   });
 
-  it('opens settings and the API docs in a new tab', async () => {
+  it('opens the tools, and the API docs in a new tab', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     const user = userEvent.setup();
     renderShell({ path: '/home' });
@@ -283,45 +317,8 @@ describe('user menu', () => {
     expect(open).toHaveBeenCalledWith('/swagger-ui', '_blank', 'noopener,noreferrer');
 
     await user.click(screen.getByRole('button', { name: /^Account menu/ }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Settings' }));
-    expect(location()).toHaveTextContent('/settings');
+    await user.click(await screen.findByRole('menuitem', { name: 'Sources' }));
+    expect(location()).toHaveTextContent('/sources');
     open.mockRestore();
-  });
-});
-
-describe('synced readout', () => {
-  it('shows the most recent sync across sources', async () => {
-    const now = Date.now();
-    mockedGet.mockResolvedValue({
-      data: [
-        { id: 'a', last_sync_at: new Date(now - 5 * 60_000).toISOString() },
-        { id: 'b', last_sync_at: new Date(now - 2 * 60_000 - 5_000).toISOString() },
-        { id: 'c', last_sync_at: null },
-      ],
-    } as never);
-    renderShell();
-    expect(await screen.findByText('synced 2 min. ago')).toBeInTheDocument();
-    expect(mockedGet).toHaveBeenCalledWith('/sources');
-    expect(sourcesCalls()).toBe(1);
-  });
-
-  it('renders nothing when there are no sources', async () => {
-    mockedGet.mockResolvedValue({ data: [] } as never);
-    renderShell();
-    await waitFor(() => expect(mockedGet).toHaveBeenCalledWith('/sources'));
-    await act(async () => {});
-    expect(screen.queryByText(/synced/)).not.toBeInTheDocument();
-  });
-
-  it('polls the sources list once a minute', async () => {
-    mockedGet.mockResolvedValue({ data: [] } as never);
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    renderShell();
-    await act(async () => {});
-    expect(sourcesCalls()).toBe(1);
-    await act(async () => {
-      vi.advanceTimersByTime(60_000);
-    });
-    expect(sourcesCalls()).toBe(2);
   });
 });

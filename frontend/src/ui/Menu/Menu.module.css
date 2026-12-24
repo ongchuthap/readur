@@ -27,8 +27,7 @@
 
 .item[data-hovered],
 .item[data-focused] {
-  color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--hover);
 }
 
 .item[data-focus-visible] {
@@ -60,9 +59,7 @@
 .sectionTitle {
   padding: 8px 10px 4px;
   font-family: var(--font-ui);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-label);
+  font-size: var(--fs-sm);
+  font-weight: 500;
   color: var(--fg-meta);
 }

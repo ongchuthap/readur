@@ -118,7 +118,7 @@ export function OcrLanguageSelector({
             <option key={lang.code} value={lang.code}>
               {lang.name} ({lang.code})
               {showCurrentIndicator && lang.code === current
-                ? ` · ${t('ocr.languageSelector.current', 'Current')}`
+                ? `, ${t('ocr.languageSelector.current', 'Current')}`
                 : ''}
             </option>
           ))

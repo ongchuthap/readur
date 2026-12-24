@@ -14,6 +14,7 @@ export const LEGACY_ROUTES: readonly LegacyRoute[] = [
   { from: '/ignored-files', to: '/intake?section=ignored' },
   { from: '/labels', to: '/settings/labels' },
   { from: '/debug', to: '/settings/debug' },
+  { from: '/contacts', to: '/people' },
   { from: '/profile', to: '/settings/account' },
 ];
 

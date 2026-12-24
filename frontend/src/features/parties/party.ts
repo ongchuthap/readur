@@ -4,12 +4,22 @@ import type { PartyFact, PartyKind } from '../../types/generated';
 /** The URL param naming the record open in the drawer. */
 export const PARTY_PARAM = 'party';
 
+/** Where decisions wait, and the days coming up. */
+export const REVIEW_PATH = '/contacts/review';
+export const UPCOMING_PATH = '/contacts/upcoming';
+
 export const pathOf = (kind: PartyKind) => (kind === 'person' ? '/people' : '/organizations');
 
 /** A link that opens a record on the page of its kind. */
 export const partyHref = (party: { id: string; kind: PartyKind }) => `${pathOf(party.kind)}?${PARTY_PARAM}=${party.id}`;
 
 export const usePartyDrawer = () => useDrawerParam(PARTY_PARAM);
+
+/** What a link needs to open a record over the page it is on. */
+export function usePartyLink() {
+  const { href, linkState } = usePartyDrawer();
+  return (id: string) => ({ to: href(id), state: linkState });
+}
 
 /** "1/2/2020 – 5/6/2021", "1/2/2020 –", "– 5/6/2021", or null. */
 export function period(fact: { start?: string | null; end?: string | null }): string | null {
@@ -25,9 +35,7 @@ export const capacity = (value: string, other: { name: string }): string =>
 
 /** The first thing a fact says; the rest goes on the line under it. */
 export function headline(fact: PartyFact): string {
-  const said = fact.related
-    ? [fact.related.name, capacity(fact.value, fact.related)].filter(Boolean).join(' · ')
-    : fact.value;
+  const said = fact.related?.name ?? fact.value;
   return said || period(fact) || fact.place || fact.number || fact.note || fact.document?.name || '';
 }
 

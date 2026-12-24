@@ -2,77 +2,57 @@ import { test, expect } from './fixtures/auth';
 import { TEST_FILES } from './utils/test-data';
 import { TestHelpers } from './utils/test-helpers';
 
-// Home: the processing pipeline, what needs attention, the sources, and what just arrived.
+// Home: the newest papers and photos, then what to decide, what is coming up and who turns up a lot.
 test.describe('Home', () => {
-  test('greets the signed-in user and shows every region', async ({ dynamicAdminPage: page, testAdmin }) => {
+  test('names the day and shows every region', async ({ dynamicAdminPage: page }) => {
     await page.goto('/home');
-
-    const heading = page.getByRole('heading', { level: 1 });
-    await expect(heading).toHaveText(new RegExp(`^Good (morning|afternoon|evening), ${testAdmin.credentials.username}$`));
-    await expect(page.getByText(/arrived this week$/)).toBeVisible();
-
-    // An admin sees the OCR queue, so the pipeline card is always there.
-    await expect(page.getByRole('region', { name: 'Processing pipeline' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Sources' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Just arrived' })).toBeVisible();
+    const today = new Intl.DateTimeFormat('en', { weekday: 'long' }).format(new Date());
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(new RegExp(`^${today},`));
+    for (const name of ['Latest', 'For you to decide', 'Coming up', 'Often lately']) {
+      await expect(page.getByRole('region', { name })).toBeVisible();
+    }
   });
 
-  test('lays out the pipeline and Just arrived on the left, sources on the right', async ({ dynamicAdminPage: page }) => {
+  test('puts the newest things above, and the three lists side by side under them', async ({ dynamicAdminPage: page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/home');
-
-    const pipeline = page.getByRole('region', { name: 'Processing pipeline' });
-    const recent = page.getByRole('region', { name: 'Just arrived' });
-    const sources = page.getByRole('region', { name: 'Sources' });
-    await expect(sources).toBeVisible();
-    const [p, r, s] = await Promise.all([pipeline.boundingBox(), recent.boundingBox(), sources.boundingBox()]);
-    expect(p!.y).toBeLessThan(r!.y);
-    expect(s!.x).toBeGreaterThan(p!.x + p!.width - 1);
-
-    // At most five sources; the rest are one link away.
-    const rows = sources.getByRole('list', { name: 'Sources' }).getByRole('listitem');
-    expect(await rows.count()).toBeLessThanOrEqual(5);
-    const more = sources.getByRole('link', { name: /more sources/ });
-    if (await more.count()) await expect(more).toHaveAttribute('href', '/sources');
+    const names = ['Latest', 'For you to decide', 'Coming up', 'Often lately'];
+    const regions = names.map((name) => page.getByRole('region', { name }));
+    for (const region of regions) await expect(region).toBeVisible();
+    const [latest, decide, dates, often] = await Promise.all(regions.map((r) => r.boundingBox()));
+    expect(decide!.y).toBeGreaterThan(latest!.y + latest!.height - 1);
+    expect(dates!.x).toBeGreaterThan(decide!.x + decide!.width - 1);
+    expect(often!.x).toBeGreaterThan(dates!.x + dates!.width - 1);
   });
 
-  test('drops the right column under the pipeline when the window is narrow', async ({ dynamicAdminPage: page }) => {
-    await page.setViewportSize({ width: 1024, height: 800 });
+  test('stacks the three lists on a phone', async ({ dynamicAdminPage: page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/home');
-    const pipeline = page.getByRole('region', { name: 'Processing pipeline' });
-    const sources = page.getByRole('region', { name: 'Sources' });
-    const recent = page.getByRole('region', { name: 'Just arrived' });
-    await expect(sources).toBeVisible();
-    const [p, s, r] = await Promise.all([pipeline.boundingBox(), sources.boundingBox(), recent.boundingBox()]);
-    expect(s!.y).toBeGreaterThan(p!.y + p!.height - 1);
-    expect(r!.y).toBeGreaterThan(s!.y);
+    const regions = ['For you to decide', 'Coming up', 'Often lately'].map((name) => page.getByRole('region', { name }));
+    for (const region of regions) await expect(region).toBeVisible();
+    const [decide, dates, often] = await Promise.all(regions.map((r) => r.boundingBox()));
+    expect(dates!.y).toBeGreaterThan(decide!.y + decide!.height - 1);
+    expect(often!.y).toBeGreaterThan(dates!.y + dates!.height - 1);
   });
 
-  test('links to the next step from each region', async ({ dynamicAdminPage: page }) => {
+  test('a library without documents offers the two ways to fill it', async ({ dynamicUserPage: page }) => {
     await page.goto('/home');
-
-    const main = page.getByRole('main');
-    await expect(main.getByRole('link', { name: 'Connect source' })).toHaveAttribute('href', '/sources?section=connections&new=1');
-    await expect(main.getByRole('link', { name: 'Upload' }).first()).toHaveAttribute('href', '/intake?section=upload');
-    await expect(page.getByRole('region', { name: 'Just arrived' }).getByRole('link', { name: 'View all' })).toHaveAttribute(
-      'href',
-      '/documents',
-    );
-    await expect(page.getByRole('region', { name: 'Sources' }).getByRole('link', { name: 'Manage' })).toHaveAttribute('href', '/sources');
-
-    await main.getByRole('link', { name: 'Connect source' }).click();
+    const latest = page.getByRole('region', { name: 'Latest' });
+    await expect(latest.getByRole('link', { name: 'Upload' })).toHaveAttribute('href', '/intake?section=upload');
+    await latest.getByRole('link', { name: 'Connect a source' }).click();
     await expect(page.getByRole('dialog', { name: 'Add connection' })).toBeVisible();
     await expect(page).toHaveURL(/\/sources\?section=connections$/);
   });
 
-  test('shows a new document in Just arrived and opens it', async ({ dynamicUserPage: page }) => {
+  test('shows a new document first and opens it', async ({ dynamicUserPage: page }) => {
     const helpers = new TestHelpers(page);
     await helpers.uploadDocumentViaAPI(TEST_FILES.test2);
 
     await page.goto('/home');
-    const recent = page.getByRole('region', { name: 'Just arrived' });
-    const item = recent.getByRole('link', { name: /test2\.jpg/ });
+    const latest = page.getByRole('region', { name: 'Latest' });
+    const item = latest.getByRole('link', { name: /test2/ });
     await expect(item).toBeVisible({ timeout: 20000 });
+    await expect(latest.getByRole('link', { name: 'All documents' })).toHaveAttribute('href', '/documents');
 
     // It opens in the document drawer over Home.
     await item.click();

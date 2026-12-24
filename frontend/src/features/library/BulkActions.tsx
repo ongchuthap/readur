@@ -148,7 +148,7 @@ export function BulkActions({ selected, onClear, availableLabels, onLabelCreated
         onClear={onClear}
         actions={[
           ...(onSaveCollection
-            ? [{ id: 'collection', label: t('library.collection.action', 'Save as collection'), icon: <BookmarkBorder fontSize="small" />, onPress: onSaveCollection }]
+            ? [{ id: 'collection', label: t('library.collection.action', 'Save under a label'), icon: <BookmarkBorder fontSize="small" />, onPress: onSaveCollection }]
             : []),
           { id: 'label', label: t('library.bulk.addLabel', 'Add label'), icon: <LabelIcon fontSize="small" />, onPress: () => setOpen('label') },
           { id: 'group', label: t('groups.addTitle', 'Add to group'), icon: <Folder fontSize="small" />, onPress: () => setOpen('group') },

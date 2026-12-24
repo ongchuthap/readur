@@ -2,6 +2,7 @@ import api, { documentService, searchService } from '../../services/api';
 import type { DocumentListParams, EnhancedSearchParams } from '../../services/api';
 import { labelService } from '../../services/api/labels';
 import type {
+  DocumentGlance,
   DocumentResponse,
   EnhancedDocumentResponse,
   MonthCount,
@@ -28,6 +29,7 @@ export interface LibraryRow {
   ocr_confidence: number | null;
   ocr_progress_current?: number;
   ocr_progress_total?: number;
+  glance?: DocumentGlance;
   snippets?: SearchSnippet[];
 }
 
@@ -64,6 +66,7 @@ export function toRow(doc: DocumentResponse | EnhancedDocumentResponse): Library
     ocr_confidence: doc.ocr_confidence,
     ocr_progress_current: doc.ocr_progress_current,
     ocr_progress_total: doc.ocr_progress_total,
+    glance: doc.glance,
     snippets: 'snippets' in doc ? doc.snippets : undefined,
   };
 }

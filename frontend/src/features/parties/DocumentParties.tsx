@@ -38,7 +38,7 @@ export function DocumentParties({ documentId, version }: DocumentPartiesProps) {
         : '',
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(', ');
 
   return (
     <Card as="section" aria-label={title} className={styles.section}>

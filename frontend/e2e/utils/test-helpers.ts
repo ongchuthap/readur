@@ -13,6 +13,9 @@ export function resolveTestFile(filePath: string): string {
   return path.resolve(__dirname, '../..', filePath);
 }
 
+/** The button that opens the form; before the first connection it says so. */
+export const ADD_CONNECTION = /^Add (connection|your first connection)$/;
+
 export type IntakeSection = 'upload' | 'connections' | 'watch' | 'attention' | 'ignored';
 
 export interface WebdavSourceInput {
@@ -372,7 +375,7 @@ export class TestHelpers {
     const suffix = options?.uniqueSuffix || Math.random().toString(36).substring(7);
     const sourceName = `${baseName}_${Date.now()}_${suffix}`;
 
-    await this.page.getByRole('button', { name: 'Add connection' }).first().click();
+    await this.page.getByRole('button', { name: ADD_CONNECTION }).first().click();
     const dialog = this.page.getByRole('dialog', { name: 'Add connection' });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(sourceName);

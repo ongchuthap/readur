@@ -23,7 +23,7 @@
 .heading {
   margin: 0;
   font-size: var(--fs-md);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg);
 }
 

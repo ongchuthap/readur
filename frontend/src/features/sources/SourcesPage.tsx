@@ -58,11 +58,11 @@ export default function SourcesPage() {
     <div className={styles.page}>
       <PageHeader
         title={t('sourcesPage.title', 'Sources')}
-        figure={count !== null ? t('sourcesPage.meta.connections', '{{count}} connections', { count }) : undefined}
+        figure={count ? t('sourcesPage.meta.connections', '{{count}} connections', { count }) : undefined}
       />
       <Tabs selectedKey={section} onSelectionChange={select}>
         <div className={styles.tabScroller}>
-          <TabList aria-label={t('sourcesPage.sections.label', 'Source sections')} className={styles.tabList}>
+          <TabList look="pills" aria-label={t('sourcesPage.sections.label', 'Source sections')} className={styles.tabList}>
             {SOURCES_SECTION_IDS.map((id) => (
               <Tab key={id} id={id}>
                 {labels[id]}

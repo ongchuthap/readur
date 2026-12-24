@@ -40,8 +40,8 @@ describe('Add documents: drop area (ported from UploadZone)', () => {
   it('lists the file types and the size the server takes', async () => {
     renderIntake(<UploadSection />);
     await settle();
-    expect(screen.getByText(/PDF · PNG · JPG · HEIC · DOCX · MD/)).toBeInTheDocument();
-    expect(screen.getByText('max 200 MB per file')).toBeInTheDocument();
+    // Whole families by their name, the rest one by one.
+    expect(screen.getByText('PDF, PNG, JPG, HEIC, DOCX, MD, max 200 MB per file')).toBeInTheDocument();
   });
 
   it('takes everything the server reads while it has not said', async () => {
@@ -49,7 +49,9 @@ describe('Add documents: drop area (ported from UploadZone)', () => {
     const user = userEvent.setup();
     renderIntake(<UploadSection />);
     await settle();
-    expect(screen.getByText('max 50 MB per file')).toBeInTheDocument();
+    expect(
+      screen.getByText('PDF, Word, Excel, PowerPoint, OpenDocument, pictures, text, web pages and data, max 50 MB per file'),
+    ).toBeInTheDocument();
     // Browsers know no type for many of these, so none is given.
     const files = READABLE_EXTENSIONS.map((ext) => new File(['x'], `file.${ext.toUpperCase()}`));
     await addFiles(user, files);
@@ -107,11 +109,12 @@ describe('Add documents: upload board', () => {
     expect(screen.getByRole('button', { name: 'Upload all (2)' })).toBeEnabled();
   });
 
-  it('shows the empty state before any file is chosen', async () => {
+  it('shows only the drop area until a file is chosen', async () => {
     renderIntake(<UploadSection />);
     await settle();
-    expect(screen.getByRole('heading', { name: 'No files yet' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Upload all (0)' })).toBeDisabled();
+    expect(screen.queryByRole('grid')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Apply to these uploads' })).toBeNull();
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Choose files']);
   });
 
   it('names the files it does not take, with the reason', async () => {
@@ -166,12 +169,13 @@ describe('Add documents: upload board', () => {
   it('starts from the saved languages, and leaves them to the server when they are not changed', async () => {
     const user = userEvent.setup();
     renderIntake(<UploadSection />);
+    await settle();
+    await addFiles(user, [pdf('a.pdf')]);
     const chosen = await screen.findByRole('list', { name: 'Selected languages' });
     expect(within(chosen).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'English',
       'German(Primary)',
     ]);
-    await addFiles(user, [pdf('a.pdf')]);
     await user.click(screen.getByRole('button', { name: 'Upload all (1)' }));
     await waitFor(() => expect(api.post).toHaveBeenCalled());
     const form = api.post.mock.calls[0][1] as FormData;
@@ -181,10 +185,11 @@ describe('Add documents: upload board', () => {
   it('sends the languages picked for these uploads, the primary one first', async () => {
     const user = userEvent.setup();
     renderIntake(<UploadSection />);
+    await settle();
+    await addFiles(user, [pdf('a.pdf')]);
     await user.click(await screen.findByRole('button', { name: 'Remove English' }));
     await user.click(screen.getByRole('button', { name: /Add more languages/ }));
     await user.click(screen.getByRole('checkbox', { name: 'English' }));
-    await addFiles(user, [pdf('a.pdf')]);
     await user.click(screen.getByRole('button', { name: 'Upload all (1)' }));
     await waitFor(() => expect(api.post).toHaveBeenCalled());
     const form = api.post.mock.calls[0][1] as FormData;
@@ -221,9 +226,10 @@ describe('Add documents: upload board', () => {
     const user = userEvent.setup();
     renderIntake(<UploadSection />);
     await settle();
-    await user.click(screen.getByRole('combobox', { name: 'Labels' }));
-    await user.click(await screen.findByRole('option', { name: /Finance/ }));
     const grid = await addFiles(user, [pdf('a.pdf')]);
+    await user.click(await screen.findByRole('combobox', { name: 'Labels' }));
+    await user.click(await screen.findByRole('option', { name: /Finance/ }));
+    await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Upload all (1)' }));
     await waitFor(() =>
       expect(labelService.bulkAssign).toHaveBeenCalledWith(['doc-l'], ['lbl-1'], 'add'),
@@ -251,9 +257,10 @@ describe('Add documents: upload board', () => {
     const user = userEvent.setup();
     renderIntake(<UploadSection />);
     await settle();
-    await user.click(screen.getByRole('combobox', { name: 'Labels' }));
-    await user.click(await screen.findByRole('option', { name: /Finance/ }));
     const grid = await addFiles(user, [pdf('a.pdf')]);
+    await user.click(await screen.findByRole('combobox', { name: 'Labels' }));
+    await user.click(await screen.findByRole('option', { name: /Finance/ }));
+    await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Upload all (1)' }));
     const row = within(grid).getByRole('row', { name: /a\.pdf/ });
     await waitFor(() =>
@@ -308,7 +315,9 @@ describe('Add documents: upload board', () => {
 
   it('says why labels are missing when they cannot be loaded', async () => {
     api.get.mockImplementation(() => Promise.reject(apiError(500)));
+    const user = userEvent.setup();
     renderIntake(<UploadSection />);
+    await addFiles(user, [pdf('a.pdf')]);
     expect(
       await screen.findByText('Labels could not be loaded. You can still upload without them.'),
     ).toBeInTheDocument();
@@ -360,7 +369,7 @@ describe('Add documents: upload board', () => {
       expect(screen.getByRole('button', { name: 'Clear finished' })).toBeEnabled(),
     );
     await user.click(screen.getByRole('button', { name: 'Clear finished' }));
-    expect(screen.getByRole('heading', { name: 'No files yet' })).toBeInTheDocument();
+    expect(screen.queryByRole('grid')).toBeNull();
   });
 
   it('opens a finished document from its row', async () => {
@@ -383,9 +392,11 @@ describe('Add documents: upload board', () => {
   });
 
   it('offers the OCR language and label pickers', async () => {
+    const user = userEvent.setup();
     renderIntake(<UploadSection />);
     await settle();
-    expect(screen.getByRole('heading', { name: 'Apply to these uploads' })).toBeInTheDocument();
+    await addFiles(user, [pdf('a.pdf')]);
+    expect(await screen.findByRole('heading', { name: 'Apply to these uploads' })).toBeInTheDocument();
     expect(screen.getAllByText(/^OCR languages/i)).toHaveLength(1);
     expect(screen.getByText('Labels')).toBeInTheDocument();
   });

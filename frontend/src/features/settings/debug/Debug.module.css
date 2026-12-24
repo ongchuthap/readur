@@ -6,7 +6,7 @@
 .blockTitle {
   font-family: var(--font-ui);
   margin: 0;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg);
 }
 
@@ -73,7 +73,7 @@
   padding: var(--s-2);
   max-height: 240px;
   overflow: auto;
-  font-family: var(--font-data);
+  font-family: var(--font-code);
   font-size: var(--fs-xs);
   line-height: var(--lh-body);
   white-space: pre-wrap;
@@ -92,7 +92,7 @@
   font-family: var(--font-ui);
   margin: 0;
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .overall[data-state='completed'] > span,
@@ -146,14 +146,14 @@
 }
 
 .stepName {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .stepStatus {
   font-family: var(--font-ui);
   padding: 0 var(--s-2);
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg-2);
   border: 1px solid var(--line);
   border-radius: var(--radius);

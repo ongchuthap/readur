@@ -1,0 +1,42 @@
+.trigger {
+  display: inline-flex;
+  flex: none;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  outline: none;
+}
+
+.trigger[data-focus-visible] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.trigger[data-hovered] { filter: brightness(0.96); }
+
+.header {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--s-1);
+  padding: var(--s-2) 10px;
+}
+
+.name { font-weight: 500; color: var(--fg); }
+
+.email {
+  font-size: var(--fs-sm);
+  color: var(--fg-meta);
+}
+
+.icon { display: inline-flex; }
+
+.text { flex: 1; }
+
+.separator {
+  height: 1px;
+  margin: var(--s-1) 0;
+  background: var(--line);
+  border: 0;
+}

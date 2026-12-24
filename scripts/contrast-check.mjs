@@ -43,6 +43,7 @@ export function contrast(a, b) {
 
 const GROUNDS = ['bg', 'surface', 'surface-2'];
 const SOURCES = [1, 2, 3, 4, 5, 6, 7, 8];
+const KINDS = ['person', 'org', 'doc', 'photo', 'place'];
 
 /** [foreground, background, minimum ratio] triples every theme must meet. */
 export const PAIRS = [
@@ -55,6 +56,8 @@ export const PAIRS = [
   // Text on filled controls and tinted pills.
   ['accent-fg', 'accent', 4.5],
   ['accent-fg', 'accent-hover', 4.5],
+  ['primary-fg', 'primary', 4.5],
+  ['primary-fg', 'primary-hover', 4.5],
   ['new-fg', 'new', 4.5],
   ['danger-fg', 'danger', 4.5],
   ['fg', 'selection', 4.5],
@@ -69,6 +72,11 @@ export const PAIRS = [
     ...GROUNDS.map((bg) => [`src-${n}`, bg, 4.5]),
     [`src-${n}`, `src-${n}-soft`, 4.5],
     [`fg`, `src-${n}-soft`, 4.5],
+  ]),
+  // Kinds of things: the mark on surfaces and on its own tint.
+  ...KINDS.flatMap((k) => [
+    ...GROUNDS.map((bg) => [`kind-${k}`, bg, 4.5]),
+    [`kind-${k}`, `kind-${k}-soft`, 4.5],
   ]),
   // UI marks: focus ring, control borders, the new edge bar. (--warn-fill is decorative only;
   // a warning always carries its word in --warn.)

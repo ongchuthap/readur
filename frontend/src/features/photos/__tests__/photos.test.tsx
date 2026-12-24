@@ -105,7 +105,7 @@ describe('the photo library', () => {
     await userEvent.click(await screen.findByRole('button', { name: /lake\.jpg/ }));
     const viewer = await screen.findByRole('dialog', { name: 'lake.jpg' });
     expect(await within(viewer).findByText('Apple iPhone 15 Pro')).toBeInTheDocument();
-    expect(within(viewer).getByText('1/250 s · ƒ/1.8 · ISO 100')).toBeInTheDocument();
+    expect(within(viewer).getByText('1/250 s, ƒ/1.8, ISO 100')).toBeInTheDocument();
     expect(within(viewer).getByRole('link', { name: 'Show on the map' })).toHaveAttribute('href', '/map?at=21.03,105.85,15');
     await waitFor(() => expect(within(viewer).getByRole('img', { name: /lake\.jpg/ })).toHaveAttribute('src', 'blob:ph-1-large'));
     expect(where).toContain('photo=ph-1');

@@ -48,7 +48,7 @@ export default function ServerSection() {
       <SettingGroup
         id="server-upload"
         title={t(`${P}.fileUpload.title`)}
-        summary={`${c.max_file_size_mb} MB · ${c.upload_path}`}
+        summary={`${c.max_file_size_mb} MB, ${c.upload_path}`}
       >
         <Pass>
           <PassCell
@@ -76,7 +76,7 @@ export default function ServerSection() {
       <SettingGroup
         id="server-ocr"
         title={t(`${P}.ocrProcessing.title`)}
-        summary={`${c.concurrent_ocr_jobs} · ${c.ocr_timeout_seconds}s · ${c.ocr_language}`}
+        summary={`${c.concurrent_ocr_jobs}, ${c.ocr_timeout_seconds}s, ${c.ocr_language}`}
       >
         <Pass>
           <PassCell label={t(`${P}.ocrProcessing.concurrentOcrJobs`)} mono>
@@ -95,7 +95,7 @@ export default function ServerSection() {
       <SettingGroup
         id="server-info"
         title={t(`${P}.serverInformation.title`)}
-        summary={`${c.server_host}:${c.server_port} · v${c.version}`}
+        summary={`${c.server_host}:${c.server_port}, v${c.version}`}
       >
         <Pass>
           <PassCell label={t(`${P}.serverInformation.serverHost`)} mono>

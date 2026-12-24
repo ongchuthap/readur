@@ -262,6 +262,15 @@ describe('BoardTable', () => {
     expect(screen.getByRole('heading', { name: 'No documents yet' })).toBeInTheDocument();
   });
 
+  it('marks a table without rows, so its column headers give way to the empty state', () => {
+    const { container, rerender } = render(<Harness rows={[]} emptyState={<p>No documents yet</p>} />);
+    expect(container.firstElementChild).toHaveAttribute('data-empty', 'true');
+    rerender(<Harness rows={[]} isLoading />);
+    expect(container.firstElementChild).not.toHaveAttribute('data-empty');
+    rerender(<Harness />);
+    expect(container.firstElementChild).not.toHaveAttribute('data-empty');
+  });
+
   it('renders loading rows while the first page loads', () => {
     render(<Harness rows={[]} isLoading emptyState={<p>No documents yet</p>} />);
     expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
@@ -330,8 +339,8 @@ describe('BoardTable on a narrow screen', () => {
     ];
     render(<Harness columns={columns} renderRowDetail={(d) => d.snippet} />);
     const alphaRow = screen.getByRole('rowheader', { name: 'Alpha.pdf' }).closest('[role="row"]') as HTMLElement;
-    // The visible line reads exactly "3 · PDF": values only, no "Pages"/"Type" labels.
-    expect(visibleLine(alphaRow, '3 · PDF')).toBeInTheDocument();
+    // The visible line reads exactly "3, PDF": values only, no "Pages"/"Type" labels.
+    expect(visibleLine(alphaRow, '3, PDF')).toBeInTheDocument();
     expect(alphaRow).toHaveAccessibleDescription('Pages: 3; Type: PDF;');
     // The consumer's own detail is announced first; the folded fields follow it.
     const bravoRow = screen.getByRole('rowheader', { name: 'Bravo.pdf' }).closest('[role="row"]') as HTMLElement;
@@ -370,7 +379,7 @@ describe('BoardTable on a narrow screen', () => {
     ];
     render(<Harness columns={columns} />);
     const alphaRow = screen.getByRole('rowheader', { name: 'Alpha.pdf' }).closest('[role="row"]') as HTMLElement;
-    expect(visibleLine(alphaRow, '3 · Upload')).toBeInTheDocument();
+    expect(visibleLine(alphaRow, '3, Upload')).toBeInTheDocument();
     expect(alphaRow).toHaveAccessibleDescription('Source: Upload; Pages: 3;');
   });
 

@@ -53,7 +53,7 @@ describe('connection details', () => {
 
   it('never shows a password or secret in the sign-in summary', () => {
     const webdav = sourceAuth(s(), 'password set');
-    expect(webdav).toBe('ada · password set');
+    expect(webdav).toBe('ada, password set');
     expect(webdav).not.toContain('secret');
     const s3 = sourceAuth(s({ source_type: 's3', config: { access_key_id: 'AKIAABCDEFGHWXYZ', secret_access_key: 'topsecret' } }), 'x');
     expect(s3).toBe('AKIA••••WXYZ');

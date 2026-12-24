@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useDrawerParam, type DrawerParam } from '../../../lib/useDrawerParam';
-import { DOCUMENTS_CHANGED_EVENT } from '../../shell/useDocumentTotal';
+import { DOCUMENTS_CHANGED_EVENT } from '../../shell/documentEvents';
 import type { LabelData } from '../../labels';
 
 /** The URL param naming the document open in the drawer, on any page. */

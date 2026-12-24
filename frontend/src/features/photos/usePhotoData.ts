@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiErrorMessage, faceService, photoService } from '../../services/api';
 import type { FaceGroup, PhotoStatus } from '../../types/generated';
@@ -34,6 +34,12 @@ const PEOPLE = 500;
 /** The people in photos who have a name. */
 export const useNamedPeople = (): FaceGroup[] | null =>
   usePhotoData('named', () => faceService.groups({ named: true, limit: PEOPLE })).data?.groups ?? null;
+
+/** The face shown for each person who has a name in photos, by the person's id. */
+export function useFaces(): ReadonlyMap<string, string> {
+  const named = useNamedPeople();
+  return useMemo(() => new Map((named ?? []).flatMap((g) => (g.person && g.cover_face_id ? [[g.person.id, g.cover_face_id]] : []))), [named]);
+}
 
 const POLL_MS = 4000;
 

@@ -7,8 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({
   api: { get: vi.fn() },
-  documentService: { listWithPagination: vi.fn(), getFailedOcrDocuments: vi.fn(), getThumbnail: vi.fn() },
-  queueService: { getStats: vi.fn(), getOcrStatus: vi.fn(), pauseOcr: vi.fn(), resumeOcr: vi.fn() },
+  documentService: { listWithPagination: vi.fn(), getFailedOcrDocuments: vi.fn(), getThumbnail: vi.fn(), getPagePicture: vi.fn() },
+  queueService: { getStats: vi.fn(), getOcrStatus: vi.fn() },
+  partyService: { review: vi.fn(), dates: vi.fn(), list: vi.fn(), catalogue: vi.fn() },
+  faceService: { groups: vi.fn() },
   sourceService: { getArrivals: vi.fn(), list: vi.fn() },
 }));
 
@@ -16,19 +18,20 @@ vi.mock('../../../services/api', () => ({
   default: m.api,
   api: m.api,
   documentService: m.documentService,
+  partyService: m.partyService,
+  faceService: m.faceService,
   queueService: m.queueService,
   sourceService: m.sourceService,
 }));
 
 import Home from '../Home';
 import { ChangeTag } from '../../../ui';
-import { ChangedTag as HomeTag } from '../Region';
 import { ChangeTag as LibraryTag } from '../../library/cells';
 import { LibraryTable } from '../../library/LibraryTable';
 import { ChangedTag as IntakeTag } from '../../intake/shared/parts';
 import { BULK_THRESHOLD, syncDocuments } from '../litFeeders';
 import { LIT_SHOWN_CAP, isLit, isShownLit, markLit, useAcknowledgeOnLeave } from '../litStore';
-import { doc, renderPage, resetBoardState, seenUpToNow } from './homeTestUtils';
+import { doc, renderPage, resetBoardState, review, seenUpToNow } from './homeTestUtils';
 
 function serve(documents = [doc('d1'), doc('d2')], total = documents.length) {
   m.documentService.listWithPagination.mockResolvedValue({ data: { documents, pagination: { total } } });
@@ -38,15 +41,21 @@ function serve(documents = [doc('d1'), doc('d2')], total = documents.length) {
   m.queueService.getOcrStatus.mockResolvedValue({ data: { is_paused: false, status: 'running' } });
   m.sourceService.getArrivals.mockResolvedValue({ data: [] });
   m.sourceService.list.mockResolvedValue({ data: [] });
+  m.documentService.getPagePicture.mockRejectedValue(new Error('none'));
+  m.partyService.review.mockResolvedValue({ data: review() });
+  m.partyService.dates.mockResolvedValue({ data: [] });
+  m.partyService.list.mockResolvedValue({ data: { parties: [], total: 0 } });
+  m.partyService.catalogue.mockReturnValue(new Promise(() => {}));
+  m.faceService.groups.mockResolvedValue({ data: { groups: [], total: 0 } });
 }
 
 async function renderHome() {
   const view = renderPage(<Home />);
-  await screen.findByText('d1.pdf');
+  await screen.findByText('d1');
   return view;
 }
 
-/** The Just arrived card of a document. */
+/** The Home card of a document. */
 const card = (name: string) => screen.getByText(name).closest('li') as HTMLElement;
 
 /** Lets the deferred acknowledge-on-leave (a microtask after unmount) run. */
@@ -67,11 +76,11 @@ describe('changed state: acknowledge on leave', () => {
   it('keeps a new item marked for the whole visit and acknowledges it when the user leaves Home', async () => {
     markLit('document', 'd1', 'new');
     const view = await renderHome();
-    expect(card('d1.pdf')).toHaveAttribute('data-changed', 'true');
+    expect(card('d1')).toHaveAttribute('data-changed', 'true');
     // Still flagged for the rest of the visit.
     await settle();
     expect(isLit('document', 'd1')).toBe(true);
-    expect(card('d1.pdf')).toHaveAttribute('data-changed', 'true');
+    expect(card('d1')).toHaveAttribute('data-changed', 'true');
     view.unmount();
     await settle();
     expect(isLit('document', 'd1')).toBe(false);
@@ -143,7 +152,7 @@ describe('changed state: acknowledge on leave', () => {
     await renderHome();
     await user.click(screen.getByRole('button', { name: 'Mark all seen' }));
     expect(isLit('document', 'd1')).toBe(false);
-    await waitFor(() => expect(card('d1.pdf')).not.toHaveAttribute('data-changed'));
+    await waitFor(() => expect(card('d1')).not.toHaveAttribute('data-changed'));
     expect(screen.queryByRole('button', { name: 'Mark all seen' })).not.toBeInTheDocument();
   });
 
@@ -169,7 +178,7 @@ describe('changed state: one vocabulary', () => {
   function renderTags(reason: 'new' | 'changed' | 'failed') {
     markLit('document', 'x', reason);
     // Each surface's tag rendered on its own, read as the text it shows.
-    return [<HomeTag key="board" reason={reason} />, <LibraryTag key="library" id="x" />, <IntakeTag key="intake" reason={reason} />].map(
+    return [<LibraryTag key="library" id="x" />, <IntakeTag key="intake" reason={reason} />].map(
       (tag) => word(render(<I18nextProvider i18n={i18n}>{tag}</I18nextProvider>).container),
     );
   }
@@ -178,24 +187,24 @@ describe('changed state: one vocabulary', () => {
     ['new', 'New'],
     ['changed', 'Changed'],
     ['failed', 'Changed'],
-  ] as const)('the same %s event reads %s on Home, the Library and Intake', (reason, expected) => {
-    expect(renderTags(reason)).toEqual([expected, expected, expected]);
+  ] as const)('the same %s event reads %s in the Library and Intake', (reason, expected) => {
+    expect(renderTags(reason)).toEqual([expected, expected]);
   });
 
-  it('draws the tag with one shared style on Home, the Library and Intake', () => {
+  it('draws the tag with one shared style in the Library and Intake', () => {
     markLit('document', 'x', 'new');
     const shared = render(<ChangeTag>New</ChangeTag>).container.firstElementChild!.className;
-    const classes = [<HomeTag key="board" reason="new" />, <LibraryTag key="library" id="x" />, <IntakeTag key="intake" reason="new" />].map(
+    const classes = [<LibraryTag key="library" id="x" />, <IntakeTag key="intake" reason="new" />].map(
       (tag) => render(<I18nextProvider i18n={i18n}>{tag}</I18nextProvider>).container.firstElementChild!.className.split(' '),
     );
     for (const list of classes) expect(list).toContain(shared);
   });
 
-  it('a failed document reads Changed in Just arrived', async () => {
+  it('a failed document reads Changed on Home', async () => {
     markLit('document', 'd1', 'failed');
     serve([doc('d1', { ocr_status: 'failed', has_ocr_text: false })]);
     await renderHome();
-    expect(within(card('d1.pdf')).getByText('Changed')).toBeInTheDocument();
+    expect(within(card('d1')).getByText('Changed')).toBeInTheDocument();
   });
 });
 
@@ -217,11 +226,11 @@ describe('changed state: first run and bulk imports', () => {
     const fresh = Array.from({ length: 10 }, (_, i) => doc(`n${i}`, { created_at: new Date(now - i * 1000).toISOString() }));
     serve(fresh, 121);
     renderPage(<Home />);
-    await screen.findByText('n0.pdf');
-    const arrivals = screen.getByRole('region', { name: 'Just arrived' });
+    await screen.findByText('n0');
+    const arrivals = screen.getByRole('region', { name: 'Latest' });
     const summary = await within(arrivals).findByRole('status');
-    expect(summary).toHaveTextContent('120 new documents');
-    expect(within(summary).getByRole('link', { name: 'Open in Library, newest first' })).toHaveAttribute(
+    expect(summary).toHaveTextContent('120 new documents came in at once.');
+    expect(within(summary).getByRole('link', { name: 'See them all, newest first' })).toHaveAttribute(
       'href',
       '/documents?sort=created_at&order=desc',
     );
@@ -232,7 +241,7 @@ describe('changed state: first run and bulk imports', () => {
     }
     fresh.forEach((d) => expect(isLit('document', d.id)).toBe(false));
     // Seeing the summary clears it, and the tiles with it.
-    await userEvent.setup().click(within(summary).getByRole('link', { name: 'Open in Library, newest first' }));
+    await userEvent.setup().click(within(summary).getByRole('link', { name: 'See them all, newest first' }));
     await waitFor(() => expect(within(arrivals).queryByText('New')).not.toBeInTheDocument());
   });
 
@@ -241,8 +250,8 @@ describe('changed state: first run and bulk imports', () => {
     syncDocuments([doc('a', { created_at: new Date(now - 3600_000).toISOString() })], undefined, 1);
     serve([doc('d1', { created_at: new Date(now).toISOString() }), doc('a')], 2);
     await renderHome();
-    await waitFor(() => expect(card('d1.pdf')).toHaveAttribute('data-changed', 'true'));
-    expect(within(card('d1.pdf')).getByText('New')).toBeInTheDocument();
+    await waitFor(() => expect(card('d1')).toHaveAttribute('data-changed', 'true'));
+    expect(within(card('d1')).getByText('New')).toBeInTheDocument();
     expect(screen.queryByText(/new documents/)).not.toBeInTheDocument();
   });
 });
@@ -251,9 +260,8 @@ describe('Home truth: queue figures', () => {
   it('reads the queue stats the server actually sends (pending / processing), not its failed jobs', async () => {
     await renderHome();
     const summary = screen.getByRole('group', { name: 'Summary' });
-    expect(await within(summary).findByText('1 processing · 4 pending')).toBeInTheDocument();
+    expect(await within(summary).findByText('5 being read.')).toBeInTheDocument();
     // The queue's 99 failed jobs are not shown: failures count failed documents.
     expect(screen.queryByText(/99/)).not.toBeInTheDocument();
-    expect(within(summary).queryByText(/failed/)).not.toBeInTheDocument();
   });
 });

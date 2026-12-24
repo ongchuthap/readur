@@ -63,7 +63,7 @@ export function PartyDocuments({ partyId, catalogue }: { partyId: string; catalo
               <span className={styles.meta}>
                 {[doc.document_date ?? doc.created_at.slice(0, 10), doc.document_type, ...doc.roles.map(catalogue.roleName)]
                   .filter(Boolean)
-                  .join(' · ')}
+                  .join(', ')}
               </span>
               {doc.summary ? <span className={styles.hint}>{doc.summary}</span> : null}
             </span>

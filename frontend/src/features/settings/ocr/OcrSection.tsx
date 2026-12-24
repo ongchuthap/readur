@@ -88,10 +88,10 @@ export default function OcrSection() {
         title={t(`${EC}.title`)}
         summary={
           v.ocr_skip_enhancement
-            ? t('settings.summary.enhancementSkipped', 'skipped · original images only')
+            ? t('settings.summary.enhancementSkipped', 'skipped, original images only')
             : t(
                 'settings.summary.enhancement',
-                'brightness {{b}} · contrast {{c}}× · noise {{n}} · sharpen {{s}}',
+                'brightness {{b}}, contrast {{c}}×, noise {{n}}, sharpen {{s}}',
                 {
                   b: v.ocr_brightness_boost,
                   c: v.ocr_contrast_multiplier,
@@ -129,7 +129,7 @@ export default function OcrSection() {
         title={t('settings.groups.qualityThresholds', 'Quality thresholds')}
         summary={t(
           'settings.summary.thresholds',
-          'brightness {{b}} · contrast {{c}} · noise {{n}} · sharpness {{s}}',
+          'brightness {{b}}, contrast {{c}}, noise {{n}}, sharpness {{s}}',
           {
             b: v.ocr_quality_threshold_brightness,
             c: v.ocr_quality_threshold_contrast,
@@ -147,7 +147,7 @@ export default function OcrSection() {
         title={t(`${AP}.title`)}
         summary={t(
           'settings.summary.advanced',
-          'window {{w}} · morphology {{m}} · equalization {{h}} · save images {{s}}',
+          'window {{w}}, morphology {{m}}, equalization {{h}}, save images {{s}}',
           {
             w: v.ocr_adaptive_threshold_window_size,
             m: onOff(v.ocr_morphological_operations),
@@ -188,7 +188,7 @@ export default function OcrSection() {
       <SettingGroup
         id="ocr-image-size"
         title={t(`${IS}.title`)}
-        summary={t('settings.summary.imageSize', '{{w}} × {{h}} px · upscale {{u}}×', {
+        summary={t('settings.summary.imageSize', '{{w}} × {{h}} px, upscale {{u}}×', {
           w: v.ocr_max_image_width,
           h: v.ocr_max_image_height,
           u: v.ocr_upscale_factor,

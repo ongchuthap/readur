@@ -78,7 +78,7 @@ export function FilterStrip({ query, update, clearFilters, labels, sources, sear
           popover={<TypePanel value={query.types} onChange={(types) => update({ types })} />}
         />
         <FilterChip
-          label={t('library.filters.collection', 'Collection')}
+          label={t('library.filters.collection', 'Label')}
           value={summarize(labelNames)}
           isActive={query.labels.length > 0}
           onClear={() => update({ labels: [] })}

@@ -128,11 +128,7 @@ export function httpStatus(err: unknown): number | undefined {
   return (err as { response?: { status?: number } })?.response?.status;
 }
 
-/**
- * The OCR endpoint also returns `pages_processed` and `detected_language`, which the hand-written
- * `OcrResponse` type in the services barrel does not declare yet.
- */
+/** The OCR endpoint also returns `pages_processed`, which the hand-written `OcrResponse` type does not declare. */
 export interface OcrExtras {
   pages_processed?: number | null;
-  detected_language?: string | null;
 }

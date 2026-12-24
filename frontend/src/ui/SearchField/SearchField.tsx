@@ -12,16 +12,18 @@ import styles from './SearchField.module.css';
 
 export interface SearchFieldProps extends Omit<RACSearchFieldProps, 'children' | 'className'>, FieldChromeProps {
   placeholder?: string;
+  /** `lg` for the one field a page is about. */
+  size?: 'md' | 'lg';
   className?: string;
 }
 
 /** Search input with a clear button. Esc clears the value. */
-export function SearchField({ label, description, errorMessage, placeholder, className, ...rest }: SearchFieldProps) {
+export function SearchField({ label, description, errorMessage, placeholder, size = 'md', className, ...rest }: SearchFieldProps) {
   const { t } = useTranslation();
   return (
     <RACSearchField {...rest} className={cx(fieldStyles.field, styles.field, className)}>
       <FieldLabel label={label} />
-      <div className={styles.wrap}>
+      <div className={styles.wrap} data-size={size}>
         <span className={styles.searchIcon} aria-hidden="true">
           <Search fontSize="small" />
         </span>

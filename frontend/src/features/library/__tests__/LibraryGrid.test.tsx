@@ -49,7 +49,7 @@ describe('Library grid', () => {
   test('sorted by name the cards are one grid without months', async () => {
     renderLibrary('/documents?sort=filename&order=asc');
     await card(/invoice-march\.pdf/);
-    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: /document/ })).not.toBeInTheDocument();
     expect(lastListParams()).toMatchObject({ sort_by: 'filename', sort_order: 'asc' });
   });
 
@@ -62,28 +62,26 @@ describe('Library grid', () => {
     await waitFor(() => expect(currentUrl()).toBe('/documents?sort=file_size&order=desc'));
   });
 
-  test('a card names its source and always shows its OCR status', async () => {
+  test('a card shows how reading goes until it is done', async () => {
     renderLibrary();
     const lease = (await card(/lease\.pdf/)).closest('li') as HTMLElement;
-    expect(await within(lease).findByText('Office NAS')).toBeInTheDocument();
     expect(within(lease).getByText(/failed/i)).toBeInTheDocument();
     const invoice = (await card(/invoice-march\.pdf/)).closest('li') as HTMLElement;
-    expect(within(invoice).getByText('Upload')).toBeInTheDocument();
-    expect(within(invoice).getByText('Indexed')).toBeInTheDocument();
+    expect(within(invoice).queryByText('Indexed')).not.toBeInTheDocument();
     const photo = (await card(/photo\.png/)).closest('li') as HTMLElement;
     expect(within(photo).getByText('OCR 3/12')).toBeInTheDocument();
     expect(photo.querySelector('[data-lead] svg')).not.toBeNull(); // the in-progress spinner
   });
 
-  test('a card shows type and size, its first labels, and the source icon', async () => {
+  test('a card shows the name without its ending, who and when, and its labels', async () => {
+    const [invoice, ...rest] = DOCS;
+    const glance = { document_type: 'Invoice', correspondent: 'Hoa Lâm Power', document_date: '2025-11-30', is_photo: false };
+    documentService.listFiltered.mockResolvedValue(listResponse([{ ...invoice, glance }, ...rest] as never));
     renderLibrary();
-    const invoice = (await card(/invoice-march\.pdf/)).closest('li') as HTMLElement;
-    expect(within(invoice).getByText(/^PDF · 2\.0 KB · /)).toBeInTheDocument();
-    expect(within(invoice).getByText('Tax')).toBeInTheDocument();
-    expect(within(invoice).getByText('Home')).toBeInTheDocument();
-    expect(within(invoice).queryByText('Work')).not.toBeInTheDocument();
-    expect(within(invoice).getByLabelText('1 more')).toHaveTextContent('+1');
-    expect(invoice.querySelector('[data-tile] svg')).not.toBeNull();
+    const shown = (await card(/invoice-march\.pdf/)).closest('li') as HTMLElement;
+    expect(within(shown).getByText('invoice-march')).toBeInTheDocument();
+    expect(within(shown).getByText('Hoa Lâm Power, Nov 30, 2025')).toBeInTheDocument();
+    expect(within(shown).getByRole('img', { name: 'Tax, Home, Work' })).toBeInTheDocument();
   });
 
   test('a new document carries the New marker until opened', async () => {
@@ -136,25 +134,25 @@ describe('Library grid', () => {
   });
 });
 
-describe('Collection page', () => {
+describe('Label page', () => {
   beforeEach(() => {
     setupLibraryMocks();
     useGrid();
   });
 
-  test('?label= shows the collection name as the page title and filters by it', async () => {
+  test('?label= shows the label\'s name as the page title and filters by it', async () => {
     renderLibrary('/documents?label=l-tax');
     expect(await screen.findByRole('heading', { level: 1, name: 'Tax' })).toBeInTheDocument();
     await waitFor(() => expect(lastListParams()).toMatchObject({ label_ids: ['l-tax'] }));
   });
 
-  test('shows the collection description under the title', async () => {
+  test('shows what the label is for under the title', async () => {
     labelService.list.mockResolvedValue({ data: [label('l-med', 'Shoulder injury', { description: 'Physio and scans' })] });
     renderLibrary('/documents?label=l-med');
     expect(await screen.findByText('Physio and scans')).toBeInTheDocument();
   });
 
-  test('an empty collection says how to fill it', async () => {
+  test('an empty label says how to fill it', async () => {
     const user = userEvent.setup();
     documentService.listFiltered.mockResolvedValue(listResponse([], 0));
     renderLibrary('/documents?label=l-home');
@@ -163,16 +161,16 @@ describe('Collection page', () => {
     expect(currentUrl()).toBe('/search');
   });
 
-  test('two collections at once are a plain filtered Library', async () => {
+  test('two labels at once are the plain list, filtered', async () => {
     renderLibrary(`/documents?labels=${LABELS[0].id},${LABELS[1].id}`);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Library' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Documents' })).toBeInTheDocument();
     await settle();
   });
 
   test('picks up labels made elsewhere', async () => {
     renderLibrary('/documents?label=l-new');
     await settle();
-    expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Documents' })).toBeInTheDocument();
     labelService.list.mockResolvedValue({ data: [...LABELS, label('l-new', 'Knee')] });
     window.dispatchEvent(new CustomEvent('readur:labels-changed'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Knee' })).toBeInTheDocument();
@@ -197,7 +195,7 @@ describe('OCR progress', () => {
       await vi.advanceTimersByTimeAsync(LIBRARY_OCR_POLL_MS);
       await waitFor(() => expect(documentService.listFiltered.mock.calls.length).toBe(calls + 1));
       expect(screen.queryByRole('status', { name: 'Loading documents' })).not.toBeInTheDocument();
-      expect(await screen.findByText('Indexed')).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByText('OCR 3/12')).not.toBeInTheDocument());
       await vi.advanceTimersByTimeAsync(LIBRARY_OCR_POLL_MS * 2);
       expect(documentService.listFiltered.mock.calls.length).toBe(calls + 1);
     } finally {

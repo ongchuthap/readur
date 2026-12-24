@@ -16,7 +16,7 @@ export function ChangeTag({ id }: { id: string }) {
   if (!lit) return null;
   return (
     <Tag className={styles.changeTag}>
-      {litTagOf(reason) === 'new' ? t('library.tag.new', 'NEW') : t('library.tag.changed', 'CHANGED')}
+      {litTagOf(reason) === 'new' ? t('library.tag.new', 'New') : t('library.tag.changed', 'Changed')}
     </Tag>
   );
 }

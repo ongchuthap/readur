@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as apiModule from '../../../services/api';
 import { acknowledge } from '../../board/litStore';
 import { httpError, primeApi, type ApiMock } from './mockApi';
-import { DOCUMENTS_CHANGED_EVENT } from '../../shell/useDocumentTotal';
+import { DOCUMENTS_CHANGED_EVENT } from '../../shell/documentEvents';
 import { makeDocument, makeOcr, renderDrawer, stubObjectUrls } from './testUtils';
 
 vi.mock('../../../services/api', async () => (await import('./mockApi')).createApiMock());

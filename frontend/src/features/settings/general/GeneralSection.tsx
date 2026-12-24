@@ -54,7 +54,7 @@ export default function GeneralSection() {
       <SettingGroup
         id="file-processing"
         title={t(`${FP}.title`)}
-        summary={t('settings.summary.fileProcessing', '{{size}} · rotate {{rotate}}', {
+        summary={t('settings.summary.fileProcessing', '{{size}}, rotate {{rotate}}', {
           size:
             v.max_file_size_mb === null
               ? t('settings.summary.serverLimit', 'server limit')

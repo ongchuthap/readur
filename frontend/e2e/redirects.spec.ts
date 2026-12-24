@@ -67,13 +67,13 @@ test.describe('Legacy redirects', () => {
   test('/search is its own page and the old ?query= spelling becomes ?q=', async ({ dynamicAdminPage: page }) => {
     await page.goto('/search?query=receipt');
     await expect(page).toHaveURL(/\/search\?q=receipt$/);
-    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Advanced search' })).toHaveAttribute(
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Documents' })).toHaveAttribute(
       'aria-current',
       'page',
     );
   });
 
-  test('Library searches with ?q= still work', async ({ dynamicAdminPage: page }) => {
+  test('searches in Documents with ?q= still work', async ({ dynamicAdminPage: page }) => {
     await page.goto('/documents?q=invoice');
     await expect(page).toHaveURL(/\/documents\?q=invoice/);
   });

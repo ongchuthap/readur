@@ -1,7 +1,31 @@
+/* The rail's lists stay in view while the documents scroll under the top bar. */
+.withRail {
+  display: grid;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  gap: var(--s-6);
+}
+
+.rail {
+  position: sticky;
+  top: calc(var(--topbar-height) + var(--s-2));
+  align-self: start;
+  max-height: calc(100dvh - var(--topbar-height) - var(--s-4));
+  margin-left: calc(-1 * var(--s-3));
+  padding: var(--s-4) var(--s-1) var(--s-5);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* Narrower than this the same lists are in the menu, and the filters do the rest. */
+@media (max-width: 1099px) {
+  .withRail { grid-template-columns: minmax(0, 1fr); }
+  .rail { display: none; }
+}
+
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--s-4);
+  gap: var(--s-5);
   min-width: 0;
   /* Room so the floating bulk bar never covers the pagination. */
   padding-bottom: var(--s-7);
@@ -42,12 +66,6 @@
   min-width: 0;
 }
 
-/* The Search page's field: taller, with body-size text. */
-.searchLarge input {
-  min-height: 48px;
-  font-size: var(--fs-lg);
-}
-
 .collectionTitle {
   display: inline-flex;
   align-items: center;
@@ -63,8 +81,15 @@
   border-radius: 50%;
 }
 
+/* Beside the pills the order menu is one of them. */
 .sort {
   min-width: 176px;
+}
+
+.sort > button {
+  min-height: 34px;
+  border-color: var(--line);
+  border-radius: var(--radius-pill);
 }
 
 .chips {
@@ -120,6 +145,20 @@
   .searchGroup {
     flex-basis: 100%;
     max-width: none;
+  }
+
+  .chips {
+    flex-wrap: nowrap;
+    max-width: calc(100% + 2 * var(--page-gutter));
+    margin: 0 calc(-1 * var(--page-gutter));
+    padding: 0 var(--page-gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .chips > * {
+    flex: none;
+    max-width: 70vw;
   }
 
   .viewControls {
@@ -182,7 +221,7 @@
 }
 
 .radio[data-selected] {
-  font-weight: 600;
+  font-weight: 500;
   background: var(--accent-soft);
 }
 
@@ -223,7 +262,7 @@
 .helpHeading {
   margin: 0;
   font-size: var(--fs-lg);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .helpText {
@@ -239,12 +278,9 @@
 }
 
 .helpLabel {
-  font-family: var(--font-label);
-  font-stretch: var(--font-label-stretch);
+  font-family: var(--font-ui);
   font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  font-weight: 500;
   color: var(--fg-meta);
 }
 
@@ -285,7 +321,7 @@
 }
 
 .exampleQuery {
-  font-family: var(--font-data);
+  font-family: var(--font-code);
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
@@ -396,10 +432,10 @@
 
 .mark {
   padding: 0 2px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg);
   background: var(--warn-soft);
-  border-radius: 3px;
+  border-radius: var(--radius-paper);
 }
 
 .dialogBody {

@@ -41,7 +41,7 @@ describe('contrast-check script', () => {
   });
 
   it('reports a source hue that sits on the accent', () => {
-    const accentSource = css.replace('--src-1: #1F6E9E;', '--src-1: #4A3FD0;');
+    const accentSource = css.replace(/--src-1: #[0-9A-F]{6};/, `--src-1: ${themes.light.accent};`);
     expect(hueFailures(accentSource)).toEqual([expect.objectContaining({ theme: 'light', token: 'src-1' })]);
   });
 
@@ -53,7 +53,7 @@ describe('contrast-check script', () => {
   });
 
   it('reports a failing pair', () => {
-    const broken = css.replace('--fg-meta: #585D78;', '--fg-meta: #C0C4C8;');
+    const broken = css.replace(/--fg-meta: #[0-9A-F]{6};/, '--fg-meta: #C0C4C8;');
     const failures = check(broken) as { theme: string; fg: string }[];
     expect(failures.some((f) => f.theme === 'light' && f.fg === 'fg-meta')).toBe(true);
   });
@@ -68,8 +68,8 @@ describe('older token names', () => {
       'signal-ink': 'var(--new-fg)',
       'danger-bg': 'var(--danger-soft)',
       focus: 'var(--accent)',
-      'btn-bg': 'var(--accent)',
-      'btn-fg': 'var(--accent-fg)',
+      'btn-bg': 'var(--primary)',
+      'btn-fg': 'var(--primary-fg)',
     });
   });
 });
@@ -85,20 +85,22 @@ describe('tokens before the theme is set', () => {
 });
 
 describe('shape scale', () => {
-  it('uses 8px small controls, 10px controls, 14px cards and 20px overlays', () => {
-    expect(css).toMatch(/--radius-sm:\s*8px;/);
-    expect(css).toMatch(/--radius:\s*10px;/);
-    expect(css).toMatch(/--radius-lg:\s*14px;/);
-    expect(css).toMatch(/--radius-xl:\s*20px;/);
+  const px = (name: string) => Number(css.match(new RegExp(`--${name}:\\s*(\\d+)px;`))?.[1]);
+
+  it('gives a paper the squarest corners and grows them with the surface', () => {
+    const scale = ['radius-paper', 'radius-sm', 'radius', 'radius-lg', 'radius-xl', 'radius-pill'].map(px);
+    expect(scale.every((n) => n > 0)).toBe(true);
+    expect(scale).toEqual([...scale].sort((a, b) => a - b));
   });
 });
 
-describe('studio tokens', () => {
+describe('tokens every theme has', () => {
   it.each(['light', 'dark'] as const)('%s defines the interaction tokens', (name) => {
-    for (const k of ['accent-soft-hover', 'focus-halo', 'hover', 'press', 'bevel']) expect(themes[name][k], k).toBeDefined();
+    for (const k of ['accent-soft-hover', 'focus-halo', 'hover', 'press', 'glass', 'scrim', 'shadow-paper', 'seal']) expect(themes[name][k], k).toBeDefined();
   });
-  it('uses Plus Jakarta Sans and JetBrains Mono', () => {
-    expect(css).toMatch(/--font-ui:\s*"Plus Jakarta Sans Variable"/);
-    expect(css).toMatch(/--font-data:\s*"JetBrains Mono Variable"/);
+
+  it('sets all text in the one family drawn for Vietnamese', () => {
+    expect(css).toMatch(/--font-ui:\s*"Be Vietnam Pro"/);
+    expect(css).toMatch(/--font-data:\s*var\(--font-ui\)/);
   });
 });

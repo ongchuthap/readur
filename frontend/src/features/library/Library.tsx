@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, EmptyState, Pagination, Switch, type Selection } from '../../ui';
-import { Add, GridView, TableChart } from '../../ui/icons';
+import { Button, ButtonLink, EmptyState, Pagination, Switch, type Selection } from '../../ui';
+import { Add, GridView, Search, TableChart } from '../../ui/icons';
 import { useLitCount } from '../board/litStore';
 import { MarkAllSeen } from '../board/MarkAllSeen';
 import { GroupActions, flattenGroups, notifyGroupsChanged, useGroups } from '../groups';
@@ -12,8 +12,8 @@ import { BulkActions } from './BulkActions';
 import { FilterStrip, SortSelect } from './FilterStrip';
 import { formatCount } from './format';
 import { LibraryGrid } from './LibraryGrid';
+import { LibraryRail } from './LibraryRail';
 import { LibraryTable } from './LibraryTable';
-import { SearchBox } from './SearchBox';
 import { Segmented } from './Segmented';
 import { useCompactRows } from './useCompactRows';
 import { useFacets, useRows, useSourceName } from './useLibraryData';
@@ -62,10 +62,7 @@ function LibraryBoard() {
   const open = drawer.open;
   const closeIfDeleted = drawer.closeIfOpen;
 
-  const selectedIds = useMemo(
-    () => (selection === 'all' ? new Set(rows.map((r) => r.id)) : (selection as Set<string>)),
-    [selection, rows],
-  );
+  const selectedIds = useMemo(() => (selection === 'all' ? new Set(rows.map((r) => r.id)) : (selection as Set<string>)), [selection, rows]);
   const selectedRows = rows.filter((r) => selectedIds.has(r.id));
   const toggle = useCallback((id: string, on: boolean) => {
     setSelection((prev) => {
@@ -77,7 +74,7 @@ function LibraryBoard() {
   }, []);
 
   // A single collection (label) filter makes this the collection's page.
-  const collection = query.labels.length === 1 ? facets.labels.find((l) => l.id === query.labels[0]) ?? null : null;
+  const collection = query.labels.length === 1 ? (facets.labels.find((l) => l.id === query.labels[0]) ?? null) : null;
   const groups = useGroups();
   const group = query.group ? (flattenGroups(groups ?? []).find((n) => n.group.id === query.group) ?? null) : null;
   // A deleted document leaves its groups too, so their counts change.
@@ -103,108 +100,110 @@ function LibraryBoard() {
   );
 
   return (
-    <div className={styles.page}>
-      <PageHeader
-        title={
-          group ? (
-            group.group.name
-          ) : collection ? (
-            <span className={styles.collectionTitle}>
-              <span className={styles.collectionSwatch} style={swatchStyle(collection.color) as CSSProperties} aria-hidden="true" />
-              {collection.name}
+    <div className={styles.withRail}>
+      <LibraryRail />
+      <div className={styles.page}>
+        <PageHeader
+          title={
+            group ? (
+              group.group.name
+            ) : collection ? (
+              <span className={styles.collectionTitle}>
+                <span className={styles.collectionSwatch} style={swatchStyle(collection.color) as CSSProperties} aria-hidden="true" />
+                {collection.name}
+              </span>
+            ) : (
+              t('library.title', 'Documents')
+            )
+          }
+          meta={
+            group && group.path.length > 1 ? (
+              <span>{group.path.slice(0, -1).join(' / ')}</span>
+            ) : !group && collection?.description ? (
+              <span>{collection.description}</span>
+            ) : undefined
+          }
+          figure={
+            <span aria-live="polite">
+              {status === 'loading' && total === 0
+                ? t('library.counting', 'Counting…')
+                : t('library.count', {
+                    count: total,
+                    formatted: formatCount(total, i18n.language),
+                    defaultValue: '{{formatted}} documents',
+                    defaultValue_one: '{{formatted}} document',
+                  })}
             </span>
-          ) : (
-            t('library.title', 'Library')
-          )
-        }
-        meta={
-          group && group.path.length > 1 ? (
-            <span>{group.path.slice(0, -1).join(' / ')}</span>
-          ) : !group && collection?.description ? (
-            <span>{collection.description}</span>
-          ) : undefined
-        }
-        figure={
-          <span aria-live="polite">
-            {status === 'loading' && total === 0
-              ? t('library.counting', 'Counting…')
-              : t('library.count', { count: total, formatted: formatCount(total, i18n.language), defaultValue: '{{formatted}} documents', defaultValue_one: '{{formatted}} document' })}
-          </span>
-        }
-        actions={
-          <>
-            {group ? (
-              <GroupActions group={group.group} groups={groups ?? []} onDeleted={() => update({ group: null })} />
-            ) : null}
-            <MarkAllSeen kinds={SEEN_KINDS} />
-            <Button variant="primary" icon={<Add fontSize="small" />} onPress={() => navigate('/intake?section=upload')}>
-              {t('library.add', 'Add documents')}
-            </Button>
-          </>
-        }
-      />
-      <FilterStrip
-        query={query}
-        update={update}
-        clearFilters={clearFilters}
-        labels={facets.labels}
-        sources={facets.sources}
-        search={
-          <SearchBox
-            value=""
-            onChange={(q) => update({ q })}
-            commitOn="submit"
-            placeholder={t('library.search.everything', 'Search every document…')}
+          }
+          actions={
+            <>
+              {group ? <GroupActions group={group.group} groups={groups ?? []} onDeleted={() => update({ group: null })} /> : null}
+              <MarkAllSeen kinds={SEEN_KINDS} />
+              <ButtonLink href="/search" variant="ghost" icon={<Search fontSize="inherit" />}>
+                {t('shell.nav.search', 'Advanced search')}
+              </ButtonLink>
+            </>
+          }
+        />
+        <FilterStrip
+          query={query}
+          update={update}
+          clearFilters={clearFilters}
+          labels={facets.labels}
+          sources={facets.sources}
+          controls={
+            <ViewControls view={view} onViewChange={setView} compact={compact} onCompactChange={setCompact} query={query} update={update} />
+          }
+        />
+        {view === 'grid' ? (
+          <LibraryGrid
+            rows={shownRows}
+            selected={selectedIds}
+            onToggle={toggle}
+            onOpen={open}
+            byMonth={query.sort === 'created_at'}
+            isLoading={status === 'loading'}
+            emptyState={emptyState}
+            litVersion={litVersion}
           />
-        }
-        controls={<ViewControls view={view} onViewChange={setView} compact={compact} onCompactChange={setCompact} query={query} update={update} />}
-      />
-      {view === 'grid' ? (
-        <LibraryGrid
-          rows={shownRows}
-          selected={selectedIds}
-          onToggle={toggle}
-          onOpen={open}
-          sourceName={sourceName}
-          byMonth={query.sort === 'created_at'}
-          isLoading={status === 'loading'}
-          emptyState={emptyState}
-          litVersion={litVersion}
+        ) : (
+          <LibraryTable
+            rows={shownRows}
+            sort={{
+              column: query.sort,
+              direction: query.order === 'asc' ? 'ascending' : 'descending',
+            }}
+            onSortChange={(field, order) => update({ sort: field, order })}
+            selectedKeys={selection}
+            onSelectionChange={setSelection}
+            onOpen={open}
+            sourceName={sourceName}
+            showSnippets={false}
+            compact={compact}
+            isLoading={status === 'loading'}
+            emptyState={emptyState}
+            litVersion={litVersion}
+          />
+        )}
+        {total > 0 ? (
+          <Pagination
+            page={query.page}
+            pageSize={query.size}
+            total={total}
+            pageSizeOptions={[...PAGE_SIZES]}
+            onChange={(page, size) => update(size !== query.size ? { page: 1, size } : { page })}
+          />
+        ) : null}
+        <BulkActions
+          selected={selectedRows}
+          onClear={() => setSelection(EMPTY_SELECTION)}
+          availableLabels={facets.labels}
+          onLabelCreated={facets.addLabel}
+          onChanged={reload}
+          onDeleted={onDeleted}
+          group={group?.group ?? null}
         />
-      ) : (
-        <LibraryTable
-          rows={shownRows}
-          sort={{ column: query.sort, direction: query.order === 'asc' ? 'ascending' : 'descending' }}
-          onSortChange={(field, order) => update({ sort: field, order })}
-          selectedKeys={selection}
-          onSelectionChange={setSelection}
-          onOpen={open}
-          sourceName={sourceName}
-          showSnippets={false}
-          compact={compact}
-          isLoading={status === 'loading'}
-          emptyState={emptyState}
-          litVersion={litVersion}
-        />
-      )}
-      {total > 0 ? (
-        <Pagination
-          page={query.page}
-          pageSize={query.size}
-          total={total}
-          pageSizeOptions={[...PAGE_SIZES]}
-          onChange={(page, size) => update(size !== query.size ? { page: 1, size } : { page })}
-        />
-      ) : null}
-      <BulkActions
-        selected={selectedRows}
-        onClear={() => setSelection(EMPTY_SELECTION)}
-        availableLabels={facets.labels}
-        onLabelCreated={facets.addLabel}
-        onChanged={reload}
-        onDeleted={onDeleted}
-        group={group?.group ?? null}
-      />
+      </div>
     </div>
   );
 }
@@ -233,8 +232,16 @@ function ViewControls({ view, onViewChange, compact, onCompactChange, query, upd
         value={view}
         onChange={onViewChange}
         items={[
-          { id: 'grid', label: t('library.view.grid', 'Grid'), icon: <GridView fontSize="small" /> },
-          { id: 'table', label: t('library.view.table', 'Table'), icon: <TableChart fontSize="small" /> },
+          {
+            id: 'grid',
+            label: t('library.view.grid', 'Grid'),
+            icon: <GridView fontSize="small" />,
+          },
+          {
+            id: 'table',
+            label: t('library.view.table', 'Table'),
+            icon: <TableChart fontSize="small" />,
+          },
         ]}
       />
     </>
@@ -272,7 +279,10 @@ function LibraryEmpty({ status, collection, group, onSearch, filtered, onRetry, 
   if (group) {
     return (
       <EmptyState
-        title={t('library.empty.collection', { name: group, defaultValue: 'Nothing in “{{name}}” yet' })}
+        title={t('library.empty.collection', {
+          name: group,
+          defaultValue: 'Nothing in “{{name}}” yet',
+        })}
         description={t('groups.emptyHint', 'Tick documents in the library or in search and choose “Add to group”.')}
         action={<Button onPress={onSearch}>{t('library.empty.goSearch', 'Go to search')}</Button>}
       />
@@ -281,8 +291,14 @@ function LibraryEmpty({ status, collection, group, onSearch, filtered, onRetry, 
   if (collection) {
     return (
       <EmptyState
-        title={t('library.empty.collection', { name: collection, defaultValue: 'Nothing in “{{name}}” yet' })}
-        description={t('library.empty.collectionHint', 'Search for documents, tick the ones that belong here and choose “Save as collection”.')}
+        title={t('library.empty.collection', {
+          name: collection,
+          defaultValue: 'Nothing in “{{name}}” yet',
+        })}
+        description={t(
+          'library.empty.collectionHint',
+          'Search for documents, tick the ones that belong here and choose “Save under a label”.',
+        )}
         action={<Button onPress={onSearch}>{t('library.empty.goSearch', 'Go to search')}</Button>}
       />
     );

@@ -54,7 +54,7 @@
   padding: var(--s-5);
   overflow: auto;
   background: var(--surface);
-  font-family: var(--font-data);
+  font-family: var(--font-code);
   font-size: 13px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -85,6 +85,6 @@
 
 .messageTitle {
   font-size: var(--fs-lg);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg);
 }

@@ -25,7 +25,7 @@ export interface BoardColumn<T> {
   hideOnNarrow?: boolean;
   /**
    * How a `hideOnNarrow` column shows inside the row on a phone:
-   * - `meta` joins the row's mono meta line (`DOC · 2.0 KB · 3 min ago`), unlabelled;
+   * - `meta` joins the row's mono meta line (`DOC, 2.0 KB, 3 min ago`), unlabelled;
    * - `mark` leads that line, unlabelled and unseparated (status marks);
    * - `text` gets its own line clamped to two lines (a failure reason, a description).
    * Defaults to `text` for columns without a width, `meta` otherwise. Every folded column is

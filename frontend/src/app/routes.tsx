@@ -30,8 +30,7 @@ const Intake = lazy(() => import('../features/intake'));
 const Sources = lazy(() => import('../features/sources'));
 const Photos = lazy(() => import('../features/photos'));
 const Map = lazy(() => import('../features/map'));
-const People = lazy(() => import('../features/parties/PeopleRoute'));
-const Organizations = lazy(() => import('../features/parties/OrganizationsRoute'));
+const Contacts = lazy(() => import('../features/parties/Contacts'));
 const Settings = lazy(() => import('../features/settings'));
 const Login = lazy(() => import('../features/auth/LoginRoute'));
 const Callback = lazy(() => import('../features/auth/CallbackRoute'));
@@ -103,8 +102,9 @@ export function AppRoutes() {
         <Route path="/sources" element={<Sources />} />
         <Route path="/photos" element={<Photos />} />
         <Route path="/map" element={<Map />} />
-        <Route path="/people" element={<People />} />
-        <Route path="/organizations" element={<Organizations />} />
+        {['/people', '/organizations', '/contacts/review', '/contacts/upcoming'].map((path) => (
+          <Route key={path} path={path} element={<Contacts />} />
+        ))}
         <Route path="/settings/:section?" element={<Settings />} />
         {LEGACY_ROUTES.map(({ from, to }) => (
           <Route key={from} path={from} element={<LegacyRedirect to={to} />} />

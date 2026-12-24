@@ -33,7 +33,7 @@ type Order = 'date' | 'relevance';
 /**
  * /search: one large field, how many documents match and when (a month histogram that narrows
  * the dates), filters, and the matches newest first under month headings with their passages.
- * Ticked results, or every match, can be saved as a collection.
+ * Ticked results, or every match, can be saved under a label.
  */
 export function SearchPage() {
   const { t, i18n } = useTranslation();
@@ -267,7 +267,7 @@ export function SearchPage() {
           actions={[
             {
               id: 'collection',
-              label: t('library.collection.action', 'Save as collection'),
+              label: t('library.collection.action', 'Save under a label'),
               icon: <BookmarkBorder fontSize="small" />,
               onPress: () => setSaving(true),
             },

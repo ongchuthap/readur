@@ -48,7 +48,7 @@
   gap: 0 var(--s-3);
   margin: 0;
   font-size: var(--fs-lg);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .monthPlaces { font-size: var(--fs-sm); font-weight: 400; color: var(--fg-meta); }
@@ -135,7 +135,7 @@
   padding: 1px var(--s-2);
   color: var(--accent-fg);
   font-size: var(--fs-xs);
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
   background: var(--accent);
   border-radius: var(--radius-pill);

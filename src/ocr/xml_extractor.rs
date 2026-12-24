@@ -422,76 +422,61 @@ impl XmlOfficeExtractor {
         Ok(extracted_text)
     }
     
-    /// Parse workbook.xml to get actual worksheet references instead of guessing
-    fn get_worksheet_names_from_workbook(archive: &mut zip::ZipArchive<std::fs::File>, context: &ExtractionContext) -> Result<Vec<String>> {
-        use quick_xml::events::Event;
-        
-        // Try to read workbook.xml
-        let mut workbook_file = match archive.by_name("xl/workbook.xml") {
-            Ok(file) => file,
-            Err(_) => {
-                // Fall back to the old method if workbook.xml doesn't exist
-                warn!("workbook.xml not found, falling back to sequential worksheet detection");
-                return Ok((1..=Self::MAX_WORKSHEETS_TO_CHECK)
-                    .map(|i| format!("sheet{}.xml", i))
-                    .collect());
-            }
+    /// The worksheets' files inside the archive, in the order of the workbook's tabs. The workbook
+    /// names each sheet by a relationship id, and only the relationships file says which file that
+    /// is: programs number the two in different ways.
+    fn worksheet_paths(archive: &mut zip::ZipArchive<std::fs::File>, context: &ExtractionContext) -> Result<Vec<String>> {
+        let mut read = |name: &str| -> Result<String> {
+            let mut file = archive.by_name(name)?;
+            Self::read_zip_entry_safely(&mut file, Self::MAX_XML_SIZE, context)
         };
-        
-        let xml_content = Self::read_zip_entry_safely(&mut workbook_file, Self::MAX_XML_SIZE, context)?;
-        drop(workbook_file);
-        
-        let mut reader = Self::create_secure_xml_reader(&xml_content);
-        
-        let mut worksheets = Vec::new();
+        let found = read("xl/workbook.xml").and_then(|workbook| {
+            let targets: std::collections::HashMap<String, String> =
+                Self::attribute_pairs(&read("xl/_rels/workbook.xml.rels")?, "Relationship", "Id", "Target")?.into_iter().collect();
+            let sheets = Self::attribute_pairs(&workbook, "sheet", "r:id", "name")?;
+            Ok(sheets.iter().filter_map(|(id, _)| targets.get(id)).map(|target| Self::workbook_part(target)).collect::<Vec<_>>())
+        });
+        if context.is_cancelled() {
+            return Err(anyhow!("Operation cancelled while parsing workbook.xml"));
+        }
+        match found {
+            Ok(paths) if !paths.is_empty() => return Ok(paths),
+            Ok(_) => warn!("No worksheets found in workbook.xml, falling back to sequential detection"),
+            Err(e) => warn!("Worksheets could not be looked up, falling back to sequential detection: {}", e),
+        }
+        Ok((1..=Self::MAX_WORKSHEETS_TO_CHECK)
+            .map(|i| format!("xl/worksheets/sheet{}.xml", i))
+            .collect())
+    }
+
+    /// Where a relationship's target of the workbook is in the archive: it is relative to the
+    /// workbook's folder unless it starts with a slash.
+    fn workbook_part(target: &str) -> String {
+        match target.strip_prefix('/') {
+            Some(absolute) => absolute.to_string(),
+            None => format!("xl/{}", target.trim_start_matches("./")),
+        }
+    }
+
+    /// Two attributes of every `element` in `xml` that has both.
+    fn attribute_pairs(xml: &str, element: &str, first: &str, second: &str) -> Result<Vec<(String, String)>> {
+        use quick_xml::events::Event;
+
+        let mut reader = Self::create_secure_xml_reader(xml);
         let mut buf = Vec::new();
-        
-        // Parse workbook.xml to find sheet references
+        let mut pairs = Vec::new();
         loop {
-            if context.is_cancelled() {
-                return Err(anyhow!("Operation cancelled while parsing workbook.xml"));
-            }
-            
-            match reader.read_event_into(&mut buf) {
-                Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
-                    if e.name().as_ref() == "sheet" {
-                        // Look for the r:id attribute to get the worksheet relationship
-                        for attr in e.attributes() {
-                            if let Ok(attr) = attr {
-                                if attr.key.as_ref() == "r:id" {
-                                    let sheet_id = &attr.value;
-                                    // Convert relationship ID to worksheet filename
-                                    // Typical pattern: rId1 -> sheet1.xml, rId2 -> sheet2.xml, etc.
-                                    if let Some(sheet_num) = sheet_id.strip_prefix("rId") {
-                                        worksheets.push(format!("sheet{}.xml", sheet_num));
-                                    }
-                                }
-                            }
-                        }
-                    }
+            match reader.read_event_into(&mut buf)? {
+                Event::Start(ref e) | Event::Empty(ref e) if e.name().as_ref() == element => {
+                    let value = |name: &str| {
+                        e.attributes().flatten().find(|attr| attr.key.as_ref() == name).map(|attr| attr.value.to_string())
+                    };
+                    pairs.extend(value(first).zip(value(second)));
                 }
-                Ok(Event::Eof) => break,
-                Err(e) => {
-                    warn!("Error parsing workbook.xml, falling back to sequential detection: {}", e);
-                    // Fall back to old method on parse error
-                    return Ok((1..=Self::MAX_WORKSHEETS_TO_CHECK)
-                        .map(|i| format!("sheet{}.xml", i))
-                        .collect());
-                }
+                Event::Eof => return Ok(pairs),
                 _ => {}
             }
             buf.clear();
-        }
-        
-        if worksheets.is_empty() {
-            // Fall back if no worksheets found
-            warn!("No worksheets found in workbook.xml, falling back to sequential detection");
-            Ok((1..=Self::MAX_WORKSHEETS_TO_CHECK)
-                .map(|i| format!("sheet{}.xml", i))
-                .collect())
-        } else {
-            info!("Found {} worksheets in workbook.xml", worksheets.len());
-            Ok(worksheets)
         }
     }
 
@@ -925,13 +910,8 @@ impl XmlOfficeExtractor {
             let mut all_text = Vec::new();
             let mut worksheet_count = 0;
             
-            // Get actual worksheet names from workbook.xml instead of guessing
-            let worksheet_names = Self::get_worksheet_names_from_workbook(&mut archive, &context_clone)?;
-            
             // Process each worksheet
-            for worksheet_filename in worksheet_names {
-                let worksheet_path = format!("xl/worksheets/{}", worksheet_filename);
-                
+            for worksheet_path in Self::worksheet_paths(&mut archive, &context_clone)? {
                 if let Ok(mut worksheet_file) = archive.by_name(&worksheet_path) {
                     worksheet_count += 1;
                     // Security: Use size-limited reading to prevent ZIP bomb attacks
@@ -1388,5 +1368,43 @@ mod tests {
         let result = XmlOfficeExtractor::read_zip_entry_safely(&mut cursor, 1024, &context);
         assert!(result.is_err());
         assert!(result.unwrap_err().to_string().contains("exceeds maximum allowed size"));
+    }
+
+    /// LibreOffice gives the workbook's styles and theme the first ids; other programs write
+    /// absolute targets, or name the sheets' files freely.
+    #[tokio::test]
+    async fn every_sheet_is_read_whatever_its_relationship_is_called() {
+        use std::io::Write;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("book.xlsx");
+        let sheet = |text: &str| format!("<worksheet><sheetData><row><c t=\"inlineStr\"><is><t>{text}</t></is></c></row></sheetData></worksheet>");
+        let mut archive = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+        for (name, content) in [
+            ("xl/workbook.xml", r#"<workbook xmlns:r="x"><sheets>
+                <sheet name="One" sheetId="1" state="visible" r:id="rId3"/>
+                <sheet name="Two" sheetId="2" state="visible" r:id="rId4"/>
+                <sheet name="Three" sheetId="3" r:id="Rabc"/></sheets></workbook>"#.to_string()),
+            ("xl/_rels/workbook.xml.rels", r#"<Relationships>
+                <Relationship Id="rId1" Type="theme" Target="theme/theme1.xml"/>
+                <Relationship Id="rId2" Type="styles" Target="styles.xml"/>
+                <Relationship Id="rId3" Type="worksheet" Target="worksheets/sheet1.xml"/>
+                <Relationship Id="rId4" Type="worksheet" Target="/xl/worksheets/sheet2.xml"/>
+                <Relationship Id="Rabc" Type="worksheet" Target="worksheets/costs.xml"/></Relationships>"#.to_string()),
+            ("xl/worksheets/sheet1.xml", sheet("Tiền nhà")),
+            ("xl/worksheets/sheet2.xml", sheet("Tiền điện")),
+            ("xl/worksheets/costs.xml", sheet("Tiền nước")),
+        ] {
+            archive.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            archive.write_all(content.as_bytes()).unwrap();
+        }
+        archive.finish().unwrap();
+
+        let extractor = XmlOfficeExtractor::new(dir.path().to_string_lossy().into_owned());
+        let result = extractor
+            .extract_text_from_office(path.to_str().unwrap(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            .await
+            .unwrap();
+        assert_eq!(result.text, "Tiền nhà Tiền điện Tiền nước");
     }
 }

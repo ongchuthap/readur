@@ -13,6 +13,7 @@ use tracing::{error, info, warn};
 use uuid::Uuid;
 
 use crate::{
+    db::labels::LabelOrigin,
     errors::document::DocumentError,
     ingestion::document_ingestion::{
         DeduplicationPolicy, DocumentIngestionService, IngestionResult, USER_UPLOAD_SOURCE_TYPE,
@@ -225,6 +226,8 @@ pub struct UploadRequest {
     pub modified_at: Option<DateTime<Utc>>,
     /// Labels (owned by the uploader) to attach to the document.
     pub label_ids: Vec<Uuid>,
+    /// Who chose those labels.
+    pub label_origin: LabelOrigin,
 }
 
 /// Validates, stores and ingests an upload, attaches its labels and queues
@@ -272,6 +275,7 @@ async fn ingest_upload(
         ocr_language,
         modified_at,
         label_ids,
+        label_origin,
     } = request;
 
     check_upload_filename(&filename)?;
@@ -312,11 +316,18 @@ async fn ingest_upload(
         .await;
 
     match result {
-        Ok(IngestionResult::Created(document)) => {
-            Ok(finish_new_upload(state, user, document, &label_ids, &languages, queue_ocr).await)
-        }
+        Ok(IngestionResult::Created(document)) => Ok(finish_new_upload(
+            state,
+            user,
+            document,
+            &label_ids,
+            label_origin,
+            &languages,
+            queue_ocr,
+        )
+        .await),
         Ok(IngestionResult::ExistingDocument(existing)) => {
-            Ok(existing_upload(state, user, existing, &label_ids).await)
+            Ok(existing_upload(state, user, existing, &label_ids, label_origin).await)
         }
         Ok(IngestionResult::Skipped {
             existing_document_id,
@@ -411,6 +422,7 @@ async fn finish_new_upload(
     user: &User,
     document: crate::models::Document,
     label_ids: &[Uuid],
+    label_origin: LabelOrigin,
     languages: &[String],
     queue_ocr: bool,
 ) -> DocumentUploadResponse {
@@ -434,7 +446,7 @@ async fn finish_new_upload(
         );
         vec![BACKGROUND_OCR_OFF_WARNING.to_string()]
     };
-    warnings.extend(attach_labels(state, user, document.id, label_ids).await);
+    warnings.extend(attach_labels(state, user, document.id, label_ids, label_origin).await);
 
     DocumentUploadResponse {
         id: document.id,
@@ -544,9 +556,10 @@ async fn existing_upload(
     user: &User,
     existing: crate::models::Document,
     label_ids: &[Uuid],
+    label_origin: LabelOrigin,
 ) -> DocumentUploadResponse {
     warn!("Duplicate document upload attempted: {}", existing.id);
-    let warnings = attach_labels(state, user, existing.id, label_ids)
+    let warnings = attach_labels(state, user, existing.id, label_ids, label_origin)
         .await
         .into_iter()
         .collect();
@@ -612,15 +625,11 @@ async fn attach_labels(
     user: &User,
     document_id: Uuid,
     label_ids: &[Uuid],
+    label_origin: LabelOrigin,
 ) -> Option<String> {
     let result = state
         .db
-        .add_labels_to_document(
-            document_id,
-            label_ids,
-            user.id,
-            crate::db::labels::LabelOrigin::User,
-        )
+        .add_labels_to_document(document_id, label_ids, user.id, label_origin)
         .await;
     result.err().map(|e| {
         error!("Failed to label document {}: {}", document_id, e);

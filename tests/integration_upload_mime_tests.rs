@@ -182,6 +182,7 @@ async fn service_upload_rejects_newline_in_filename() {
         ocr_language: None,
         modified_at: None,
         label_ids: Vec::new(),
+        label_origin: Default::default(),
     };
     let result = upload_document(ctx.state(), &user, request).await;
     assert!(

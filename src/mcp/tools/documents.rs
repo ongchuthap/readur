@@ -338,6 +338,7 @@ impl ReadurMcp {
             mime_type,
             data,
             label_ids: label_ids.unwrap_or_default(),
+            label_origin: crate::db::labels::LabelOrigin::Ai,
             ..Default::default()
         };
         let uploaded = match service::upload_document_or_existing(&self.state, user, request).await

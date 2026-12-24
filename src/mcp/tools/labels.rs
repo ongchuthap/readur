@@ -357,7 +357,7 @@ impl ReadurMcp {
         let outcome = self
             .state
             .db
-            .remove_document_label_for_user(p.document_id, p.label_id, user.id)
+            .remove_document_label_for_user(p.document_id, p.label_id, user.id, LabelOrigin::Ai)
             .await
             .map_err(|e| format::internal("remove document label", e))?;
 

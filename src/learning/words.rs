@@ -19,13 +19,13 @@ const LONGEST: usize = 40;
 
 impl Word {
     pub fn is_number(&self) -> bool {
-        self.plain.bytes().any(|b| b.is_ascii_digit())
+        self.plain.chars().any(char::is_numeric)
     }
 
     /// A number reduced to its form, so that two amounts or two dates count as the same word:
     /// "1.250.000" is "0.000.000".
     pub fn shape(&self) -> String {
-        let digit = |c: char| if c.is_ascii_digit() { '0' } else { c };
+        let digit = |c: char| if c.is_numeric() { '0' } else { c };
         self.plain.chars().map(digit).collect()
     }
 }
@@ -33,6 +33,13 @@ impl Word {
 /// A mark that belongs to a number when digits or letters follow at once.
 fn joins(c: char) -> bool {
     matches!(c, '.' | ',' | '/' | '-' | ':')
+}
+
+/// Chinese, Japanese and Korean are written without spaces between words, or with endings grown
+/// onto them. There each letter is a word, and pairs of neighbours do the rest.
+fn stands_alone(c: char) -> bool {
+    matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}'
+        | '\u{ac00}'..='\u{d7a3}' | '\u{f900}'..='\u{faff}')
 }
 
 /// The words of `text` in order, at most `limit`.
@@ -48,21 +55,22 @@ pub fn words(text: &str, limit: usize) -> Vec<Word> {
         }
         let mut end = start + first.len_utf8();
         let mut plain: String = folded(first).collect();
-        let mut number = first.is_ascii_digit();
+        let mut number = first.is_numeric();
+        let whole = stands_alone(first);
         while let Some(&(at, c)) = chars.peek() {
             let next = text[at + c.len_utf8()..].chars().next();
-            let goes_on = c.is_alphanumeric()
+            let goes_on = c.is_alphanumeric() && !whole && !stands_alone(c)
                 || unicode_normalization::char::is_combining_mark(c)
                 || number && joins(c) && next.is_some_and(char::is_alphanumeric);
             if !goes_on {
                 break;
             }
-            number |= c.is_ascii_digit();
+            number |= c.is_numeric();
             plain.extend(folded(c));
             end = at + c.len_utf8();
             chars.next();
         }
-        if !plain.is_empty() && plain.len() <= LONGEST {
+        if !plain.is_empty() && plain.chars().count() <= LONGEST {
             found.push(Word { plain, start, end });
         }
     }
@@ -122,6 +130,16 @@ mod tests {
         let found = words(text, 100);
         assert_eq!(&text[found[0].start..found[0].end], "Điện");
         assert_eq!(&text[found[1].start..found[1].end], "lực");
+    }
+
+    #[test]
+    fn scripts_without_spaces_are_read_letter_by_letter() {
+        assert_eq!(
+            plain("東京電力 2026年"),
+            ["東", "京", "電", "力", "2026", "年"]
+        );
+        assert_eq!(plain("전기요금청구서").len(), 7);
+        assert!(words("٢٠٢٦", 5)[0].is_number());
     }
 
     #[test]

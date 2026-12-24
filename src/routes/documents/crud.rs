@@ -161,6 +161,7 @@ impl UploadForm {
             ocr_language: self.ocr_language,
             label_ids: self.label_ids,
             modified_at: self.modified_at,
+            label_origin: Default::default(),
         })
     }
 }

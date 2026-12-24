@@ -80,7 +80,7 @@ fn described(status: &LabelLearning) -> String {
 #[tool_router(router = label_learning_router, vis = "pub(crate)")]
 impl ReadurMcp {
     #[tool(
-        description = "Labels the user would probably give a document, learned from the labels they gave others, with the words that say so. Also lists labels a machine put on the document that nobody confirmed. Accept one with add_document_label.",
+        description = "Labels the user would probably give a document, learned from the labels they gave others, with the words that say so. Also lists labels a machine put on the document that nobody confirmed. Give one with add_document_label. Only the user can confirm a label, in Readur itself; until then nothing is learned from it.",
         annotations(
             title = "Suggest Labels",
             read_only_hint = true,

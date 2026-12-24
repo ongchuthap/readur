@@ -11,7 +11,7 @@ use uuid::Uuid;
 use super::Database;
 use crate::learning::features::Paper;
 use crate::learning::labels::{Lesson, Tested};
-use crate::learning::model::Judged;
+use crate::learning::model::{Judged, VERSION as MODEL_VERSION};
 use crate::models::label_learning::{LabelMode, LabelSuggestion};
 
 /// The words the model reads stand well before this.
@@ -92,7 +92,8 @@ impl PaperRow {
 impl Database {
     pub async fn label_learning(&self, user_id: Uuid) -> Result<Option<Learned>> {
         Ok(sqlx::query_as(
-            "SELECT mode, started_at IS NOT NULL OR wanted_at IS NOT NULL AS learning, trained_at,
+            "SELECT mode, trained_at, wanted_at IS NOT NULL
+                        OR COALESCE(started_at > NOW() - INTERVAL '30 minutes', FALSE) AS learning,
                     documents, took_ms, report
              FROM label_learning WHERE user_id = $1",
         )
@@ -113,7 +114,8 @@ impl Database {
     pub async fn set_label_mode(&self, user_id: Uuid, mode: LabelMode) -> Result<()> {
         sqlx::query(
             "INSERT INTO label_learning (user_id, mode) VALUES ($1, $2)
-             ON CONFLICT (user_id) DO UPDATE SET mode = EXCLUDED.mode",
+             ON CONFLICT (user_id) DO UPDATE SET mode = EXCLUDED.mode,
+                 wanted_at = CASE WHEN EXCLUDED.mode <> 'off' THEN label_learning.wanted_at END",
         )
         .bind(user_id)
         .bind(mode.as_str())
@@ -169,7 +171,8 @@ impl Database {
     /// Users who asked for it, waiting longest first.
     pub async fn wanted_label_learning(&self) -> Result<Vec<Uuid>> {
         Ok(sqlx::query_scalar(
-            "SELECT user_id FROM label_learning WHERE wanted_at IS NOT NULL ORDER BY wanted_at",
+            "SELECT user_id FROM label_learning WHERE wanted_at IS NOT NULL AND mode <> 'off'
+             ORDER BY wanted_at",
         )
         .fetch_all(&self.pool)
         .await?)
@@ -184,18 +187,25 @@ impl Database {
                  WHERE dl.origin = 'user' AND l.user_id IS NOT NULL GROUP BY l.user_id
              ), refused AS (
                  SELECT l.user_id, COUNT(*) AS n
-                 FROM document_label_removals r JOIN labels l ON l.id = r.label_id GROUP BY l.user_id
+                 FROM document_label_removals r JOIN labels l ON l.id = r.label_id
+                 WHERE r.origin = 'user' GROUP BY l.user_id
              )
-             SELECT g.user_id FROM given g
-             LEFT JOIN refused r ON r.user_id = g.user_id
-             LEFT JOIN label_learning s ON s.user_id = g.user_id
+             SELECT u.user_id
+             FROM (SELECT user_id FROM given
+                   UNION SELECT user_id FROM label_learning WHERE model IS NOT NULL) u
+             LEFT JOIN given g ON g.user_id = u.user_id
+             LEFT JOIN refused r ON r.user_id = u.user_id
+             LEFT JOIN label_learning s ON s.user_id = u.user_id
              CROSS JOIN LATERAL (
-                 SELECT ABS(g.n - COALESCE(s.seen_labels, 0))
+                 SELECT ABS(COALESCE(g.n, 0) - COALESCE(s.seen_labels, 0))
                         + ABS(COALESCE(r.n, 0) - COALESCE(s.seen_removals, 0)) AS changes) c
-             WHERE COALESCE(s.mode, 'suggest') <> 'off' AND s.started_at IS NULL
-               AND g.newest < NOW() - INTERVAL '{QUIET}'
+             WHERE COALESCE(s.mode, 'suggest') <> 'off'
+               -- One that began long ago was lost.
+               AND (s.started_at IS NULL OR s.started_at < NOW() - INTERVAL '30 minutes')
+               AND (g.newest IS NULL OR g.newest < NOW() - INTERVAL '{QUIET}')
                AND (s.trained_at IS NULL OR s.trained_at < NOW() - INTERVAL '{PAUSE}')
                AND (c.changes >= {MANY_CHANGES}
+                    OR s.model IS NOT NULL AND s.model_version <> {MODEL_VERSION}
                     OR s.trained_at < NOW() - INTERVAL '{FEW_CHANGES}'
                        AND (c.changes > 0 OR g.newest > s.trained_at))"
         );
@@ -213,7 +223,7 @@ impl Database {
                  (SELECT COUNT(*) FROM document_labels dl JOIN labels l ON l.id = dl.label_id
                   WHERE l.user_id = $1 AND dl.origin = 'user') AS labels,
                  (SELECT COUNT(*) FROM document_label_removals r JOIN labels l ON l.id = r.label_id
-                  WHERE l.user_id = $1) AS removals",
+                  WHERE l.user_id = $1 AND r.origin = 'user') AS removals",
         )
         .bind(user_id)
         .fetch_one(&self.pool)
@@ -234,7 +244,8 @@ impl Database {
         };
         sqlx::query(
             "UPDATE label_learning SET started_at = NULL, trained_at = $2, seen_labels = $3,
-                 seen_removals = $4, model = COALESCE($5, model), report = COALESCE($6, report),
+                 seen_removals = $4, model = COALESCE($5, model),
+                 model_version = CASE WHEN $5 IS NULL THEN model_version ELSE $8 END, report = COALESCE($6, report),
                  documents = COALESCE($7, documents),
                  took_ms = EXTRACT(EPOCH FROM clock_timestamp() - $2) * 1000
              WHERE user_id = $1",
@@ -246,6 +257,7 @@ impl Database {
         .bind(model)
         .bind(report)
         .bind(documents.map(|n| n as i32))
+        .bind(i32::from(MODEL_VERSION))
         .execute(&self.pool)
         .await?;
         Ok(())
@@ -257,7 +269,8 @@ impl Database {
         let documents: Vec<(Uuid, bool)> = sqlx::query_as(
             "SELECT d.id, EXISTS (SELECT 1 FROM document_labels dl
                                   WHERE dl.document_id = d.id AND dl.origin = 'user')
-                       OR EXISTS (SELECT 1 FROM document_label_removals r WHERE r.document_id = d.id)
+                       OR EXISTS (SELECT 1 FROM document_label_removals r
+                                  WHERE r.document_id = d.id AND r.origin = 'user')
                        AS labelled
              FROM documents d JOIN document_readings t ON t.document_id = d.id
              WHERE d.user_id = $1 ORDER BY labelled DESC, d.created_at DESC, d.id LIMIT $2",
@@ -274,7 +287,7 @@ impl Database {
              UNION ALL
              SELECT r.label_id, r.document_id, 'refused'
              FROM document_label_removals r JOIN labels l ON l.id = r.label_id
-             WHERE l.user_id = $1 AND r.document_id = ANY($2)
+             WHERE l.user_id = $1 AND r.document_id = ANY($2) AND r.origin = 'user'
              ORDER BY 1, 2",
         )
         .bind(user_id)
@@ -333,7 +346,9 @@ impl Database {
         limit: i64,
     ) -> Result<Vec<(Uuid, Uuid, DateTime<Utc>)>> {
         Ok(sqlx::query_as(
-            "SELECT document_id, user_id, since FROM label_checks ORDER BY since LIMIT $1",
+            "SELECT document_id, user_id, since FROM label_checks
+             -- One that could not be read for its kind has its text all the same.
+             WHERE ready OR since < NOW() - INTERVAL '10 minutes' ORDER BY since LIMIT $1",
         )
         .bind(limit)
         .fetch_all(&self.pool)
@@ -358,6 +373,12 @@ impl Database {
         document_id: Uuid,
         judged: &[Judged],
     ) -> Result<u64> {
+        // Whoever takes a label off waits for this, or this for them: what they said is then seen.
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("SELECT 1 FROM documents WHERE id = $1 FOR UPDATE")
+            .bind(document_id)
+            .execute(&mut *tx)
+            .await?;
         let mut given = 0;
         for label in judged.iter().filter(|j| j.sure) {
             let row = sqlx::query(
@@ -372,10 +393,11 @@ impl Database {
             .bind(label.label_id)
             .bind(user_id)
             .bind(&label.because)
-            .execute(&self.pool)
+            .execute(&mut *tx)
             .await?;
             given += row.rows_affected();
         }
+        tx.commit().await?;
         Ok(given)
     }
 
@@ -442,6 +464,12 @@ impl Database {
         document_id: Uuid,
         label_id: Uuid,
     ) -> Result<bool> {
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("SELECT 1 FROM documents WHERE id = $1 AND user_id = $2 FOR UPDATE")
+            .bind(document_id)
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
         let refused = sqlx::query(
             "WITH pair AS (
                  SELECT d.id AS document_id, l.id AS label_id FROM documents d, labels l
@@ -452,13 +480,14 @@ impl Database {
              )
              INSERT INTO document_label_removals (document_id, label_id)
              SELECT document_id, label_id FROM pair
-             ON CONFLICT (document_id, label_id) DO UPDATE SET label_id = EXCLUDED.label_id",
+             ON CONFLICT (document_id, label_id) DO UPDATE SET origin = 'user'",
         )
         .bind(user_id)
         .bind(document_id)
         .bind(label_id)
-        .execute(&self.pool)
+        .execute(&mut *tx)
         .await?;
+        tx.commit().await?;
         Ok(refused.rows_affected() > 0)
     }
 }

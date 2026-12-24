@@ -16,9 +16,9 @@ use crate::learning::words::words;
 
 const IDLE: Duration = Duration::from_secs(5);
 /// Documents at a time. What is left after a restart is still marked in the database.
-const BATCH: i64 = 50;
+const BATCH: i64 = 20;
 /// Never more than this between two batches.
-const LONGEST_REST: Duration = Duration::from_secs(5);
+const LONGEST_REST: Duration = Duration::from_secs(30);
 /// Documents compared word by word with one that is looked at.
 const COMPARED: usize = 12;
 
@@ -54,10 +54,10 @@ pub async fn look(db: &Database) -> anyhow::Result<usize> {
     for (user_id, due) in by_user {
         let mut frequencies = db.word_frequencies(user_id).await?;
         let mut rarity = frequencies.rarity();
-        let before = frequencies.documents;
+        let mut counted = Vec::new();
         for due in &due {
             let id = due.document_id;
-            match look_at(db, due, &mut frequencies, rarity).await {
+            match look_at(db, due, &mut frequencies, &mut counted, rarity).await {
                 Ok(same) => rarity = same,
                 Err(e) => {
                     warn!("Document {id} not compared: {e:#}");
@@ -65,8 +65,9 @@ pub async fn look(db: &Database) -> anyhow::Result<usize> {
                 }
             }
         }
-        if frequencies.documents != before {
-            db.save_word_frequencies(user_id, &frequencies).await?;
+        if !counted.is_empty() {
+            db.save_word_frequencies(user_id, &frequencies, &counted)
+                .await?;
         }
     }
     Ok(count)
@@ -86,6 +87,7 @@ async fn look_at(
     db: &Database,
     due: &DueLikeness,
     frequencies: &mut Frequencies,
+    counted: &mut Vec<Uuid>,
     rarity: Rarity,
 ) -> anyhow::Result<Rarity> {
     let (id, user_id) = (due.document_id, due.user_id);
@@ -94,9 +96,6 @@ async fn look_at(
         return Ok(rarity);
     };
     let seen = tokio::task::spawn_blocking(move || see(text, rarity)).await?;
-    if !due.counted && !seen.text.text.is_empty() {
-        frequencies.add(&seen.counts);
-    }
     let found = match &seen.print {
         Some(print) => same_papers(db, user_id, seen.text, print).await?,
         None => Vec::new(),
@@ -104,6 +103,10 @@ async fn look_at(
     db.replace_near_duplicates(user_id, id, &found).await?;
     db.save_likeness(due, &seen.telling, seen.print.as_ref())
         .await?;
+    if !due.counted && !seen.counts.is_empty() {
+        frequencies.add(&seen.counts);
+        counted.push(id);
+    }
     Ok(seen.rarity)
 }
 

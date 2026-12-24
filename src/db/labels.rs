@@ -48,8 +48,9 @@ pub fn is_label_name_taken(error: &sqlx::Error) -> bool {
 }
 
 /// Who puts a label on a document. Only what the user gave or confirmed is learned from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum LabelOrigin {
+    #[default]
     User,
     /// A language model: analysis, or an agent over MCP.
     Ai,
@@ -444,25 +445,39 @@ impl Database {
         document_id: Uuid,
         label_id: Uuid,
         user_id: Uuid,
+        origin: LabelOrigin,
     ) -> Result<LabelRemoveOutcome> {
+        let mut tx = self.pool.begin().await?;
         let (owns_document, deleted) = sqlx::query_as::<_, (bool, bool)>(
             r#"
             WITH doc AS (
-                SELECT EXISTS(SELECT 1 FROM documents WHERE id = $1 AND user_id = $3) AS owned
+                SELECT id FROM documents WHERE id = $1 AND user_id = $3 FOR UPDATE
             ),
             del AS (
                 DELETE FROM document_labels
-                WHERE document_id = $1 AND label_id = $2 AND (SELECT owned FROM doc)
+                WHERE document_id = $1 AND label_id = $2 AND EXISTS(SELECT 1 FROM doc)
                 RETURNING 1
             )
-            SELECT (SELECT owned FROM doc), EXISTS(SELECT 1 FROM del)
+            SELECT EXISTS(SELECT 1 FROM doc), EXISTS(SELECT 1 FROM del)
             "#,
         )
         .bind(document_id)
         .bind(label_id)
         .bind(user_id)
-        .fetch_one(&self.pool)
+        .fetch_one(&mut *tx)
         .await?;
+        if deleted {
+            sqlx::query(
+                "UPDATE document_label_removals SET origin = $3
+                 WHERE document_id = $1 AND label_id = $2",
+            )
+            .bind(document_id)
+            .bind(label_id)
+            .bind(origin.as_str())
+            .execute(&mut *tx)
+            .await?;
+        }
+        tx.commit().await?;
         Ok(remove_outcome(owns_document, deleted))
     }
 

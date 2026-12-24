@@ -431,6 +431,7 @@ async fn rest_upload_conflict_is_identical_with_and_without_the_race() -> Result
         ocr_language: None,
         modified_at: None,
         label_ids: Vec::new(),
+        label_origin: Default::default(),
     };
 
     let (winner_id, winner) = uncommitted_winner(&state.db.pool, user.id, data).await?;

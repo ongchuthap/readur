@@ -33,7 +33,7 @@ const BRIEF: &str =
 pub struct DueLikeness {
     pub document_id: Uuid,
     pub user_id: Uuid,
-    /// The words of this one were counted before.
+    /// Its words were counted before.
     pub counted: bool,
     pub due_since: chrono::DateTime<chrono::Utc>,
 }
@@ -88,19 +88,36 @@ impl Database {
     /// Marks the documents that were looked at in an older way.
     pub async fn mark_outdated_likeness(&self) -> Result<u64> {
         let mut tx = self.pool.begin().await?;
-        let marked = sqlx::query(
-            "UPDATE document_likeness SET due_since = NOW() - INTERVAL '1 day', attempts = 0
-             WHERE version < $1 AND due_since IS NULL",
+        let older: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM document_likeness WHERE version BETWEEN 1 AND $1 - 1)",
         )
         .bind(LIKENESS_VERSION)
+        .fetch_one(&mut *tx)
+        .await?;
+        let marked = sqlx::query(
+            "UPDATE document_likeness SET due_since = NOW() - INTERVAL '1 day', attempts = 0
+             WHERE version < $1 AND (due_since IS NULL OR attempts >= $2)",
+        )
+        .bind(LIKENESS_VERSION)
+        .bind(MAX_ATTEMPTS)
         .execute(&mut *tx)
         .await?;
-        if marked.rows_affected() > 0 {
+        if older {
             // They are counted anew, as the same word may now have another place.
-            sqlx::query("DELETE FROM word_frequencies")
-                .execute(&mut *tx)
-                .await?;
+            for sql in [
+                "DELETE FROM word_frequencies",
+                "UPDATE document_likeness SET counted = FALSE WHERE counted",
+            ] {
+                sqlx::query(sql).execute(&mut *tx).await?;
+            }
         }
+        // Looked at just before the server stopped, and not counted yet.
+        sqlx::query(
+            "UPDATE document_likeness SET due_since = NOW() - INTERVAL '1 day', attempts = 0
+             WHERE NOT counted AND due_since IS NULL AND words <> '{}'",
+        )
+        .execute(&mut *tx)
+        .await?;
         tx.commit().await?;
         Ok(marked.rows_affected())
     }
@@ -109,16 +126,17 @@ impl Database {
     /// down is not tried for ever.
     pub async fn claim_due_likeness(&self, limit: i64) -> Result<Vec<DueLikeness>> {
         Ok(sqlx::query_as(
-            "UPDATE document_likeness l SET attempts = attempts + 1
+            "UPDATE document_likeness l SET attempts = attempts + 1, tried_at = NOW()
              FROM (SELECT document_id FROM document_likeness
                    WHERE due_since IS NOT NULL AND attempts < $1
+                     -- Longer after each failure.
+                     AND (attempts = 0 OR tried_at < NOW() - attempts * INTERVAL '2 minutes')
                    ORDER BY due_since DESC LIMIT $2 FOR UPDATE SKIP LOCKED) d
              WHERE l.document_id = d.document_id
-             RETURNING l.document_id, l.user_id, l.version = $3 AS counted, l.due_since",
+             RETURNING l.document_id, l.user_id, l.counted, l.due_since",
         )
         .bind(MAX_ATTEMPTS)
         .bind(limit)
-        .bind(LIKENESS_VERSION)
         .fetch_all(&self.pool)
         .await?)
     }
@@ -164,7 +182,14 @@ impl Database {
             .unwrap_or_default())
     }
 
-    pub async fn save_word_frequencies(&self, user_id: Uuid, words: &Frequencies) -> Result<()> {
+    /// Stores the counts with the words of `counted` added.
+    pub async fn save_word_frequencies(
+        &self,
+        user_id: Uuid,
+        words: &Frequencies,
+        counted: &[Uuid],
+    ) -> Result<()> {
+        let mut tx = self.pool.begin().await?;
         sqlx::query(
             "INSERT INTO word_frequencies (user_id, documents, having_word) VALUES ($1, $2, $3)
              ON CONFLICT (user_id) DO UPDATE
@@ -173,8 +198,13 @@ impl Database {
         .bind(user_id)
         .bind(words.documents as i32)
         .bind(words.to_bytes())
-        .execute(&self.pool)
+        .execute(&mut *tx)
         .await?;
+        sqlx::query("UPDATE document_likeness SET counted = TRUE WHERE document_id = ANY($1)")
+            .bind(counted)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
         Ok(())
     }
 
@@ -232,6 +262,14 @@ impl Database {
         found: &[(Uuid, f32)],
     ) -> Result<()> {
         let mut tx = self.pool.begin().await?;
+        // Documents before pairs, as deleting a document does it, or the two could wait for each
+        // other.
+        let mut ids: Vec<Uuid> = found.iter().map(|(id, _)| *id).collect();
+        ids.push(document_id);
+        sqlx::query("SELECT 1 FROM documents WHERE id = ANY($1) ORDER BY id FOR KEY SHARE")
+            .bind(&ids)
+            .execute(&mut *tx)
+            .await?;
         sqlx::query(
             "DELETE FROM near_duplicates
              WHERE (first_id = $1 OR second_id = $1) AND user_id = $2 AND decision IS NULL",
@@ -260,11 +298,11 @@ impl Database {
         Ok(())
     }
 
-    /// What is kept of one document; `None` until it was looked at.
+    /// What is kept of one document; `None` until it was looked at, and while it has to be again.
     pub async fn telling_words(&self, user_id: Uuid, document_id: Uuid) -> Result<Option<Telling>> {
         let row: Option<TellingRow> = sqlx::query_as(
             "SELECT document_id, words, counts FROM document_likeness
-             WHERE user_id = $1 AND document_id = $2 AND version > 0",
+             WHERE user_id = $1 AND document_id = $2 AND version > 0 AND due_since IS NULL",
         )
         .bind(user_id)
         .bind(document_id)

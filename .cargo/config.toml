@@ -19,3 +19,7 @@ TS_RS_LARGE_INT = "number"
 # C++, where a C `-std` is rejected. An already-set BINDGEN_EXTRA_CLANG_ARGS
 # (scripts/generate-ts-bindings.sh sets one under nix) takes precedence.
 BINDGEN_EXTRA_CLANG_ARGS = "-D__STDC_NO_ATOMICS__"
+# One thread for each Tesseract, as in the Docker image. Several at once with
+# threads of their own compete for the cores, and a page that takes a second
+# can then run into a time limit.
+OMP_THREAD_LIMIT = "1"

@@ -19,6 +19,8 @@ mod parties;
 mod photos;
 #[path = "readur-cli/search.rs"]
 mod search;
+#[path = "readur-cli/trash.rs"]
+mod trash;
 
 #[derive(Parser)]
 #[command(
@@ -72,8 +74,11 @@ enum Command {
     },
     /// Rename a document or change its metadata
     Set(SetArgs),
-    /// Delete a document for good, with all its shortcuts
+    /// Delete a document: it goes to the trash, from where it can be restored for a while
     Delete { id: String },
+    /// Deleted documents: restore them or delete them for good
+    #[command(subcommand)]
+    Trash(trash::TrashCommand),
     /// Analyse a document again, or every document never analysed
     Analyze {
         #[arg(required_unless_present = "all")]
@@ -470,6 +475,7 @@ async fn run(api: &Api, command: Command) -> Result<Value> {
                 .await
         }
         Command::Delete { id } => api.delete(&format!("/api/documents/{id}")).await,
+        Command::Trash(command) => api.trash(command).await,
         Command::Analyze { id: Some(id), .. } => {
             api.post(&format!("{}/analyze", document(&id)), json!({}))
                 .await

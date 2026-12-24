@@ -9,7 +9,8 @@ pub struct McpConfig {
     /// Serve the MCP endpoint at all (`MCP_ENABLED`, default on). Every
     /// request still needs a session token or API key.
     pub enabled: bool,
-    /// Expose the `delete_document` tool (`MCP_ALLOW_DELETE`, default off).
+    /// Expose tools that delete for good (`MCP_ALLOW_DELETE`, default off): `purge_trash`, and
+    /// `delete_document` on a server that keeps no trash.
     pub allow_delete: bool,
 }
 
@@ -28,7 +29,7 @@ impl McpConfig {
         let enabled = env_flag("MCP_ENABLED", defaults.enabled)?;
         let allow_delete = env_flag("MCP_ALLOW_DELETE", defaults.allow_delete)?;
         println!(
-            "🤖 MCP endpoint: {} (delete tool: {})",
+            "🤖 MCP endpoint: {} (deleting for good: {})",
             if enabled {
                 "enabled at /api/mcp"
             } else {

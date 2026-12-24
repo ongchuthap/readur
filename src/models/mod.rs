@@ -14,6 +14,7 @@ pub mod photos;
 pub mod queue;
 pub mod responses;
 pub mod saved_filter;
+pub mod trash;
 pub mod search;
 pub mod settings;
 pub mod shared_link;

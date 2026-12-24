@@ -44,6 +44,24 @@ describe('Toast', () => {
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
   });
 
+  it('runs its action once and closes', async () => {
+    const user = userEvent.setup();
+    const undo = vi.fn();
+    const WithAction = () => {
+      const toast = useToast();
+      return <Button onPress={() => toast.show({ title: 'Deleted', action: { label: 'Undo', onPress: undo } })}>Show</Button>;
+    };
+    render(
+      <ToastProvider>
+        <WithAction />
+      </ToastProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Show' }));
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Deleted')).not.toBeInTheDocument();
+  });
+
   it('auto-dismisses after the timeout', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });

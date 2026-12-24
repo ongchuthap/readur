@@ -217,6 +217,9 @@ pub struct BulkDeleteResponse {
     pub failed_count: i64,
     pub deleted_documents: Vec<uuid::Uuid>,
     pub failed_documents: Vec<uuid::Uuid>,
+    /// Whether the deleted documents can be restored from the trash
+    pub in_trash: bool,
+    /// Stored files deleted; none while the documents are in the trash
     pub total_files_deleted: i64,
     pub total_files_failed: i64,
 }

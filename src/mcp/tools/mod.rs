@@ -14,3 +14,4 @@ pub mod saved_filters;
 pub mod search;
 pub mod sources;
 pub mod status;
+pub mod trash;

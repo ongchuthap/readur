@@ -29,6 +29,7 @@ import { useOcrText } from '../hooks/useOcrText';
 import { useRetryHistory } from '../hooks/useRetryHistory';
 import { useSourceName } from '../hooks/useSourceName';
 import { ANALYSIS_POLL_MS, DocumentOverview, useKnowledge } from '../overview';
+import { useDeletedToast, useTrashSummary } from '../../trash';
 import { DocumentViewer } from '../reading/DocumentViewer';
 import { OcrTextPanel } from '../reading/OcrTextPanel';
 import { SharedLinksManager } from '../sharing/SharedLinksManager';
@@ -154,6 +155,8 @@ function DocumentBody({
 }: DocumentBodyProps) {
   const { t } = useTranslation();
   const toast = useToast();
+  const trash = useTrashSummary();
+  const sayDeleted = useDeletedToast();
   const [params] = useSearchParams();
   const query = params.get('q') ?? '';
 
@@ -317,7 +320,7 @@ function DocumentBody({
     setDeleting(true);
     try {
       await documentService.delete(doc.id);
-      toast.show({ title: t('document.toast.deleted', 'Document deleted'), tone: 'success' });
+      sayDeleted({ title: t('document.toast.deleted', 'Document deleted'), ids: [doc.id], inTrash: trash?.keepDays !== 0 });
       list?.onDeleted?.(doc.id);
       notifyDocumentsChanged({ deleted: [doc.id] });
       setDeleteOpen(false);

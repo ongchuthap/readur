@@ -166,7 +166,7 @@ See the [Health Monitoring Guide](../health-monitoring-guide.md).
 
 ### AI Assistants (MCP)
 
-The Model Context Protocol endpoint at `/api/mcp` is on by default (`MCP_ENABLED`) and needs an API key or session token. The `delete_document` tool is offered only with `MCP_ALLOW_DELETE=true`. See [AI Assistants (MCP)](../mcp-guide.md).
+The Model Context Protocol endpoint at `/api/mcp` is on by default (`MCP_ENABLED`) and needs an API key or session token. Documents an assistant deletes go to the trash; the tool that deletes for good is offered only with `MCP_ALLOW_DELETE=true`. See [AI Assistants (MCP)](../mcp-guide.md).
 
 ### Logging
 

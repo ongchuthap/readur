@@ -5,6 +5,8 @@ Readur has no built-in backup feature. Everything it stores is in two places, an
 1. **The PostgreSQL database**: users, document records and extracted text, labels, sources (including their credentials), settings, API keys, shared links, the OCR queue, and the generated JWT signing key when `JWT_SECRET` is not set.
 2. **The document files**: with local storage, the directory in `UPLOAD_PATH` (`/app/uploads` in the Docker image); with S3 storage, the bucket in `S3_BUCKET_NAME` (below `S3_PREFIX` if set).
 
+Documents in the [trash](user-guide.md#deleted-documents) are in the same two places, their records in the database and their files beside the others, so a backup of both contains the trash too.
+
 Also keep a copy of the environment you run Readur with (compose file, `.env`, Helm values), since secrets such as `JWT_SECRET`, OIDC client secrets and S3 credentials live there and not in the database. The watch folder (`WATCH_FOLDER`) holds the files you dropped in; Readur copies them into its storage and never changes or deletes the originals, so backing it up is optional.
 
 For a Docker Compose walk-through with a ready-made script, see [Backup Strategies](self-hosting/backup.md).

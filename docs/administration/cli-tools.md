@@ -66,7 +66,8 @@ readur-cli party create person "Nguyễn Văn An" --fact birth.date=12/3/1948
 | `show`, `text` | A document's metadata, links and groups; its extracted text |
 | `download` | Save the original file (`-o`, `-` for standard output) |
 | `set` | Rename a document or change its metadata (`--name`, `--summary`, `--type`, `--number`, `--correspondent`, `--date`, `--signer`, `--language`, `--meta key=value`); an empty value clears a field |
-| `delete` | Delete a document for good, with all its shortcuts |
+| `delete` | Move a document to the trash |
+| `trash` | `list`, `restore`, `purge`, `empty`: [deleted documents](../user-guide.md#deleted-documents) |
 | `analyze` | Analyse a document again, or with `--all` every one not analysed yet |
 | `link`, `unlink` | Link two documents, or remove a link |
 | `group` | `list`, `create`, `update`, `delete`, `add`, `remove` ([groups](../ai-analysis.md#groups)) |

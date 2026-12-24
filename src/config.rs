@@ -3,6 +3,7 @@ use std::env;
 
 use crate::models::S3SourceConfig;
 
+mod library;
 mod logged;
 mod mcp;
 mod media;
@@ -16,6 +17,7 @@ use logged::{
     logged_number, logged_optional, logged_optional_number, logged_string, logged_switch,
     logged_tristate,
 };
+pub use library::LibraryConfig;
 pub use mcp::McpConfig;
 pub use media::{MediaConfig, DEFAULT_TILE_URL};
 use parsing::read_jwt_setting;
@@ -78,6 +80,9 @@ pub struct Config {
 
     // Photos and the map
     pub media: MediaConfig,
+
+    // The trash
+    pub library: LibraryConfig,
 }
 
 impl Config {
@@ -196,6 +201,7 @@ impl Config {
             security: SecurityConfig::from_env()?,
             mcp: McpConfig::from_env()?,
             media: MediaConfig::from_env()?,
+            library: LibraryConfig::from_env(),
         };
 
         config.validate_and_report()?;

@@ -454,7 +454,7 @@ Administrators see and manage every user's documents; regular users only their o
 | `POST /api/documents` | user | Upload a document (multipart) and queue it for OCR |
 | `GET /api/documents/upload/options` | user | The file types and the size the caller may [upload](#upload-a-document) |
 | `GET /api/documents/{id}` | user | One document, in the format of a [List Documents](#list-documents) item |
-| `DELETE /api/documents/{id}` | user | Delete a document and its file |
+| `DELETE /api/documents/{id}` | user | Move a document to the [trash](#trash) |
 | `GET /api/documents/{id}/download` | user | The original file, as an attachment |
 | `GET /api/documents/{id}/view` | user | The original file, for display in the browser |
 | `GET /api/documents/{id}/thumbnail` | user | A small JPEG thumbnail; with `size=page` the first page or the picture, 720 pixels on its long side, or 404 when the format has none |
@@ -469,7 +469,7 @@ Administrators see and manage every user's documents; regular users only their o
 | `GET /api/documents/failed` | user | Documents that failed processing (`limit`, `offset`, `stage`, `reason`) |
 | `GET /api/documents/failed/ocr` | user | Documents whose OCR failed, with failure details (`limit`, `offset`) |
 | `GET /api/documents/failed/{id}/view` | user | The file of a failed document, for display |
-| `POST /api/documents/bulk/delete` | user | Delete several documents (`{"document_ids": [...]}`) |
+| `POST /api/documents/bulk/delete` | user | Move several documents to the [trash](#trash) (`{"document_ids": [...]}`) |
 | `DELETE /api/documents/cleanup/low/confidence` | user | Delete (or with `preview_only`, list) documents whose OCR confidence is at most `max_confidence`. Photos are left alone; the preview gives `matched_count` and all `document_ids` |
 | `DELETE /api/documents/cleanup/failed/ocr` | user | Delete documents whose OCR failed, or with `{"preview_only": true}` only list them |
 | `GET /api/documents/ocr/stats` | user | OCR counts for the user's documents |
@@ -702,6 +702,8 @@ A queued job is removed before any worker starts it. A running job is removed to
 DELETE /api/documents/{id}
 Authorization: Bearer <token>
 ```
+
+The document goes to the [trash](#trash), from where it can be restored; on a server with `TRASH_DAYS=0` it is deleted for good with its files.
 
 **Response:** `204 No Content`, or `404 Not Found` when the document does not exist or belongs to another user. A document that a source sync or a watch folder imported is also put on its owner's [ignored list](#ignored-file-endpoints), so the next sync or scan does not import it again.
 
@@ -1009,6 +1011,21 @@ Filters kept under a name: groups that fill themselves ([guide](advanced-search.
   }
 }
 ```
+
+### Trash
+
+Deleted documents, which can be [restored](user-guide.md#deleted-documents) until the server deletes them for good (`TRASH_DAYS`). Bulk deletion and the clean-ups answer with `in_trash`, which tells whether what they deleted can be restored.
+
+| Endpoint | Access | What it does |
+|----------|--------|--------------|
+| `GET /api/trash` | user | The caller's deleted documents, last deleted first: `documents` with `id`, `name`, `file_size`, `deleted_at`, `purge_at` and `reason`, their `total` and `total_size`, and `keep_days`. `limit` (1 to 1000, default 50), `offset` |
+| `POST /api/trash/{id}/restore` | user | Bring a document back as it was. `409 Conflict`, naming the other one, when the same file is in the library |
+| `POST /api/trash/restore` | user | Bring several back: `{"ids": [...]}`, at most 1000. Answers `restored`, and `failed` with the reason for each |
+| `DELETE /api/trash/{id}` | user | Delete one for good, files included |
+| `POST /api/trash/purge` | user | Delete several for good: `{"ids": [...]}`, at most 1000 |
+| `DELETE /api/trash` | user | Empty the trash |
+
+`left_out` in the answer to a restore counts what could not come back because the thing it belongs to is gone, such as a label deleted meanwhile. An administrator lists or empties everyone's trash with `?all_users=true`, and can restore or purge any document by its ID.
 
 ### Knowledge and AI Analysis Endpoints
 
@@ -1468,7 +1485,7 @@ Folders and files a source could not read are recorded as scan failures, which b
 
 ### Ignored File Endpoints
 
-The ignored list holds files a user deleted after a source sync or a watch folder imported them (`source_type` is `watch_folder` for the latter). Deleting such a document (one at a time, in bulk, or with the low-confidence and failed-OCR clean-ups) adds an entry with the file's content hash, path, source type, source id (`source_identifier`) and the reason. From then on the user's automatic ingestion (source syncs, watch folders, batch import) skips that content; uploads are never checked. Taking an entry off the list lets the next sync or scan import the file again. Deleting an uploaded document adds nothing.
+The ignored list holds files a user deleted after a source sync or a watch folder imported them (`source_type` is `watch_folder` for the latter). Deleting such a document (one at a time, in bulk, or with the low-confidence and failed-OCR clean-ups) adds an entry with the file's content hash, path, source type, source id (`source_identifier`) and the reason. From then on the user's automatic ingestion (source syncs, watch folders, batch import) skips that content; uploads are never checked. Taking an entry off the list lets the next sync or scan import the file again; restoring the document from the [trash](#trash) takes it off too. Deleting an uploaded document adds nothing.
 
 | Endpoint | Access | What it does |
 |----------|--------|--------------|

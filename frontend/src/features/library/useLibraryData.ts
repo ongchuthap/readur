@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LABELS_CHANGED_EVENT, type LabelData } from '../labels';
+import { DOCUMENTS_RESTORED_EVENT } from '../shell/documentEvents';
 import {
   fetchLabels,
   fetchPaperFacets,
@@ -147,6 +148,10 @@ export function useRows(
   }, [polling, requestKey]);
 
   const reload = useCallback(() => setReloadTick((n) => n + 1), []);
+  useEffect(() => {
+    window.addEventListener(DOCUMENTS_RESTORED_EVENT, reload);
+    return () => window.removeEventListener(DOCUMENTS_RESTORED_EVENT, reload);
+  }, [reload]);
   const patchRow = useCallback((id: string, patch: Partial<LibraryRow>) => {
     changes.current += 1;
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));

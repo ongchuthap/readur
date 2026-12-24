@@ -20,6 +20,7 @@ pub mod source_error_tracker;
 pub mod sources;
 pub mod sync_progress_tracker;
 pub mod user_watch_service;
+pub mod trash;
 pub mod users;
 pub mod webdav;
 pub mod webdav_file_processing;

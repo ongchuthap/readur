@@ -23,6 +23,7 @@ pub mod settings;
 pub mod shared_links;
 pub mod source_errors;
 pub mod sources;
+pub mod trash;
 pub mod users;
 pub mod webdav;
 pub mod webdav_scan_failures;
@@ -59,6 +60,7 @@ pub fn mounted_routers() -> Vec<(&'static str, Router<Arc<AppState>>)> {
         ("/api/comments", comments::router()),
         ("/api/groups", groups::router()),
         ("/api/saved-filters", saved_filters::router()),
+        ("/api/trash", trash::router()),
         ("/api/knowledge", knowledge::router()),
         ("/api/parties", parties::router()),
         ("/api/photos", photos::router()),

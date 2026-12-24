@@ -6,6 +6,7 @@ import { BulkActionBar, Button, Dialog, useToast, type BulkAction } from '../../
 import { CalendarToday, Delete, Description, Favorite, Folder, Image, LocationOn, PersonOutline } from '../../ui/icons';
 import { AddToGroupDialog } from '../groups';
 import { bulkDeleteResult, toneOf } from '../intake/attention/outcome';
+import { DeletionNote, useDeletedToast } from '../trash';
 import { notifyPhotosChanged } from './events';
 import { TakenDialog } from './TakenDialog';
 import { usePhotoChange } from './usePhotoData';
@@ -112,6 +113,7 @@ export function DeletePhotosDialog({
 }) {
   const { t } = useTranslation();
   const toast = useToast();
+  const sayDeleted = useDeletedToast();
   const [busy, setBusy] = useState(false);
   const count = ids.length;
 
@@ -119,10 +121,12 @@ export function DeletePhotosDialog({
     setBusy(true);
     try {
       const { data } = await documentService.bulkDelete(ids);
-      const { outcome, deleted } = bulkDeleteResult(data, ids);
-      toast.show({
+      const { outcome, deleted, gone } = bulkDeleteResult(data, ids);
+      sayDeleted({
         title: t('photos.deleted', { count: deleted, defaultValue: '{{count}} photos deleted', defaultValue_one: '1 photo deleted' }),
         tone: toneOf(outcome),
+        ids: [...gone],
+        inTrash: data.in_trash,
       });
       onClose();
       onDeleted();
@@ -152,7 +156,7 @@ export function DeletePhotosDialog({
         </>
       }
     >
-      {t('photos.deleteBody', 'The original files are removed from the server, and from every album and record. This cannot be undone.')}
+      <DeletionNote />
     </Dialog>
   );
 }

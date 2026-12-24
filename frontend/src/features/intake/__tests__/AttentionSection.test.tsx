@@ -75,9 +75,9 @@ describe('Needs attention: low confidence', () => {
     expect(screen.getByText('30%')).toBeInTheDocument();
   });
 
-  it('says that photos are left out and deleting is permanent', () => {
+  it('says that photos are left out', () => {
     renderIntake(<AttentionSection />, { path: '/intake?view=lowConfidence' });
-    expect(screen.getByText(/Photos are left out\. Deleting is permanent, so preview/)).toBeInTheDocument();
+    expect(screen.getByText(/Photos are left out\. Preview/)).toBeInTheDocument();
   });
 
   it('keeps Delete disabled until a preview found matches', () => {
@@ -117,7 +117,7 @@ describe('Needs attention: low confidence', () => {
     expect(screen.getByText('and 2 more')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Delete matches' }));
     const confirm = screen.getByRole('alertdialog', { name: 'Delete 5 documents below 45%?' });
-    expect(confirm).toHaveTextContent('This cannot be undone.');
+    expect(confirm).toHaveTextContent('Goes to the trash');
     expect(confirm).toHaveTextContent('Photos are never part of this.');
     await user.click(within(confirm).getByRole('button', { name: 'Delete documents' }));
     await waitFor(() => expect(documentService.deleteLowConfidence).toHaveBeenCalledWith(45, false));

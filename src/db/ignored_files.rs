@@ -363,6 +363,15 @@ pub async fn find_ignored_file(
     .context("Failed to look up ignored file")
 }
 
+/// Which of these entries are still on an ignored-files list.
+pub async fn still_ignored(pool: &PgPool, ids: &[Uuid]) -> Result<Vec<Uuid>> {
+    sqlx::query_scalar("SELECT id FROM ignored_files WHERE id = ANY($1)")
+        .bind(ids)
+        .fetch_all(pool)
+        .await
+        .context("Failed to look up ignored files")
+}
+
 pub async fn count_ignored_files(
     pool: &PgPool,
     user_id: Uuid,

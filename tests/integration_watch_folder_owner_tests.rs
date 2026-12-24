@@ -43,6 +43,7 @@ fn watch_context(ctx: &TestContext, watch_dir: &Path, owner: WatchFolderOwner) -
         queue_service: (*ctx.state.queue_service).clone(),
         user_watch_manager: None,
         owner,
+        refusals: Default::default(),
     }
 }
 

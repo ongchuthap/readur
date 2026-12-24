@@ -3,6 +3,7 @@ use chrono::{DateTime, Utc};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::mpsc;
 use tokio::time::{interval, sleep};
@@ -100,6 +101,7 @@ pub async fn start_folder_watcher(
         queue_service,
         user_watch_manager,
         owner,
+        refusals: Refusals::default(),
     };
 
     match watch_strategy {
@@ -134,6 +136,36 @@ pub struct WatchContext {
     pub user_watch_manager: Option<UserWatchManager>,
     /// Owner of files from the global watch folder.
     pub owner: WatchFolderOwner,
+    pub refusals: Refusals,
+}
+
+/// Why files were not imported, said once for each file: both watchers see
+/// it, and one that failed is tried again at every scan.
+#[derive(Clone, Default)]
+pub struct Refusals(Arc<Mutex<HashMap<PathBuf, String>>>);
+
+impl Refusals {
+    /// Notes the reason for `path`; `false` when it was the last one noted.
+    fn is_new(&self, path: &Path, reason: &str) -> bool {
+        let mut noted = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let before = noted.insert(path.to_path_buf(), reason.to_string());
+        before.as_deref() != Some(reason)
+    }
+
+    fn warn(&self, path: &Path, reason: &str) {
+        if self.is_new(path, reason) {
+            warn!("Watch folder file {:?} not imported: {}", path, reason);
+        }
+    }
+}
+
+/// What became of a file from a watch directory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileOutcome {
+    /// Imported, a duplicate, or not to be imported.
+    Settled,
+    /// Left out because of this entry of the ignored-files list.
+    Ignored(Uuid),
 }
 
 #[derive(Debug, Clone)]
@@ -209,172 +241,195 @@ async fn start_notify_watcher(ctx: WatchContext) -> Result<()> {
     let mut known_files: HashMap<PathBuf, SystemTime> = HashMap::new();
     let mut last_processed: HashMap<PathBuf, Instant> = HashMap::new();
 
-    while let Some(res) = rx.recv().await {
-        match res {
-            Ok(event) => {
-                if !is_relevant_event(&event.kind) {
-                    debug!("Ignoring irrelevant event: {:?}", event.kind);
+    while let Some(first) = rx.recv().await {
+        // Everything that arrived meanwhile is checked together: many files
+        // copied at once do not wait for each other
+        let mut events = vec![first];
+        while let Ok(next) = rx.try_recv() {
+            events.push(next);
+        }
+
+        let mut changed = Vec::new();
+        for path in changed_paths(events) {
+            // Debounce: skip if processed within the watch interval
+            if let Some(&last) = last_processed.get(&path) {
+                let elapsed = last.elapsed();
+                if elapsed < watch_interval {
+                    debug!(
+                        "Debouncing file {:?} (processed {:.1}s ago)",
+                        path,
+                        elapsed.as_secs_f64()
+                    );
                     continue;
                 }
-
-                for path in event.paths {
-                    // Debounce: skip if processed within the watch interval
-                    if let Some(&last) = last_processed.get(&path) {
-                        let elapsed = last.elapsed();
-                        if elapsed < watch_interval {
-                            debug!(
-                                "Debouncing file {:?} (processed {:.1}s ago)",
-                                path,
-                                elapsed.as_secs_f64()
-                            );
-                            continue;
-                        }
-                    }
-
-                    // Mtime dedup: skip if mtime hasn't changed
-                    let current_mtime = tokio::fs::metadata(&path)
-                        .await
-                        .ok()
-                        .and_then(|m| m.modified().ok());
-
-                    if let Some(mtime) = current_mtime {
-                        if known_files.get(&path) == Some(&mtime) {
-                            debug!("Skipping unchanged file {:?} (mtime unchanged)", path);
-                            continue;
-                        }
-                    }
-
-                    let stability_ms = config.effective_file_stability_check_ms();
-                    if is_file_stable(&path, stability_ms).await {
-                        if let Err(e) = process_file(&path, &ctx).await {
-                            error!("Failed to process file {:?}: {}", path, e);
-                        } else {
-                            // Update tracking on successful processing
-                            if let Some(mtime) = current_mtime {
-                                known_files.insert(path.clone(), mtime);
-                            }
-                            last_processed.insert(path, Instant::now());
-                        }
-                    } else {
-                        debug!("File {:?} not stable yet, skipping", path);
-                    }
-                }
             }
-            Err(e) => error!("Watch error: {:?}", e),
+
+            // Mtime dedup: skip if mtime hasn't changed
+            let Some((_, Some(mtime))) = size_and_mtime(&path).await else {
+                continue;
+            };
+            if known_files.get(&path) == Some(&mtime) {
+                debug!("Skipping unchanged file {:?} (mtime unchanged)", path);
+                continue;
+            }
+            changed.push((path, mtime));
+        }
+
+        let stability_ms = config.effective_file_stability_check_ms();
+        for (path, mtime) in stable_files(changed, stability_ms).await {
+            if let Err(e) = process_file(&path, &ctx).await {
+                report_failure(&path, &e, &ctx);
+            } else {
+                // Update tracking on successful processing
+                known_files.insert(path.clone(), mtime);
+                last_processed.insert(path, Instant::now());
+            }
         }
     }
 
     Ok(())
+}
+
+/// The files the events are about, each once.
+fn changed_paths(events: Vec<notify::Result<notify::Event>>) -> HashSet<PathBuf> {
+    let mut paths = HashSet::new();
+    for event in events {
+        match event {
+            Ok(event) if is_relevant_event(&event.kind) => paths.extend(event.paths),
+            Ok(event) => debug!("Ignoring irrelevant event: {:?}", event.kind),
+            Err(e) => error!("Watch error: {:?}", e),
+        }
+    }
+    paths
 }
 
 async fn start_polling_watcher(ctx: WatchContext) -> Result<()> {
     let config = &ctx.config;
     info!("Started polling-based watcher on: {}", config.watch_folder);
 
-    let mut known_files: HashSet<(PathBuf, SystemTime)> = HashSet::new();
+    let mut known_files = KnownFiles::new();
     let mut interval = interval(Duration::from_secs(
         config.effective_watch_interval_seconds(),
     ));
 
-    // Initial scan of global watch directory
-    info!(
-        "Starting initial scan of global watch directory: {}",
-        config.watch_folder
-    );
-    scan_directory(&config.watch_folder, &mut known_files, &ctx).await?;
-
-    // Initial scan of user watch directories if enabled
+    let mut folders = vec![&config.watch_folder];
     if config.enable_per_user_watch {
-        info!(
-            "Starting initial scan of user watch directories: {}",
-            config.user_watch_base_dir
-        );
-        scan_directory(&config.user_watch_base_dir, &mut known_files, &ctx).await?;
+        folders.push(&config.user_watch_base_dir);
     }
-
-    info!(
-        "Initial scan completed. Found {} files to track",
-        known_files.len()
-    );
-
+    let mut first = true;
     loop {
+        // The first tick is immediate
         interval.tick().await;
-
-        // Scan global watch directory
-        if let Err(e) = scan_directory(&config.watch_folder, &mut known_files, &ctx).await {
-            error!("Error during global watch directory scan: {}", e);
-            // Continue polling even if one scan fails
-        }
-
-        // Scan user watch directories if enabled
-        if config.enable_per_user_watch {
-            if let Err(e) =
-                scan_directory(&config.user_watch_base_dir, &mut known_files, &ctx).await
-            {
-                error!("Error during user watch directory scan: {}", e);
+        for folder in &folders {
+            if let Err(e) = scan_directory(folder, &mut known_files, &ctx).await {
+                error!("Error during scan of watch directory {}: {}", folder, e);
                 // Continue polling even if one scan fails
             }
         }
+        if std::mem::take(&mut first) {
+            info!(
+                "Initial scan completed. Found {} files to track",
+                known_files.len()
+            );
+        }
     }
 }
 
-async fn scan_directory(
+/// A file as a scan found it. Changing the file makes it another one.
+type FoundFile = (PathBuf, SystemTime);
+
+/// The files earlier scans are done with. What became of each says whether it
+/// is to be looked at again.
+type KnownFiles = HashMap<FoundFile, FileOutcome>;
+
+/// Imports the files of a watch directory that no earlier scan is done with.
+/// A file that is still being written, or whose import failed, is not noted
+/// in `known_files`, so the next scan takes it up again.
+pub async fn scan_directory(
     watch_folder: &str,
-    known_files: &mut HashSet<(PathBuf, SystemTime)>,
+    known_files: &mut KnownFiles,
     ctx: &WatchContext,
 ) -> Result<()> {
-    let mut current_files: HashSet<(PathBuf, SystemTime)> = HashSet::new();
+    let found = files_in(watch_folder);
+    // Several directories share the notes; each scan settles its own
+    let watch_folder = Path::new(watch_folder);
+    known_files.retain(|file, _| !file.0.starts_with(watch_folder) || found.contains(file));
+    forget_allowed_again(known_files, ctx).await?;
 
-    // Walk directory and collect all files with their modification times
-    for entry in WalkDir::new(watch_folder)
-        .follow_links(true)
-        .into_iter()
-        .filter_map(|e| e.ok())
-    {
-        if entry.file_type().is_file() {
-            let path = entry.path().to_path_buf();
-            debug!("Found file during scan: {:?}", path);
-
-            if let Ok(metadata) = entry.metadata() {
-                if let Ok(modified) = metadata.modified() {
-                    let file_info = (path.clone(), modified);
-                    current_files.insert(file_info.clone());
-
-                    // Check if this is a new file or modified file
-                    if !known_files.contains(&file_info) {
-                        // Wait a bit to ensure file is fully written
-                        let stability_ms = ctx.config.effective_file_stability_check_ms();
-                        if is_file_stable(&path, stability_ms).await {
-                            debug!("Found new/modified file: {:?}", path);
-                            if let Err(e) = process_file(&path, ctx).await {
-                                error!("Failed to process file {:?}: {}", path, e);
-                            }
-                        }
-                    }
-                }
+    let new = found.into_iter().filter(|f| !known_files.contains_key(f));
+    let stability_ms = ctx.config.effective_file_stability_check_ms();
+    for file in stable_files(new.collect(), stability_ms).await {
+        debug!("Found new/modified file: {:?}", file.0);
+        match process_file(&file.0, ctx).await {
+            Ok(outcome) => {
+                known_files.insert(file, outcome);
             }
+            Err(e) => report_failure(&file.0, &e, ctx),
         }
     }
-
-    // Update known files
-    *known_files = current_files;
-
     Ok(())
 }
 
-async fn is_file_stable(path: &Path, stability_check_ms: u64) -> bool {
-    // Check if file size AND modification time are stable (not currently being written)
-    let Some(before) = size_and_mtime(path).await else {
-        // If we can't read metadata, assume it's not stable
-        return false;
+fn report_failure(path: &Path, e: &anyhow::Error, ctx: &WatchContext) {
+    if ctx.refusals.is_new(path, &e.to_string()) {
+        error!("Failed to process file {:?}, trying again: {}", path, e);
+    }
+}
+
+/// All files under `folder` with their modification times.
+fn files_in(folder: &str) -> HashSet<FoundFile> {
+    WalkDir::new(folder)
+        .follow_links(true)
+        .into_iter()
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.file_type().is_file())
+        .filter_map(|entry| {
+            let modified = entry.metadata().ok()?.modified().ok()?;
+            Some((entry.into_path(), modified))
+        })
+        .collect()
+}
+
+/// Forgets the files that were left out because of an entry of the
+/// ignored-files list that is no longer there, so that taking a file off the
+/// list imports it at the next scan.
+async fn forget_allowed_again(known_files: &mut KnownFiles, ctx: &WatchContext) -> Result<()> {
+    let entry = |outcome: &FileOutcome| match outcome {
+        FileOutcome::Ignored(id) => Some(*id),
+        FileOutcome::Settled => None,
     };
+    let entries: Vec<Uuid> = known_files.values().filter_map(entry).collect();
+    if entries.is_empty() {
+        return Ok(());
+    }
+    let listed = crate::db::ignored_files::still_ignored(&ctx.db.pool, &entries).await?;
+    known_files.retain(|_, outcome| entry(outcome).is_none_or(|id| listed.contains(&id)));
+    Ok(())
+}
 
-    // Wait for the configured stability check duration
+/// The files that nobody is writing to: neither size nor modification time
+/// changes during the check, which is one wait for all of them together.
+async fn stable_files(files: Vec<FoundFile>, stability_check_ms: u64) -> Vec<FoundFile> {
+    let mut before = Vec::with_capacity(files.len());
+    for file in files {
+        if let Some(state) = size_and_mtime(&file.0).await {
+            before.push((file, state));
+        }
+    }
+    if before.is_empty() {
+        return Vec::new();
+    }
     sleep(Duration::from_millis(stability_check_ms)).await;
-
-    size_and_mtime(path)
-        .await
-        .is_some_and(|after| is_unchanged(before, after))
+    let mut stable = Vec::with_capacity(before.len());
+    for (file, state) in before {
+        let after = size_and_mtime(&file.0).await;
+        if after.is_some_and(|after| is_unchanged(state, after)) {
+            stable.push(file);
+        } else {
+            debug!("File {:?} not stable yet, skipping", file.0);
+        }
+    }
+    stable
 }
 
 async fn size_and_mtime(path: &Path) -> Option<(u64, Option<SystemTime>)> {
@@ -400,10 +455,10 @@ fn is_relevant_event(kind: &EventKind) -> bool {
 
 /// Ingest one file from a watch directory and queue it for OCR. Files that
 /// should not be ingested (hidden, disallowed type, too large, no owner,
-/// ...) are skipped with `Ok(())`.
-pub async fn process_file(path: &std::path::Path, ctx: &WatchContext) -> Result<()> {
+/// ...) are skipped and settled; an error means the file is worth another try.
+pub async fn process_file(path: &std::path::Path, ctx: &WatchContext) -> Result<FileOutcome> {
     if !path.is_file() {
-        return Ok(());
+        return Ok(FileOutcome::Settled);
     }
 
     let filename = path
@@ -413,7 +468,7 @@ pub async fn process_file(path: &std::path::Path, ctx: &WatchContext) -> Result<
         .to_string();
 
     if !is_eligible_before_read(path, &filename, ctx).await {
-        return Ok(());
+        return Ok(FileOutcome::Settled);
     }
 
     info!(
@@ -422,24 +477,28 @@ pub async fn process_file(path: &std::path::Path, ctx: &WatchContext) -> Result<
     );
 
     let file_data = tokio::fs::read(path).await?;
-    let Some(mime_type) = extractable_mime_type(&filename, &file_data) else {
-        return Ok(());
+    let mime_type = match extractable_mime_type(&filename, &file_data) {
+        Ok(mime_type) => mime_type,
+        Err(reason) => {
+            ctx.refusals.warn(path, &reason);
+            return Ok(FileOutcome::Settled);
+        }
     };
 
     let Some(target_user_id) = file_owner(path, &filename, ctx).await? else {
-        warn!("Skipping watch folder file {} - it has no owner", filename);
-        return Ok(());
+        ctx.refusals.warn(path, "it has no owner");
+        return Ok(FileOutcome::Settled);
     };
 
     // Validate PDF files before processing
     if mime_type == "application/pdf" && !is_valid_pdf(&file_data) {
-        warn!(
-            "Skipping invalid PDF file: {} (size: {} bytes, header: {:?})",
-            filename,
+        let reason = format!(
+            "not a valid PDF (size: {} bytes, header: {:?})",
             file_data.len(),
             header_preview(&file_data)
         );
-        return Ok(());
+        ctx.refusals.warn(path, &reason);
+        return Ok(FileOutcome::Settled);
     }
 
     ingest_and_queue(path, file_data, target_user_id, ctx).await
@@ -460,7 +519,8 @@ async fn is_eligible_before_read(path: &Path, filename: &str, ctx: &WatchContext
         .file_service
         .is_allowed_file_type(filename, &config.allowed_file_types)
     {
-        debug!("Skipping file with disallowed type: {}", filename);
+        ctx.refusals
+            .warn(path, "its type is not in ALLOWED_FILE_TYPES");
         return false;
     }
 
@@ -511,24 +571,16 @@ async fn is_past_max_age(path: &Path, filename: &str, config: &Config) -> bool {
     true
 }
 
-/// The file's MIME type, when its size and type let it be ingested; `None`
-/// (with the reason logged) for empty, oversized or non-extractable files.
-fn extractable_mime_type(filename: &str, file_data: &[u8]) -> Option<String> {
+/// The file's MIME type, when its size and type let it be ingested, or why
+/// they do not.
+fn extractable_mime_type(filename: &str, file_data: &[u8]) -> Result<String, String> {
     let file_size = file_data.len() as i64;
     match size_skip(file_size) {
         // Skip very large files (> 500MB by default)
         Some(SizeSkip::TooLarge) => {
-            warn!(
-                "Skipping large file: {} ({} MB)",
-                filename,
-                file_size / 1024 / 1024
-            );
-            return None;
+            return Err(format!("too large ({} MB)", file_size / 1024 / 1024));
         }
-        Some(SizeSkip::Empty) => {
-            debug!("Skipping empty file: {}", filename);
-            return None;
-        }
+        Some(SizeSkip::Empty) => return Err("it is empty".to_string()),
         None => {}
     }
 
@@ -537,14 +589,11 @@ fn extractable_mime_type(filename: &str, file_data: &[u8]) -> Option<String> {
         .to_string();
 
     // Check if file can have text extracted (OCR or Office document text extraction)
-    if !is_text_extractable_file(&mime_type) {
-        debug!(
-            "Skipping non-text-extractable file: {} ({})",
-            filename, mime_type
-        );
-        return None;
+    if is_text_extractable_file(&mime_type) {
+        Ok(mime_type)
+    } else {
+        Err(format!("no text can be read from its type ({mime_type})"))
     }
-    Some(mime_type)
 }
 
 /// Ingest the file for `target_user_id` and queue a newly created document
@@ -554,7 +603,7 @@ async fn ingest_and_queue(
     file_data: Vec<u8>,
     target_user_id: Uuid,
     ctx: &WatchContext,
-) -> Result<()> {
+) -> Result<FileOutcome> {
     // Extract basic file info first
     let mut file_info = extract_file_info_from_path(path).await?;
 
@@ -585,24 +634,32 @@ async fn ingest_and_queue(
         .await
         .map_err(|e| anyhow::anyhow!(e))?;
 
-    handle_ingestion_result(result, &file_info, ctx).await
+    handle_ingestion_result(path, result, &file_info, ctx).await
 }
 
 /// Log what ingestion did with the file and queue a new document for OCR.
 async fn handle_ingestion_result(
+    path: &Path,
     result: IngestionResult,
     file_info: &FileIngestionInfo,
     ctx: &WatchContext,
-) -> Result<()> {
-    if let IngestionResult::Created(doc) = &result {
-        return queue_new_document(doc.id, file_info, ctx).await;
+) -> Result<FileOutcome> {
+    match &result {
+        IngestionResult::Created(doc) => queue_new_document(doc.id, file_info, ctx).await?,
+        IngestionResult::Ignored { ignored_file_id } => {
+            let reason = "a document with this content was deleted; to have it again, upload the \
+                          file or take it off the ignored-files list";
+            ctx.refusals.warn(path, reason);
+            return Ok(FileOutcome::Ignored(*ignored_file_id));
+        }
+        _ => {}
     }
     match not_created_log(&result, &file_info.name) {
         Some((Level::DEBUG, message)) => debug!("{}", message),
         Some((_, message)) => info!("{}", message),
         None => {}
     }
-    Ok(())
+    Ok(FileOutcome::Settled)
 }
 
 /// Queue a newly created document for OCR, prioritised by size and type.
@@ -631,11 +688,12 @@ async fn queue_new_document(
     Ok(())
 }
 
-/// What to log, and at which level, when ingestion created no new document
-/// for `filename` (nothing is queued for OCR). `None` for a created one.
+/// What to log, and at which level, when the content of `filename` is there
+/// already (nothing is queued for OCR). `None` for a created document and for
+/// a file on the ignored-files list, which is a refusal.
 fn not_created_log(result: &IngestionResult, filename: &str) -> Option<(Level, String)> {
     let line = match result {
-        IngestionResult::Created(_) => return None,
+        IngestionResult::Created(_) | IngestionResult::Ignored { .. } => return None,
         IngestionResult::Skipped {
             existing_document_id,
             reason,
@@ -660,13 +718,6 @@ fn not_created_log(result: &IngestionResult, filename: &str) -> Option<(Level, S
             format!(
                 "Tracked watch folder file {} as duplicate of existing document: {}",
                 filename, existing_document_id
-            ),
-        ),
-        IngestionResult::Ignored { ignored_file_id } => (
-            Level::INFO,
-            format!(
-                "Skipped watch folder file {}: on the ignored-files list ({})",
-                filename, ignored_file_id
             ),
         ),
     };
@@ -839,6 +890,50 @@ mod tests {
     }
 
     #[test]
+    fn a_refusal_is_said_once_for_each_file_and_reason() {
+        let refusals = Refusals::default();
+        assert!(refusals.is_new(Path::new("/watch/a.zip"), "its type"));
+        assert!(!refusals.clone().is_new(Path::new("/watch/a.zip"), "its type"));
+        assert!(refusals.is_new(Path::new("/watch/b.zip"), "its type"));
+        assert!(refusals.is_new(Path::new("/watch/a.zip"), "its size"));
+    }
+
+    /// One wait for all: a file each second used to delay a full folder.
+    #[tokio::test]
+    async fn many_files_are_checked_in_one_wait() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut files = Vec::new();
+        for n in 0..30 {
+            let path = dir.path().join(format!("{n}.txt"));
+            std::fs::write(&path, "text").unwrap();
+            files.push((path, SystemTime::UNIX_EPOCH));
+        }
+        let growing = files[7].0.clone();
+        let started = Instant::now();
+        let writing = async {
+            sleep(Duration::from_millis(100)).await;
+            std::fs::write(&growing, "more text").unwrap();
+        };
+        let (stable, ()) = tokio::join!(stable_files(files, 300), writing);
+        assert!(started.elapsed() < Duration::from_secs(3));
+        assert_eq!(stable.len(), 29);
+        assert!(!stable.iter().any(|(path, _)| *path == growing));
+    }
+
+    #[test]
+    fn a_file_with_several_events_is_looked_at_once() {
+        let event = |kind, path: &str| Ok(notify::Event::new(kind).add_path(path.into()));
+        let paths = changed_paths(vec![
+            event(EventKind::Create(CreateKind::File), "/watch/a.pdf"),
+            event(EventKind::Modify(ModifyKind::Any), "/watch/a.pdf"),
+            event(EventKind::Access(AccessKind::Read), "/watch/read.pdf"),
+            event(EventKind::Create(CreateKind::File), "/watch/b.pdf"),
+        ]);
+        let expected = ["/watch/a.pdf", "/watch/b.pdf"].map(PathBuf::from);
+        assert_eq!(paths, HashSet::from(expected));
+    }
+
+    #[test]
     fn created_documents_are_queued_not_logged_as_skipped() {
         let doc = crate::test_utils::document_helpers::create_test_document(Uuid::new_v4());
         assert_eq!(
@@ -864,7 +959,7 @@ mod tests {
     }
 
     #[test]
-    fn existing_tracked_and_ignored_files_log_at_info() {
+    fn existing_and_tracked_files_log_at_info() {
         let doc = crate::test_utils::document_helpers::create_test_document(Uuid::new_v4());
         let doc_id = doc.id;
         let id = Uuid::new_v4();
@@ -878,12 +973,6 @@ mod tests {
                     existing_document_id: id,
                 },
                 format!("Tracked watch folder file a.pdf as duplicate of existing document: {id}"),
-            ),
-            (
-                IngestionResult::Ignored {
-                    ignored_file_id: id,
-                },
-                format!("Skipped watch folder file a.pdf: on the ignored-files list ({id})"),
             ),
         ];
         for (result, message) in cases {

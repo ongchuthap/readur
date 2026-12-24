@@ -124,7 +124,9 @@ pub(crate) fn is_text_extractable_file(mime_type: &str) -> bool {
             // OCR-able files
             "application/pdf" |
         "image/png" | "image/jpeg" | "image/jpg" |
-        "image/tiff" | "image/bmp" | "image/gif" |
+        "image/tiff" | "image/bmp" | "image/gif" | "image/webp" |
+        // Photos of phones, converted before they are read
+        "image/heic" | "image/heif" |
         // Office document formats
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document" | // DOCX
         "application/msword" |                                                      // DOC
@@ -310,6 +312,9 @@ mod tests {
             "image/png",
             "image/jpeg",
             "image/tiff",
+            "image/webp",
+            "image/heic",
+            "image/heif",
             "text/plain",
             "text/markdown",
             "text/csv",
@@ -320,7 +325,7 @@ mod tests {
         ] {
             assert!(is_text_extractable_file(mime), "{mime}");
         }
-        for mime in ["application/octet-stream", "video/mp4", "image/webp"] {
+        for mime in ["application/octet-stream", "video/mp4", "image/svg+xml"] {
             assert!(!is_text_extractable_file(mime), "{mime}");
         }
     }

@@ -68,9 +68,9 @@ pub enum IngestionResult {
     /// Document was tracked as duplicate (for WebDAV)
     TrackedAsDuplicate { existing_document_id: Uuid },
     /// Nothing was stored: the user deleted a document with this content
-    /// that a source sync had imported, which put it on their ignored-files
-    /// list (`ignored_files`). Only automatic ingestion is checked; uploads
-    /// (`USER_UPLOAD_SOURCE_TYPE`) always go through.
+    /// that a source sync or the watch folder had imported, which put it on
+    /// their ignored-files list (`ignored_files`). Only automatic ingestion is
+    /// checked; uploads (`USER_UPLOAD_SOURCE_TYPE`) always go through.
     Ignored { ignored_file_id: Uuid },
 }
 

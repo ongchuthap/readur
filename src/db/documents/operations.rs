@@ -30,10 +30,11 @@ impl Database {
     /// Returns `(deleted, not deleted)` ids; an id is not deleted when it does
     /// not exist or the caller cannot see it.
     ///
-    /// A deleted document that a source sync imported is put on its owner's
-    /// ignored-files list in the same statement, so the next sync does not
-    /// import the file again (see `DocumentIngestionService::ingest_document`).
-    /// Taking it off the list lets the next sync import it. Internal clean-up
+    /// A deleted document that a source sync or the watch folder imported is
+    /// put on its owner's ignored-files list in the same statement, so the next
+    /// sync or scan does not import the file again (see
+    /// `DocumentIngestionService::ingest_document`). Taking it off the list
+    /// lets the next one import it. Internal clean-up
     /// of a half-created document uses `delete_document`, which records
     /// nothing.
     pub async fn bulk_delete_documents(
@@ -55,7 +56,7 @@ impl Database {
         apply_role_based_filter(&mut query, user_id, user_role);
         query.push(
             r#" RETURNING id, user_id, filename, original_filename, file_path, file_size,
-                          mime_type, file_hash, source_id, source_path
+                          mime_type, file_hash, source_id, source_path, source_type
             ),
             ignored AS (
                 INSERT INTO ignored_files (
@@ -64,14 +65,15 @@ impl Database {
                 )
                 SELECT d.file_hash, LEFT(d.filename, 500), LEFT(d.original_filename, 500),
                        d.file_path, d.file_size, LEFT(d.mime_type, 255),
-                       s.source_type, d.source_path, d.source_id::text, d.user_id, "#,
+                       COALESCE(s.source_type, d.source_type), d.source_path, d.source_id::text, d.user_id, "#,
         );
         query.push_bind(reason.for_db());
         query.push(
             r#"
                 FROM deleted d
-                JOIN sources s ON s.id = d.source_id
+                LEFT JOIN sources s ON s.id = d.source_id
                 WHERE d.file_hash IS NOT NULL
+                  AND (s.id IS NOT NULL OR d.source_type = 'watch_folder')
             )
             SELECT id FROM deleted"#,
         );

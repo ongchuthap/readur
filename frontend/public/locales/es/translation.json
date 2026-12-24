@@ -2127,6 +2127,8 @@
       "uploaded": "Subida",
       "sourceLocalFolder": "Carpeta local",
       "sourceBatch": "Importación por lotes",
+      "sourceSync": "Conexión",
+      "sourceWatch": "Carpeta vigilada",
       "label": "Resumen del documento",
       "progress": "Progreso del OCR",
       "labels": "Etiquetas",
@@ -2766,6 +2768,11 @@
       "health": "Comprobar estado",
       "healthFailed": "No se pudo iniciar la comprobación de estado",
       "healthLabel": "Estado",
+      "healthState": {
+        "healthy": "Correcto",
+        "warning": "Requiere atención",
+        "critical": "No funciona"
+      },
       "healthStarted": "Comprobación de estado iniciada",
       "ignored": "Archivos ignorados",
       "interval": "Intervalo",

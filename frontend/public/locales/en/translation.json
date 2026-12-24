@@ -2127,6 +2127,8 @@
       "uploaded": "Upload",
       "sourceLocalFolder": "Local folder",
       "sourceBatch": "Batch import",
+      "sourceSync": "Connection",
+      "sourceWatch": "Watch folder",
       "label": "Document summary",
       "progress": "OCR progress",
       "labels": "Labels",
@@ -2766,6 +2768,11 @@
       "health": "Check health",
       "healthFailed": "Could not start the health check",
       "healthLabel": "Health",
+      "healthState": {
+        "healthy": "Healthy",
+        "warning": "Needs attention",
+        "critical": "Not working"
+      },
       "healthStarted": "Health check started",
       "ignored": "Ignored files",
       "interval": "Interval",

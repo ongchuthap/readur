@@ -39,7 +39,7 @@ pub async fn test_connection(config: &EmailSourceConfig) -> EmailConnectionTest 
         }
         None => EmailConnectionTest {
             success: true,
-            message: format!("Connected. The mailbox has {} folders", folders.len()),
+            message: format!("Connected. Folders in the mailbox: {}", folders.len()),
             code: None,
             folders,
         },

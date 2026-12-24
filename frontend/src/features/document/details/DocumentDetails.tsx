@@ -5,7 +5,7 @@ import { copyText } from '../../../lib/copyText';
 import { Button, IconButton, StatusMark, useToast } from '../../../ui';
 import { ContentCopy, History } from '../../../ui/icons';
 import { humanizeFailureReason } from '../../../lib/failureReason';
-import { formatBytes, formatDateTime, formatNumber, ocrState } from '../format';
+import { formatBytes, formatDateTime, formatNumber, ocrState, sourceLabel } from '../format';
 import type { RetryInfo } from '../hooks/useRetryHistory';
 import { ActivityList } from './ActivityList';
 import { MetadataDisplay } from './MetadataDisplay';
@@ -105,7 +105,7 @@ export function DocumentDetails({
 
       {doc.source_type || doc.source_path || doc.source_id || doc.original_created_at || doc.original_modified_at ? (
         <Group title={t('document.details.source', 'Source')}>
-          {doc.source_type ? <Field label={t('document.details.sourceType', 'Type')}>{doc.source_type.replace(/_/g, ' ')}</Field> : null}
+          {doc.source_type ? <Field label={t('document.details.sourceType', 'Type')}>{sourceLabel(doc.source_type, (key, fallback) => t(key, fallback))}</Field> : null}
           {doc.source_path ? <Field label={t('document.details.sourcePath', 'Path')}>{doc.source_path}</Field> : null}
           {doc.source_id ? <Field label={t('document.details.sourceId', 'Source ID')} mono>{doc.source_id}</Field> : null}
           {doc.original_created_at ? (

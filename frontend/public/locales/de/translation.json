@@ -2127,6 +2127,8 @@
       "uploaded": "Upload",
       "sourceLocalFolder": "Lokaler Ordner",
       "sourceBatch": "Stapelimport",
+      "sourceSync": "Verbindung",
+      "sourceWatch": "Überwachter Ordner",
       "label": "Dokumentübersicht",
       "progress": "OCR-Fortschritt",
       "labels": "Labels",
@@ -2766,6 +2768,11 @@
       "health": "Zustand prüfen",
       "healthFailed": "Die Zustandsprüfung konnte nicht gestartet werden",
       "healthLabel": "Zustand",
+      "healthState": {
+        "healthy": "In Ordnung",
+        "warning": "Braucht Aufmerksamkeit",
+        "critical": "Funktioniert nicht"
+      },
       "healthStarted": "Zustandsprüfung gestartet",
       "ignored": "Ignorierte Dateien",
       "interval": "Intervall",

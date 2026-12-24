@@ -16,6 +16,9 @@ export interface MetadataDisplayProps {
  */
 const UNRELIABLE = new Set(['page_count']);
 
+/** The document tells these itself, right above. */
+const TOLD_ELSEWHERE = new Set(['source_path']);
+
 const DATE_HINTS = ['date', 'time', 'created', 'modified'];
 
 const ACRONYMS = new Set(['pdf', 'id', 'url', 'exif', 'gps', 'dpi', 'iso', 'ocr', 'mime']);
@@ -76,7 +79,9 @@ function MetadataValue({ name, value }: { name: string; value: unknown }): React
 export function MetadataDisplay({ metadata, title, compact = false }: MetadataDisplayProps) {
   const { t } = useTranslation();
   if (!metadata || typeof metadata !== 'object') return null;
-  const entries = Object.entries(metadata as Record<string, unknown>).filter(([key]) => !UNRELIABLE.has(key));
+  const entries = Object.entries(metadata as Record<string, unknown>).filter(
+    ([key]) => !UNRELIABLE.has(key) && !TOLD_ELSEWHERE.has(key),
+  );
   if (entries.length === 0) return null;
   const heading = title ?? t('document.details.sourceMetadata', 'Source metadata');
 

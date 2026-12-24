@@ -2127,6 +2127,8 @@
       "uploaded": "Import",
       "sourceLocalFolder": "Dossier local",
       "sourceBatch": "Import par lot",
+      "sourceSync": "Connexion",
+      "sourceWatch": "Dossier surveillé",
       "label": "Résumé du document",
       "progress": "Progression de l’OCR",
       "labels": "Étiquettes",
@@ -2766,6 +2768,11 @@
       "health": "Vérifier l’état",
       "healthFailed": "Impossible de lancer la vérification de l’état",
       "healthLabel": "État",
+      "healthState": {
+        "healthy": "En bon état",
+        "warning": "À surveiller",
+        "critical": "Ne fonctionne pas"
+      },
       "healthStarted": "Vérification de l’état lancée",
       "ignored": "Fichiers ignorés",
       "interval": "Intervalle",

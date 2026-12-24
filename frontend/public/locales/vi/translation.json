@@ -2127,6 +2127,8 @@
       "uploaded": "Tải lên",
       "sourceLocalFolder": "Thư mục trên máy chủ",
       "sourceBatch": "Nhập hàng loạt",
+      "sourceSync": "Kết nối",
+      "sourceWatch": "Thư mục theo dõi",
       "label": "Tóm tắt tài liệu",
       "progress": "Tiến độ OCR",
       "labels": "Nhãn",
@@ -2765,6 +2767,11 @@
       "health": "Kiểm tra tình trạng",
       "healthFailed": "Không bắt đầu kiểm tra tình trạng được",
       "healthLabel": "Tình trạng",
+      "healthState": {
+        "healthy": "Tốt",
+        "warning": "Cần xem lại",
+        "critical": "Không hoạt động"
+      },
       "healthStarted": "Đã bắt đầu kiểm tra tình trạng",
       "ignored": "Tệp bỏ qua",
       "interval": "Chu kỳ",

@@ -71,6 +71,13 @@ describe('LanguageSelector Component', () => {
       });
     });
 
+    test('takes the same room while loading, so that nothing below it moves', () => {
+      renderLanguageSelector({ selectedLanguages: ['eng'] });
+      expect(screen.getByRole('status')).toHaveTextContent('Loading languages...');
+      expect(screen.getByRole('list', { name: 'Selected languages' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Add more languages/ })).toBeDisabled();
+    });
+
     test('should show loading state initially', async () => {
       renderLanguageSelector();
       expect(screen.getByText('Loading languages...')).toBeInTheDocument();

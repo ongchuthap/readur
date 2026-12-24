@@ -141,14 +141,20 @@ test.describe('Document Management', () => {
     await helpers.useLibraryView('table');
     await expect(helpers.documentRows()).toHaveCount(2);
 
+    // Which way it sorts first is up to the page, but the rows follow the arrow in the heading.
     const size = helpers.documentsGrid().getByRole('columnheader', { name: 'Size' });
-    await size.click();
-    await expect(page).toHaveURL(/sort=file_size/);
-    const firstAfterOne = await helpers.documentRows().first().getByRole('rowheader').innerText();
-    await size.click();
-    await expect(page).toHaveURL(/sort=file_size/);
-    await expect(helpers.documentRows().first().getByRole('rowheader')).not.toHaveText(firstAfterOne);
-    await expect(size).toHaveAttribute('aria-sort', /ascending|descending/);
+    const first = helpers.documentRows().first().getByRole('rowheader');
+    const seen: (string | null)[] = [];
+    for (let click = 0; click < 2; click++) {
+      const before = seen.at(-1) ?? 'none';
+      await size.click();
+      await expect(page).toHaveURL(/sort=file_size/);
+      await expect(size).toHaveAttribute('aria-sort', /ascending|descending/);
+      await expect(size).not.toHaveAttribute('aria-sort', before);
+      const way = await size.getAttribute('aria-sort');
+      seen.push(way);
+      await expect(first).toHaveText(way === 'descending' ? 'big.txt' : 'test1.png');
+    }
   });
 
   test('should display OCR status', async ({ dynamicUserPage: page }) => {

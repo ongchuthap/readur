@@ -89,16 +89,6 @@ function LanguageSelector({
 
   const nameOf = (code: string) => availableLanguages.find((l) => l.code === code)?.name || code;
 
-  if (loading) {
-    return (
-      <div className={className} role="status">
-        <span className={styles.meta}>
-          {t('settings.languageSelector.loading', 'Loading languages...')}
-        </span>
-      </div>
-    );
-  }
-
   if (error) {
     return (
       <div className={className}>
@@ -113,6 +103,12 @@ function LanguageSelector({
 
   return (
     <div className={`${styles.root} ${className}`.trim()}>
+      {/* The same room is taken while loading, or what is below would move from under the pointer. */}
+      {loading ? (
+        <span role="status" className="visually-hidden">
+          {t('settings.languageSelector.loading', 'Loading languages...')}
+        </span>
+      ) : null}
       <p className={styles.heading}>
         {selectedLanguages.length > 0
           ? `${title} (${selectedLanguages.length}/${maxLanguages})`
@@ -163,6 +159,7 @@ function LanguageSelector({
           className={styles.trigger}
           aria-expanded={isOpen}
           aria-controls={panelId}
+          isDisabled={loading}
           onPress={() => setIsOpen((o) => !o)}
         >
           {selectedLanguages.length === 0

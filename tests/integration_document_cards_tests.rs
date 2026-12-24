@@ -89,6 +89,8 @@ async fn the_page_goes_with_its_document() {
     library
         .ok("DELETE", &format!("/api/documents/{id}"), Value::Null)
         .await;
+    assert!(kept.exists(), "it can still be restored");
+    library.ok("DELETE", "/api/trash", Value::Null).await;
     assert!(!kept.exists());
 }
 

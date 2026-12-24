@@ -5,6 +5,7 @@ import { Button, Dialog, useToast } from '../../ui';
 import { DeleteDocumentDialog } from '../document/DocumentDialogs';
 import { notifyDocumentsChanged } from '../document/drawer/DocumentDrawerContext';
 import { DocumentViewer } from '../document/reading/DocumentViewer';
+import { useDeletedToast, useTrashSummary } from '../trash';
 import { addedAt, facts } from './facts';
 import styles from './Likeness.module.css';
 
@@ -44,6 +45,8 @@ function Compare({
 }: ComparePairDialogProps & { pair: readonly [DocumentBrief, DocumentBrief] }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
+  const sayDeleted = useDeletedToast();
+  const trash = useTrashSummary();
   const [saving, setSaving] = useState<PairDecision | null>(null);
   const [same, setSame] = useState(false);
   const [toDelete, setToDelete] = useState<DocumentBrief | null>(null);
@@ -76,7 +79,7 @@ function Compare({
     setDeleting(true);
     try {
       await documentService.delete(document.id);
-      toast.show({ title: t('document.toast.deleted', 'Document deleted'), tone: 'success' });
+      sayDeleted({ title: t('document.toast.deleted', 'Document deleted'), ids: [document.id], inTrash: trash?.keepDays !== 0 });
       notifyDocumentsChanged({ deleted: [document.id] });
       close();
       onDeleted?.(document.id);

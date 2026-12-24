@@ -16,6 +16,9 @@ vi.mock('../../../services/api', () => ({
   photoService: {},
   apiErrorMessage: () => null,
 }));
+vi.mock('../../../services/api/trash', () => ({
+  trashService: { list: () => Promise.resolve({ data: { documents: [], total: 0, total_size: 0, keep_days: 30 } }) },
+}));
 vi.mock('../../document/reading/DocumentViewer', () => ({
   DocumentViewer: ({ filename }: { filename: string }) => <div>file of {filename}</div>,
 }));
@@ -62,7 +65,7 @@ describe('pairs that may be one paper', () => {
     expect(documents.delete).not.toHaveBeenCalled();
   });
 
-  test('one of the same is deleted only after it was confirmed', async () => {
+  test('one of the same is deleted only after it was confirmed, and can come back', async () => {
     service.pairs.mockReturnValue(answer({ pairs: [PAIR], total: 1, pending: 0 }));
     show(<NearDuplicatesList />);
     await userEvent.click(await screen.findByRole('button', { name: /^Compare scan/ }));
@@ -73,6 +76,7 @@ describe('pairs that may be one paper', () => {
     expect(documents.delete).not.toHaveBeenCalled();
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
     expect(documents.delete).toHaveBeenCalledWith('copy');
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 

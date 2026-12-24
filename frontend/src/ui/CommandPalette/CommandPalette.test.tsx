@@ -102,16 +102,23 @@ describe('CommandPalette', () => {
   it('hides results from an earlier query while the new one is searched', async () => {
     const onSelect = vi.fn();
     const user = userEvent.setup();
-    render(<Harness sources={makeSources(onSelect).sources} />);
+    const { sources, searchDocs, searchLabels } = makeSources(onSelect);
+    render(<Harness sources={sources} />);
     await openPalette(user);
     await user.keyboard('invoice');
     await screen.findByRole('menuitem', { name: 'Invoice March' });
+    // The next answers wait until everything before them was looked at.
+    let answer = () => {};
+    const asked = new Promise<void>((resolve) => (answer = resolve));
+    searchDocs.mockImplementation(async () => asked.then(() => []));
+    searchLabels.mockImplementation(async () => asked.then(() => [{ id: 'l1', title: 'Invoices', onSelect: () => onSelect('l1') }]));
     await user.keyboard('x');
     expect(screen.queryByRole('menuitem', { name: 'Invoice March' })).not.toBeInTheDocument();
     expect(screen.getByText('Searching…', { selector: 'p' })).toBeInTheDocument();
     await user.keyboard('{Enter}');
     expect(onSelect).not.toHaveBeenCalled();
     // Once the new query resolves, only its results are shown.
+    answer();
     expect(await screen.findByRole('menuitem', { name: 'Invoices' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Invoice March' })).not.toBeInTheDocument();
   });

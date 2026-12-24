@@ -57,6 +57,10 @@ const READ_BY_OTHER_SOFTWARE: &[(&str, &str)] = &[
     ),
     ("OLLAMA_HOST", "Ollama, for the address it listens on"),
     ("TZ", "the operating system, for the time zone"),
+    (
+        "SSL_CERT_FILE",
+        "OpenSSL and rustls-native-certs, for the CA certificates to trust",
+    ),
 ];
 
 /// Variables the server reads that are not settings for users: test harness switches and

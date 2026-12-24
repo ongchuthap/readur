@@ -28,6 +28,9 @@ pub struct SecurityConfig {
     /// Link an OIDC identity to an existing local account with the same
     /// verified email (`OIDC_LINK_EXISTING_BY_EMAIL`).
     pub oidc_link_existing_by_email: bool,
+    /// What the passwords of e-mail sources are encrypted with (`SOURCE_SECRETS_KEY`). Without
+    /// it a generated key is kept in the database.
+    pub source_secrets_key: Option<String>,
 }
 
 impl Default for SecurityConfig {
@@ -41,6 +44,7 @@ impl Default for SecurityConfig {
             cors_allowed_origins: Vec::new(),
             metrics_token: None,
             oidc_link_existing_by_email: false,
+            source_secrets_key: None,
         }
     }
 }
@@ -64,6 +68,10 @@ impl std::fmt::Debug for SecurityConfig {
             .field(
                 "oidc_link_existing_by_email",
                 &self.oidc_link_existing_by_email,
+            )
+            .field(
+                "source_secrets_key",
+                &self.source_secrets_key.as_ref().map(|_| "***"),
             )
             .finish()
     }
@@ -148,6 +156,26 @@ impl SecurityConfig {
             defaults.oidc_link_existing_by_email,
         )?;
 
+        let source_secrets_key = env::var("SOURCE_SECRETS_KEY")
+            .ok()
+            .filter(|key| !key.trim().is_empty());
+        if source_secrets_key
+            .as_ref()
+            .is_some_and(|key| key.len() < 32)
+        {
+            return Err(anyhow::anyhow!(
+                "SOURCE_SECRETS_KEY must be at least 32 characters"
+            ));
+        }
+        println!(
+            "🔐 SOURCE_SECRETS_KEY: {}",
+            if source_secrets_key.is_some() {
+                "configured"
+            } else {
+                "not set (a generated key is kept in the database)"
+            }
+        );
+
         Ok(Self {
             allow_registration,
             registration_requires_approval: true,
@@ -157,6 +185,7 @@ impl SecurityConfig {
             cors_allowed_origins,
             metrics_token,
             oidc_link_existing_by_email,
+            source_secrets_key,
         })
     }
 }

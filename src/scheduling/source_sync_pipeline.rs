@@ -41,11 +41,17 @@ pub struct PipelineRun<'a> {
 #[derive(Clone)]
 struct FileContext {
     state: Arc<AppState>,
-    user_id: Uuid,
-    source_id: Uuid,
-    enable_background_ocr: bool,
+    target: IngestTarget,
     semaphore: Arc<Semaphore>,
     cancellation_token: CancellationToken,
+}
+
+/// Whose document a file becomes, and what happens to it then.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct IngestTarget {
+    pub user_id: Uuid,
+    pub source_id: Uuid,
+    pub enable_background_ocr: bool,
 }
 
 impl SourceSyncService {
@@ -191,9 +197,11 @@ impl SourceSyncService {
 
         let file_context = FileContext {
             state: self.state.clone(),
-            user_id,
-            source_id,
-            enable_background_ocr,
+            target: IngestTarget {
+                user_id,
+                source_id,
+                enable_background_ocr,
+            },
             semaphore: Arc::new(Semaphore::new(CONCURRENT_FILES)),
             cancellation_token: cancellation_token.clone(),
         };
@@ -292,9 +300,7 @@ impl SourceSyncService {
     {
         let FileContext {
             state,
-            user_id,
-            source_id,
-            enable_background_ocr,
+            target,
             semaphore,
             cancellation_token,
         } = context;
@@ -320,7 +326,7 @@ impl SourceSyncService {
         // value falls through to the download and content check.
         match state
             .db
-            .find_synced_document(user_id, source_id, &file_info.relative_path)
+            .find_synced_document(target.user_id, target.source_id, &file_info.relative_path)
             .await
         {
             Ok(Some(stored)) if stored.matches(file_info.size, file_info.last_modified) => {
@@ -363,6 +369,22 @@ impl SourceSyncService {
             ));
         }
 
+        Self::ingest_file(&state, target, file_info, file_data).await
+    }
+
+    /// Stores a file that is complete and queues it for OCR, unless the user already has it or
+    /// has ignored it.
+    pub(super) async fn ingest_file(
+        state: &AppState,
+        target: IngestTarget,
+        file_info: &FileIngestionInfo,
+        file_data: Vec<u8>,
+    ) -> Result<FileOutcome> {
+        let IngestTarget {
+            user_id,
+            source_id,
+            enable_background_ocr,
+        } = target;
         // Use the unified ingestion service for consistent deduplication
         let file_service = (*state.file_service).clone();
         let ingestion_service = DocumentIngestionService::new(state.db.clone(), file_service);
@@ -379,73 +401,66 @@ impl SourceSyncService {
             .await
             .map_err(|e| anyhow!("Document ingestion failed for {}: {}", file_info.name, e))?;
 
-        let (document, should_queue_ocr) = match result {
-            IngestionResult::Created(doc) => {
-                debug!("Created new document for {}: {}", file_info.name, doc.id);
-                (doc, true) // New document - queue for OCR
-            }
-            IngestionResult::Skipped {
-                existing_document_id,
-                reason,
-            } => {
-                info!(
-                    "Skipped duplicate file {}: {} (existing: {})",
-                    file_info.name, reason, existing_document_id
-                );
-                return Ok(FileOutcome::Skipped);
-            }
-            // Produced when another writer stored the same content first:
-            // nothing new was ingested by this run.
-            IngestionResult::ExistingDocument(doc) => {
-                debug!("Found existing document for {}: {}", file_info.name, doc.id);
-                return Ok(FileOutcome::Skipped);
-            }
-            IngestionResult::TrackedAsDuplicate {
-                existing_document_id,
-            } => {
-                info!(
-                    "Tracked {} as duplicate of existing document: {}",
-                    file_info.name, existing_document_id
-                );
-                return Ok(FileOutcome::Skipped);
-            }
-            IngestionResult::Ignored { ignored_file_id } => {
-                info!(
-                    "Skipped {}: on the ignored-files list ({})",
-                    file_info.name, ignored_file_id
-                );
-                return Ok(FileOutcome::Skipped);
-            }
+        let Some(document) = Self::newly_stored(result, file_info) else {
+            return Ok(FileOutcome::Skipped);
         };
-
-        // Queue for OCR if enabled and this is a new document (OCR continues even if sync is cancelled)
-        if enable_background_ocr && should_queue_ocr {
-            debug!(
-                "Background OCR enabled, queueing document {} for processing",
-                document.id
-            );
-
-            let priority = crate::ocr::priority::priority_for_file_size(file_info.size);
-
-            if let Err(e) = state
-                .queue_service
-                .enqueue_document(document.id, priority, file_info.size)
-                .await
-            {
-                // Without a queue row the document would stay pending forever and
-                // the content-hash check would skip it on every later run, so
-                // discard it and let the next run retry the file.
-                Self::discard_document(&state, &document).await;
-                return Err(anyhow!(
-                    "Failed to enqueue {} for OCR: {}",
-                    file_info.name,
-                    e
-                ));
-            }
-            debug!("Enqueued document {} for OCR processing", document.id);
+        if enable_background_ocr {
+            Self::queue_for_ocr(state, &document, file_info).await?;
         }
 
         Ok(FileOutcome::Ingested)
+    }
+
+    /// The document this ingestion added, if the user did not have or ignore its content.
+    fn newly_stored(
+        result: IngestionResult,
+        file_info: &FileIngestionInfo,
+    ) -> Option<crate::models::Document> {
+        let reason = match result {
+            IngestionResult::Created(document) => return Some(document),
+            IngestionResult::Skipped {
+                existing_document_id,
+                reason,
+            } => format!("{reason} (existing: {existing_document_id})"),
+            // Another writer stored the same content first.
+            IngestionResult::ExistingDocument(document) => {
+                format!("already stored as {}", document.id)
+            }
+            IngestionResult::TrackedAsDuplicate {
+                existing_document_id,
+            } => format!("duplicate of {existing_document_id}"),
+            IngestionResult::Ignored { ignored_file_id } => {
+                format!("on the ignored-files list ({ignored_file_id})")
+            }
+        };
+        info!("Skipped {}: {}", file_info.name, reason);
+        None
+    }
+
+    /// Queues a new document for OCR, which goes on even if the sync is cancelled.
+    async fn queue_for_ocr(
+        state: &AppState,
+        document: &crate::models::Document,
+        file_info: &FileIngestionInfo,
+    ) -> Result<()> {
+        let priority = crate::ocr::priority::priority_for_file_size(file_info.size);
+        if let Err(e) = state
+            .queue_service
+            .enqueue_document(document.id, priority, file_info.size)
+            .await
+        {
+            // Without a queue row the document would stay pending forever and
+            // the content-hash check would skip it on every later run, so
+            // discard it and let the next run retry the file.
+            Self::discard_document(state, document).await;
+            return Err(anyhow!(
+                "Failed to enqueue {} for OCR: {}",
+                file_info.name,
+                e
+            ));
+        }
+        debug!("Enqueued document {} for OCR processing", document.id);
+        Ok(())
     }
 
     /// Removes a document this run created but could not finish setting up:

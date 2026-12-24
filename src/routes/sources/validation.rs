@@ -13,7 +13,8 @@ use uuid::Uuid;
 use crate::{
     auth::AuthUser,
     models::source::WebDAVTestConnection,
-    models::{merge_stored_secrets, SecretReuseRefused, SourceType, User},
+    models::{merge_stored_secrets, SecretReuseRefused, Source, SourceType, User},
+    services::{email, source_secrets::decrypt_config},
     utils::outbound::categorize_connection_error,
     AppState,
 };
@@ -62,7 +63,8 @@ pub async fn test_connection(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
 
-    run_connection_test(source.source_type, source.config, &auth_user.user, &state).await
+    let config = readable_config(&state, &source).await?;
+    run_connection_test(source.source_type, config, &auth_user.user, &state).await
 }
 
 /// Test connection with a configuration (before creating source)
@@ -104,7 +106,8 @@ pub async fn test_connection_with_config(
         if source.source_type != request.source_type {
             return Err(StatusCode::BAD_REQUEST);
         }
-        config = match merge_stored_secrets(source.source_type, &source.config, config) {
+        let stored = readable_config(&state, &source).await?;
+        config = match merge_stored_secrets(source.source_type, &stored, config) {
             Ok(config) => config,
             Err(refused) => return Ok(secret_reuse_refused(refused)),
         };
@@ -112,6 +115,19 @@ pub async fn test_connection_with_config(
     run_connection_test(request.source_type, config, &auth_user.user, &state)
         .await
         .map(IntoResponse::into_response)
+}
+
+async fn readable_config(
+    state: &AppState,
+    source: &Source,
+) -> Result<serde_json::Value, StatusCode> {
+    let config = source.config.clone();
+    decrypt_config(state, source.user_id, source.source_type, config)
+        .await
+        .map_err(|e| {
+            error!("Failed to read the password of source {}: {}", source.id, e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })
 }
 
 pub(super) fn secret_reuse_refused(refused: SecretReuseRefused) -> Response {
@@ -193,6 +209,12 @@ async fn run_connection_test(
                 },
                 Err(e) => Ok(test_failure("S3", e)),
             }
+        }
+        SourceType::Email => {
+            let config = serde_json::from_value(config).map_err(|_| StatusCode::BAD_REQUEST)?;
+            serde_json::to_value(email::test_connection(&config).await)
+                .map(Json)
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
         }
     }
 }

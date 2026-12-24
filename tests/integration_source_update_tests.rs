@@ -148,6 +148,11 @@ fn test_config_validation_for_type() {
                     serde_json::from_value(config.clone()).map_err(|_| "Invalid S3 configuration")?;
                 Ok(())
             }
+            SourceType::Email => {
+                let _: readur::models::EmailSourceConfig =
+                    serde_json::from_value(config.clone()).map_err(|_| "Invalid e-mail configuration")?;
+                Ok(())
+            }
         }
     }
 

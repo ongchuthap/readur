@@ -95,6 +95,8 @@ async fn main() -> anyhow::Result<()> {
             .add_directive("sqlx::postgres::notice=warn".parse().unwrap()) // Suppress PostgreSQL NOTICE spam
             .add_directive("readur=info".parse().unwrap()) // Keep our app logs at info
     });
+    // Its trace output is the whole conversation with a mail server, passwords and mail included.
+    let env_filter = env_filter.add_directive("async_imap=off".parse().unwrap());
 
     tracing_subscriber::fmt().with_env_filter(env_filter).init();
 

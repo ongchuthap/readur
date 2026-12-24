@@ -16,8 +16,10 @@ use crate::{
         merge_stored_secrets, CreateSource, DocumentResponse, Source, SourceResponse, SourceType,
         SourceWithStats, UpdateSource, User, UserRole,
     },
+    services::email::connection::outbound_url,
     services::local_folder_service::{authorize_local_folder_paths, LocalFolderPathError},
     services::s3_service::S3Service,
+    services::source_secrets::{decrypt_config, encrypt_config},
     services::sources::source_responses_for_user,
     services::webdav::WebDAVConfig,
     utils::{
@@ -103,6 +105,18 @@ pub async fn create_source(
     .map_err(|rejection| match rejection {
         ConfigRejection::Forbidden => local_folder_forbidden(),
         ConfigRejection::Invalid(reason) => SourceError::configuration_invalid(reason),
+    })?;
+
+    source_data.config = encrypt_config(
+        &state,
+        auth_user.user.id,
+        source_data.source_type,
+        source_data.config,
+    )
+    .await
+    .map_err(|e| {
+        error!("Failed to encrypt a source password: {}", e);
+        SourceError::connection_failed("The password could not be stored")
     })?;
 
     let source = state
@@ -394,7 +408,15 @@ async fn checked_update_config(
     if !source_type_permitted(existing.source_type, user, state) {
         return Err(StatusCode::FORBIDDEN.into_response());
     }
-    let merged = merge_stored_secrets(existing.source_type, &existing.config, config)
+    let stored = decrypt_config(
+        state,
+        user.id,
+        existing.source_type,
+        existing.config.clone(),
+    )
+    .await
+    .map_err(|e| password_not_stored(existing.id, e))?;
+    let merged = merge_stored_secrets(existing.source_type, &stored, config)
         .map_err(super::validation::secret_reuse_refused)?;
     let config = validate_source_semantics(&existing.source_type, &merged).map_err(|reason| {
         error!(
@@ -412,7 +434,17 @@ async fn checked_update_config(
                 StatusCode::BAD_REQUEST.into_response()
             }
         })?;
-    Ok(config)
+    encrypt_config(state, user.id, existing.source_type, config)
+        .await
+        .map_err(|e| password_not_stored(existing.id, e))
+}
+
+fn password_not_stored(source_id: Uuid, error: anyhow::Error) -> Response {
+    error!(
+        "Failed to handle the password of source {}: {}",
+        source_id, error
+    );
+    StatusCode::INTERNAL_SERVER_ERROR.into_response()
 }
 
 /// Whether `user` may use sources of this type at all. Only local folders are
@@ -443,7 +475,7 @@ pub enum ConfigRejection {
 }
 
 /// Checks that go beyond deserializing a configuration: local folders must be
-/// permitted for `user`, and WebDAV / S3 endpoints must be allowed outbound
+/// permitted for `user`, and WebDAV / S3 / mail servers must be allowed outbound
 /// destinations. `strict` also rejects hosts that cannot be resolved, for
 /// callers about to connect right away.
 pub async fn authorize_source_config(
@@ -479,6 +511,11 @@ pub async fn authorize_source_config(
             let cfg: crate::models::S3SourceConfig =
                 serde_json::from_value(config.clone()).map_err(|_| invalid())?;
             S3Service::outbound_urls(&cfg)
+        }
+        SourceType::Email => {
+            let cfg: crate::models::EmailSourceConfig =
+                serde_json::from_value(config.clone()).map_err(|_| invalid())?;
+            vec![outbound_url(&cfg).ok_or_else(invalid)?]
         }
     };
 

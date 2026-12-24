@@ -52,7 +52,7 @@ fn last_sync(at: Option<DateTime<Utc>>) -> String {
 impl ReadurMcp {
     #[tool(
         description = "List the authenticated user's document sources (WebDAV servers, local folders, \
-                       S3 buckets) with their status, last sync time, last error, and document counts. \
+                       S3 buckets, mailboxes) with their status, last sync time, last error, and document counts. \
                        Connection settings are included but credentials are never returned; only whether \
                        one is set (e.g. `has_password`).",
         annotations(title = "List Sources", read_only_hint = true, open_world_hint = false)

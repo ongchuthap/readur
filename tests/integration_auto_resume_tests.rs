@@ -59,6 +59,15 @@ fn create_interrupted_source(user_id: Uuid, source_type: SourceType) -> Source {
                 "file_extensions": [".pdf", ".docx"]
             });
         }
+        SourceType::Email => {
+            config = json!({
+                "host": "imap.example.com",
+                "username": "test",
+                "password": "test",
+                "auto_sync": true,
+                "sync_interval_minutes": 60
+            });
+        }
     }
 
     Source {
@@ -188,6 +197,11 @@ fn should_auto_resume_sync(source: &Source) -> bool {
         },
         SourceType::S3 => {
             if let Ok(config) = serde_json::from_value::<readur::models::S3SourceConfig>(source.config.clone()) {
+                config.auto_sync
+            } else { false }
+        }
+        SourceType::Email => {
+            if let Ok(config) = serde_json::from_value::<readur::models::EmailSourceConfig>(source.config.clone()) {
                 config.auto_sync
             } else { false }
         }
@@ -378,6 +392,7 @@ fn get_resume_priority(source: &Source) -> u32 {
         SourceType::LocalFolder => 1, // Highest priority (fastest)
         SourceType::WebDAV => 2,      // Medium priority
         SourceType::S3 => 3,          // Lower priority (potential costs)
+        SourceType::Email => 4,
     };
     
     // Consider how long ago the sync was interrupted

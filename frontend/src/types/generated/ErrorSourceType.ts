@@ -3,4 +3,4 @@
 /**
  * Generic source types that can be monitored for errors
  */
-export type ErrorSourceType = "WebDAV" | "S3" | "Local" | "Dropbox" | "GDrive" | "OneDrive";
+export type ErrorSourceType = "WebDAV" | "S3" | "Local" | "Dropbox" | "GDrive" | "OneDrive" | "Email";

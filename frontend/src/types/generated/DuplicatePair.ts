@@ -6,6 +6,6 @@ import type { PartyRef } from "./PartyRef";
  */
 export type DuplicatePair = { first: PartyRef, second: PartyRef, 
 /**
- * The name or number they share.
+ * The name, phone, email or number they share.
  */
 reason: string, };

@@ -5,7 +5,7 @@ import { api, labelService } from '../../../services/api';
 import { uploadForm } from '../../../services/uploadForm';
 import { useNotifications } from '../../../contexts/NotificationContext';
 import { markLit } from '../../board/litStore';
-import { categoryOf, ErrorCodes, hasCode, serverMessage } from '../shared/errors';
+import { categoryOf, ErrorCodes, hasCode, serverMessage, statusOf } from '../shared/errors';
 import { MAX_CONCURRENT_UPLOADS } from './uploadConfig';
 
 export type UploadStatus = 'pending' | 'uploading' | 'success' | 'error';
@@ -73,7 +73,8 @@ export function useUploadQueue(getOptions: () => UploadOptions) {
   }, []);
 
   const messageFor = (error: unknown): string => {
-    if (hasCode(error, ErrorCodes.DOCUMENT_TOO_LARGE)) return t('intake.upload.errors.tooLarge', 'The file is too large.');
+    // By status: a proxy in front of the server refuses large bodies too, without a code.
+    if (statusOf(error) === 413) return t('intake.upload.errors.tooLarge', 'The file is too large.');
     if (hasCode(error, ErrorCodes.DOCUMENT_INVALID_FORMAT)) return t('intake.upload.errors.format', 'This file type is not supported.');
     if (hasCode(error, ErrorCodes.DOCUMENT_OCR_FAILED)) return t('intake.upload.errors.processing', 'The file could not be processed.');
     if (hasCode(error, ErrorCodes.USER_SESSION_EXPIRED) || hasCode(error, ErrorCodes.USER_TOKEN_EXPIRED)) {

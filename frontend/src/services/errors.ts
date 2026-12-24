@@ -99,7 +99,7 @@ export const ErrorCodes = {
   DOCUMENT_NOT_FOUND: 'DOCUMENT_NOT_FOUND',
   DOCUMENT_UPLOAD_FAILED: 'DOCUMENT_UPLOAD_FAILED',
   DOCUMENT_INVALID_FORMAT: 'DOCUMENT_INVALID_FORMAT',
-  DOCUMENT_TOO_LARGE: 'DOCUMENT_TOO_LARGE',
+  UPLOAD_TOO_LARGE: 'UPLOAD_TOO_LARGE',
   DOCUMENT_OCR_FAILED: 'DOCUMENT_OCR_FAILED',
 
   // OCR Errors
@@ -202,7 +202,7 @@ export const ErrorHelper = {
         return 'Use a valid hex color format like #0969da';
       case ErrorCodes.SEARCH_QUERY_TOO_SHORT:
         return 'Please enter at least 2 characters';
-      case ErrorCodes.DOCUMENT_TOO_LARGE:
+      case ErrorCodes.UPLOAD_TOO_LARGE:
         return 'Please select a smaller file';
       case ErrorCodes.SETTINGS_INVALID_LANGUAGE:
         return 'Please select a valid language from the available options';

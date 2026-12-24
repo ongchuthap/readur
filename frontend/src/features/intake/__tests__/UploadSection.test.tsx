@@ -272,10 +272,11 @@ describe('Add documents: upload board', () => {
     expect(labelService.bulkAssign).not.toHaveBeenCalled();
   });
 
-  it('shows a per-row error with Retry, and retrying succeeds', async () => {
-    api.post.mockImplementationOnce(() =>
-      Promise.reject(apiError(413, 'DOCUMENT_TOO_LARGE', 'too big')),
-    );
+  it.each([
+    ['the server', apiError(413, 'UPLOAD_TOO_LARGE', 'too big')],
+    ['a proxy', { response: { status: 413, data: '<html>413 Request Entity Too Large</html>' } }],
+  ])('shows a file %s finds too large with Retry, and retrying succeeds', async (_who, error) => {
+    api.post.mockImplementationOnce(() => Promise.reject(error));
     const user = userEvent.setup();
     renderIntake(<UploadSection />);
     await settle();

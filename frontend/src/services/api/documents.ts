@@ -4,6 +4,7 @@ import type {
   DocumentPaginationInfo,
   DocumentResponse,
   PaginatedDocumentsResponse,
+  UploadOptions,
 } from '../../types/generated';
 import { uploadForm } from '../uploadForm';
 import { serializeFilterParams, type DocumentListParams } from './filterParams';
@@ -69,16 +70,9 @@ export interface FailedOcrDocumentsResponse {
 export type Document = DocumentResponse & LegacyDocumentFields;
 export type OcrResponse = DocumentOcrResponse & LegacyOcrResponseFields;
 
-/** GET /documents/upload/options. */
-export interface UploadOptionsResponse {
-  max_file_size_mb: number;
-  /** Lower case, without the dot. */
-  extensions: string[];
-}
-
 export const documentService = {
   /** The file types and the size the server takes from this user. */
-  uploadOptions: () => api.get<UploadOptionsResponse>('/documents/upload/options'),
+  uploadOptions: () => api.get<UploadOptions>('/documents/upload/options'),
 
   upload: (file: File, languages?: string[]) => {
     return api.post('/documents', uploadForm(file, languages), {

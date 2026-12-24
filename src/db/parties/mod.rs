@@ -64,15 +64,6 @@ pub(super) async fn lock_records(tx: &mut Transaction<'_, Postgres>, user_id: Uu
     Ok(())
 }
 
-/// Waits for changes that are under way, and holds the next ones up until `tx` ends.
-pub(super) async fn await_changes(tx: &mut Transaction<'_, Postgres>, user_id: Uuid) -> Result<()> {
-    sqlx::query("SELECT pg_advisory_xact_lock_shared(hashtextextended('parties:' || $1::text, 0))")
-        .bind(user_id)
-        .execute(&mut **tx)
-        .await?;
-    Ok(())
-}
-
 async fn insert_party(
     tx: &mut Transaction<'_, Postgres>,
     user_id: Uuid,

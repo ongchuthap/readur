@@ -5,10 +5,12 @@ CREATE INDEX idx_document_entities_number ON document_entities (user_id, kind, n
 
 -- Moves on whenever something changes that the diagrams are drawn from, so that the server knows
 -- when what it has in memory is out of date. A sequence, as no two writers wait for each other.
+-- It moves on before the change can be seen by others; the lock, held until then, tells them.
 CREATE SEQUENCE linking_changes;
 
 CREATE FUNCTION note_linking_change() RETURNS TRIGGER AS $$
 BEGIN
+    PERFORM pg_advisory_xact_lock_shared(hashtextextended('linking_changes', 0));
     PERFORM nextval('linking_changes');
     RETURN NULL;
 END;

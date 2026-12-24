@@ -273,3 +273,29 @@ async fn a_family_is_read_from_its_papers_and_drawn_in_order() {
     assert_eq!(own["party"]["tentative"], false);
     assert_eq!(own["born"], "1976");
 }
+
+#[tokio::test]
+async fn a_change_that_was_not_yet_saved_is_on_the_next_diagram() {
+    let ctx = TestContext::new().await;
+    let me = Session::new(&ctx).await;
+    me.document("a.pdf", "Kính gửi ông Đoàn Minh Khải").await;
+    me.settle("person", "Đoàn Minh Khải", "create", None).await;
+    let db = &ctx.state().db;
+    let names = async || {
+        let network = db.load_network(me.user).await.unwrap();
+        let names = network.nodes.iter().map(|n| n.name.clone());
+        names.collect::<Vec<_>>()
+    };
+    assert_eq!(names().await, ["Đoàn Minh Khải"]);
+
+    let mut change = db.pool.begin().await.unwrap();
+    sqlx::query("UPDATE parties SET name = 'Đoàn Khải' WHERE user_id = $1")
+        .bind(me.user)
+        .execute(&mut *change)
+        .await
+        .unwrap();
+    // Somebody looks while the change is under way.
+    assert_eq!(names().await, ["Đoàn Minh Khải"]);
+    change.commit().await.unwrap();
+    assert_eq!(names().await, ["Đoàn Khải"]);
+}

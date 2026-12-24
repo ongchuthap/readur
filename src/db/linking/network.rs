@@ -9,7 +9,7 @@ use chrono::{Local, NaiveDate};
 use sqlx::{FromRow, PgConnection};
 use uuid::Uuid;
 
-use super::super::{parties, Database};
+use super::super::Database;
 use super::decisions::rules_trusted;
 use crate::linking::graph::{
     each_once, Graph, Id, Node, Paper, Relation, Session, Standing, SIGNED, SOLD,
@@ -29,14 +29,16 @@ static KEPT: LazyLock<Mutex<HashMap<Uuid, Kept>>> = LazyLock::new(Mutex::default
 const FORGOTTEN: Duration = Duration::from_secs(30 * 60);
 
 struct Made {
-    /// Where [`STATE`] was.
-    state: i64,
+    /// Where [`STATE`] was; none when changes were under way that may be missing from the graph.
+    state: Option<i64>,
     asked: Instant,
     graph: Arc<Graph>,
 }
 
-/// Moves on with every change to what the graph is made of.
+/// Moves on with every change to what the graph is made of, when it is made and not yet saved.
 const STATE: &str = "SELECT last_value + is_called::int FROM linking_changes";
+/// Whether every change that moved [`STATE`] on is saved. The writers hold this lock until then.
+const ALL_SAVED: &str = "SELECT pg_try_advisory_xact_lock(hashtextextended('linking_changes', 0))";
 
 fn kept(user_id: Uuid) -> Kept {
     let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
@@ -103,19 +105,20 @@ impl Database {
         let state: i64 = sqlx::query_scalar(STATE).fetch_one(&self.pool).await?;
         let today = Local::now().date_naive();
         if let Some(made) = kept {
-            if made.state == state && made.graph.today == today {
+            if made.state == Some(state) && made.graph.today == today {
                 made.asked = asked;
                 return Ok(made.graph.clone());
             }
         }
+        // Taken before the graph is read: a change made meanwhile moves on from it.
         let mut tx = self.pool.begin().await?;
-        // Every change counted by now is there to be read.
-        parties::await_changes(&mut tx, user_id).await?;
+        let all_saved: bool = sqlx::query_scalar(ALL_SAVED).fetch_one(&mut *tx).await?;
         let state: i64 = sqlx::query_scalar(STATE).fetch_one(&mut *tx).await?;
-        let graph = Arc::new(make_network(&mut tx, user_id, today).await?);
         tx.commit().await?;
+        let mut connection = self.pool.acquire().await?;
+        let graph = Arc::new(make_network(&mut connection, user_id, today).await?);
         *kept = Some(Made {
-            state,
+            state: all_saved.then_some(state),
             asked,
             graph: graph.clone(),
         });

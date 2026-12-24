@@ -29,7 +29,7 @@ This is a critical safety step. Create a SQL dump of your PostgreSQL database:
 docker ps --format "{{.Names}}" | grep postgres
 
 # Create a SQL dump (replace 'readur-postgres' with your container name)
-docker exec -t readur-postgres pg_dumpall -U readur > readur_backup.sql
+docker exec readur-postgres pg_dumpall -U readur > readur_backup.sql
 
 # Verify the dump file exists and has content
 ls -lh readur_backup.sql
@@ -47,9 +47,15 @@ docker compose stop postgres
 This provides an additional safety net:
 
 ```bash
-# If using named volume (recommended)
+# If using named volume (recommended). Compose puts the project name, by default the name of the
+# folder, before the volume's: look it up, and use the name it prints below
+docker volume ls --quiet --filter name=postgres_data
+
 docker volume create postgres_data_backup
-docker run --rm -v postgres_data:/source -v postgres_data_backup:/backup alpine cp -a /source/. /backup/
+docker run --rm -v readur_postgres_data:/source -v postgres_data_backup:/backup alpine cp -a /source/. /backup/
+
+# Verify the copy has the size of the original; "docker run -v" makes an empty volume of a mistyped name
+docker run --rm -v readur_postgres_data:/source -v postgres_data_backup:/backup alpine du -sh /source /backup
 
 # If using host path (e.g., ./postgres or /volume1/docker/readur/postgres)
 mv ./postgres ./postgres_old_backup
@@ -76,8 +82,9 @@ image: postgres:16
 The new PostgreSQL version needs a fresh data directory:
 
 ```bash
-# If using named volume
-docker volume rm postgres_data
+# If using named volume: remove the container that uses it, then the volume
+docker compose rm -f postgres
+docker volume rm readur_postgres_data
 
 # If using host path, it was already moved in step 4
 ```
@@ -100,11 +107,6 @@ Restore your data into the new PostgreSQL instance:
 ```bash
 docker exec -i readur-postgres psql -U readur -d postgres < readur_backup.sql
 ```
-
-> **Note:** If you get "the input device is not a TTY" error, use `-T` instead of `-i`:
-> ```bash
-> docker exec -T readur-postgres psql -U readur -d postgres < readur_backup.sql
-> ```
 
 ### 9. Start Readur
 

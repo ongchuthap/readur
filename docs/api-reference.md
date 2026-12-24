@@ -349,7 +349,7 @@ Authorization: Bearer <token>
 
 ### API Key Endpoints
 
-All three endpoints accept a session token or another API key.
+Listing keys accepts a session token or an API key. Creating and revoking keys, like creating, changing and deleting users, needs a session token and answers `403 Forbidden` to an API key, so that revoking a key ends what it can do.
 
 | Endpoint | Access | What it does |
 |----------|--------|--------------|
@@ -452,6 +452,7 @@ Administrators see and manage every user's documents; regular users only their o
 |----------|--------|--------------|
 | `GET /api/documents` | user | List documents, filtered, sorted and paged |
 | `POST /api/documents` | user | Upload a document (multipart) and queue it for OCR |
+| `GET /api/documents/upload/options` | user | The file types and the size the caller may [upload](#upload-a-document) |
 | `GET /api/documents/{id}` | user | One document, in the format of a [List Documents](#list-documents) item |
 | `DELETE /api/documents/{id}` | user | Delete a document and its file |
 | `GET /api/documents/{id}/download` | user | The original file, as an attachment |
@@ -469,7 +470,7 @@ Administrators see and manage every user's documents; regular users only their o
 | `GET /api/documents/failed/ocr` | user | Documents whose OCR failed, with failure details (`limit`, `offset`) |
 | `GET /api/documents/failed/{id}/view` | user | The file of a failed document, for display |
 | `POST /api/documents/bulk/delete` | user | Delete several documents (`{"document_ids": [...]}`) |
-| `DELETE /api/documents/cleanup/low/confidence` | user | Delete (or with `preview_only`, list) documents whose OCR confidence is at most `max_confidence` |
+| `DELETE /api/documents/cleanup/low/confidence` | user | Delete (or with `preview_only`, list) documents whose OCR confidence is at most `max_confidence`. Photos are left alone; the preview gives `matched_count` and all `document_ids` |
 | `DELETE /api/documents/cleanup/failed/ocr` | user | Delete documents whose OCR failed, or with `{"preview_only": true}` only list them |
 | `GET /api/documents/ocr/stats` | user | OCR counts for the user's documents |
 | `POST /api/documents/ocr/retry/bulk` | user | Run OCR again for a selection of documents |
@@ -557,9 +558,12 @@ The form fields:
 | Field | Required | Description |
 |-------|----------|-------------|
 | `file` | yes | The file, with its filename |
-| `ocr_language` | no | One OCR language code for this document, such as `deu` |
+| `ocr_language` | no | One OCR language code for this document, such as `deu`. It does not change your settings |
 | `ocr_languages` | no | Several OCR language codes; repeat the field (or use `ocr_languages[]`) once per language |
 | `label_ids` | no | Labels to attach: a label ID or comma-separated IDs; may repeat |
+| `original_modified_at` | no | When the file was last changed, as an RFC 3339 time. A photo without a date of its own is filed under it |
+
+`GET /api/documents/upload/options` answers what the caller may upload: `{"max_file_size_mb": 50, "extensions": ["pdf", "docx"]}`.
 
 For example, with `curl -F "file=@receipt.txt;type=text/plain"`:
 
@@ -717,7 +721,7 @@ All search endpoints only see the documents the caller may see (their own; admin
 | `created_from` | RFC 3339 timestamp | | Documents created at or after this instant |
 | `created_to` | RFC 3339 timestamp | | Documents created at or before this instant |
 
-Filters combine with AND. A query that is too short or too long, an out-of-range `limit`, `offset` or `snippet_length`, an unknown `search_mode`, `sort_by` or `ocr_status`, or `created_from` later than `created_to` is a `400 Bad Request`. Errors have the usual [error body](#errors). `GET /api/search` gives them specific codes such as `SEARCH_QUERY_TOO_SHORT`, and refuses more than 10000 matches with `413` (`SEARCH_TOO_MANY_RESULTS`).
+Filters combine with AND. A query that is too short or too long, an out-of-range `limit`, `offset` or `snippet_length`, an unknown `search_mode`, `sort_by` or `ocr_status`, or `created_from` later than `created_to` is a `400 Bad Request`. Errors have the usual [error body](#errors). `GET /api/search` gives them specific codes such as `SEARCH_QUERY_TOO_SHORT`.
 
 The examples below run against a library of three documents: a PDF "invoice for march" (added 2024-03-10, labelled Finance), a PNG "scanned invoice" (2024-03-20) and a PNG "invoice copy" (2024-06-01).
 
@@ -1665,6 +1669,6 @@ async function search(token: string, query: string) {
 - Request bodies to `/api/auth/*`, the API key endpoints `/api/auth/keys` included, may be at most 64 KiB; a larger one gets `413 Payload Too Large`.
 - A list page holds at most 100 documents (`GET /api/documents`) or 200 items (other lists); see [Pagination](#pagination). A bulk request names at most 1000 IDs.
 - Each user may own 1000 labels.
-- A search page holds at most 1000 results (`limit`), and `GET /api/search` refuses queries matching more than 10000 documents (`413`, `SEARCH_TOO_MANY_RESULTS`).
+- A search page holds at most 1000 results (`limit`).
 - Each user may hold 20 active API keys.
 - The API has no version prefix; changes are listed in the release notes.

@@ -48,6 +48,8 @@ RUN apt-get update && apt-get install -y \
     python3 \
     python3-pip \
     curl \
+    # Time zones for TZ
+    tzdata \
     # Opens HEIC photos from phones (heif-convert)
     libheif-examples \
     # Legacy DOC file support (lightweight tools)
@@ -78,6 +80,10 @@ RUN chmod 755 /app/watch
 
 # Copy built frontend from frontend-builder
 COPY --from=frontend-builder /frontend/dist /app/frontend/dist
+
+# Documents are read several at a time (CONCURRENT_OCR_JOBS), which is faster when each uses one
+# thread than when all of them compete for every core.
+ENV OMP_THREAD_LIMIT=1
 
 EXPOSE 8000
 

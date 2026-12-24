@@ -9,8 +9,11 @@ services:
       PGDATA: /var/lib/postgresql/data
     volumes:
       - postgres_data:/var/lib/postgresql
-    ports:
-      - "5432:5432"
+    # No published port: Readur reaches the database over the compose network. To open it with a
+    # tool on this machine, publish it to this machine only and choose another password first:
+    # ports:
+    #   - "127.0.0.1:5432:5432"
+    restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U readur"]
       interval: 10s
@@ -19,7 +22,11 @@ services:
 
   readur:
     build: .
+    restart: unless-stopped
     environment:
+      # Time zone of "today" for birthdays and expiry dates, and of the log.
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+
       # Database configuration - choose one of these methods:
       # Method 1: Use DATABASE_URL (takes priority if set)
       DATABASE_URL: postgresql://readur:readur@postgres/readur
@@ -68,10 +75,11 @@ services:
       # Performance
 
       # File watching
-      ALLOWED_FILE_TYPES: pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif
+      ALLOWED_FILE_TYPES: pdf,doc,docx,xlsx,pptx,odt,ods,odp,txt,md,csv,html,htm,png,jpg,jpeg,webp,gif,bmp,tif,tiff,heic,heif
       WATCH_INTERVAL_SECONDS: 30
       FILE_STABILITY_CHECK_MS: 1000
-      MAX_FILE_AGE_HOURS: 24
+      # Skips files last changed longer ago; without it every file in the watch folder is imported.
+      # MAX_FILE_AGE_HOURS: 168
 
     ports:
       # Map container port to host port

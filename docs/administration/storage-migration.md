@@ -62,6 +62,8 @@ The binary is `target/release/migrate_to_s3`. Alternatively, `cargo run --releas
 
 ### Step 2: Set the environment
 
+The database of the bundled `docker-compose.yml` is not published on the host. Run the tool in a container on the same network, or publish the port for the time of the migration with `127.0.0.1:5432:5432`.
+
 ```bash
 export DATABASE_URL="postgresql://readur:readur@localhost:5432/readur"
 export UPLOAD_PATH="/app/uploads"

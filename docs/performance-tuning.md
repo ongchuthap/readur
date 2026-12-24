@@ -11,6 +11,7 @@ All server settings are environment variables, read at startup; restart Readur a
 - PDFs without embedded images are read with `pdftotext` first, which is fast. If that yields too little usable text, or the PDF contains images, the pages are rendered and OCRed, and `ocrmypdf` is the last fallback. Readur starts `ocrmypdf` without a `--jobs` option, so `ocrmypdf` uses its own default and may use several cores for one document.
 - Office documents and plain text are extracted without OCR.
 - The server's internal thread counts are fixed in the code (separate async runtimes with 3 threads for the OCR worker, 2 for source syncs and maintenance, 2 for database work). There are no settings for them; `CONCURRENT_OCR_JOBS` is what controls OCR parallelism.
+- The Docker image sets `OMP_THREAD_LIMIT=1`, which keeps Tesseract from starting threads of its own: several documents at once are then read faster than with threads that compete for the same cores. Set it yourself when you run Readur without Docker.
 - Readur opens two database connection pools: up to 20 connections for web requests and up to 30 for background work.
 
 ## Server Settings

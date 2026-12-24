@@ -27,7 +27,7 @@ help:
 	@echo "  make dev-down          - Stop development environment"
 	@echo "  make dev-logs          - View development logs"
 	@echo "  make build             - Build all Docker images"
-	@echo "  make clean             - Clean all Docker resources"
+	@echo "  make clean             - Remove containers and test volumes, keep your data"
 
 # Testing targets
 test: test-all
@@ -83,8 +83,8 @@ build:
 
 # Clean targets
 clean:
-	@echo "Cleaning all Docker resources..."
-	@docker-compose down -v --remove-orphans
+	@echo "Cleaning Docker resources (the database volume and your files are kept)..."
+	@docker-compose down --remove-orphans
 	@docker-compose -f docker-compose.test.yml -p readur_test down -v --remove-orphans
 	@docker system prune -f
 

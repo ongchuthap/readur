@@ -47,7 +47,8 @@ Variables not listed here or in the [Configuration Reference](configuration-refe
 | `TRUSTED_PROXIES` | _(loopback and private networks)_ | Comma-separated IPs/CIDRs of reverse proxies whose `X-Forwarded-For` header is trusted for the client IP (rate limiting). `none` trusts no proxy |
 | `CORS_ALLOWED_ORIGINS` | _(none)_ | Comma-separated origins (`scheme://host[:port]`) allowed for cross-origin requests; invalid entries stop startup. The bundled frontend is same-origin and needs none |
 | `METRICS_TOKEN` | _(none)_ | Bearer token (min 16 chars) for Prometheus scrapes of `/metrics`. Without it, `/metrics` requires an admin session or API key |
-| `PUBLIC_URL` | _(none)_ | Public base URL (e.g. `https://readur.example.com`) used for the OIDC redirect and shared links. OIDC falls back to the origin of `OIDC_REDIRECT_URI` |
+| `PUBLIC_URL` | _(none)_ | Public base URL (e.g. `https://readur.example.com`) used for the OIDC redirect and shared links. Shared links fall back to the address the browser used; OIDC falls back to the origin of `OIDC_REDIRECT_URI` |
+| `TZ` | _(UTC)_ | Time zone of the server, e.g. `Asia/Ho_Chi_Minh`: "today" for birthdays and expiry dates, and the date of photos that carry none. The bundled `docker-compose.yml` sets `Asia/Ho_Chi_Minh` |
 | `OIDC_LINK_EXISTING_BY_EMAIL` | `false` | Link an OIDC login to an existing local account with the same email, only when the IdP reports `email_verified` |
 
 See the [Configuration Reference](configuration-reference.md#security-and-access-control) for details.
@@ -57,7 +58,7 @@ See the [Configuration Reference](configuration-reference.md#security-and-access
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `UPLOAD_PATH` | `./uploads` | Document storage directory (local storage) |
-| `ALLOWED_FILE_TYPES` | `pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif` | Comma-separated file extensions imported from watch folders |
+| `ALLOWED_FILE_TYPES` | `pdf,doc,docx,xlsx,pptx,odt,ods,odp,txt,md,csv,html,htm,png,jpg,jpeg,webp,gif,bmp,tif,tiff,heic,heif` | Comma-separated file extensions imported from watch folders |
 | `MAX_FILE_SIZE_MB` | `50` | Maximum upload size |
 
 To store documents in S3 or an S3-compatible service instead, see [S3 Storage](configuration-reference.md#s3-storage).

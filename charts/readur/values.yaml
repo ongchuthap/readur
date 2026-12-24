@@ -57,12 +57,12 @@ controllers:
           # File Management
           UPLOAD_PATH: "/app/uploads"
           WATCH_FOLDER: "/app/watch"
-          ALLOWED_FILE_TYPES: "pdf,txt,doc,docx,png,jpg,jpeg,webp,gif,tif,tiff,heic,heif"
+          ALLOWED_FILE_TYPES: "pdf,doc,docx,xlsx,pptx,odt,ods,odp,txt,md,csv,html,htm,png,jpg,jpeg,webp,gif,bmp,tif,tiff,heic,heif"
           # Hard cap on upload size; users can only set a lower per-user limit.
           MAX_FILE_SIZE_MB: "50"
-          # Skip watch-folder files older than this many hours (as
-          # docker-compose.yml does); remove it to import files of any age.
-          MAX_FILE_AGE_HOURS: "24"
+          # Skips watch-folder files last changed longer ago than this many
+          # hours; without it files of any age are imported.
+          # MAX_FILE_AGE_HOURS: "168"
 
           # OCR Settings
           OCR_LANGUAGE: "eng"

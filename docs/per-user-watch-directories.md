@@ -481,7 +481,7 @@ curl -X DELETE "https://readur.example.com/api/users/${USER_ID}/watch/directory"
 | `USER_WATCH_BASE_DIR` | String | `./user_watch` | Base directory for all user watch folders |
 | `WATCH_INTERVAL_SECONDS` | Integer | `30` | Minimum interval between re-processing the same file; also controls polling frequency for network filesystems |
 | `FILE_STABILITY_CHECK_MS` | Integer | `2000` | Time to wait for file size stability (milliseconds) |
-| `MAX_FILE_AGE_HOURS` | Integer | `24` | Maximum age of files to process (hours) |
+| `MAX_FILE_AGE_HOURS` | Integer | _(none)_ | Skip files last modified longer ago than this many hours |
 
 ### Configuration Validation
 

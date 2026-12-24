@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { FileTrigger } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { libraryCheckService, type LibraryFinding } from '../../../services/api/libraryCheck';
-import { BoardTable, Button, StatusMark, useToast, type BoardColumn } from '../../../ui';
+import { BoardTable, BulkActionBar, Button, StatusMark, useToast, type BoardColumn, type Selection } from '../../../ui';
+import { Check } from '../../../ui/icons';
 import { useDocumentDrawer } from '../../document/drawer/DocumentDrawerContext';
 import shared from '../shared/shared.module.css';
 import styles from './LibraryCheck.module.css';
@@ -12,12 +13,17 @@ interface BrokenFilesProps {
   onChanged: () => Promise<void>;
 }
 
+/** A file that is there and can be read may be fine though it changed. */
+const canBeKept = (f: LibraryFinding) => f.kind === 'damaged' && f.found_size !== null;
+
 /** Documents whose file is missing or damaged, and what can be done about each. */
 export function BrokenFiles({ findings, onChanged }: BrokenFilesProps) {
   const { t } = useTranslation();
   const toast = useToast();
   const drawer = useDocumentDrawer();
   const [busy, setBusy] = useState<string | null>(null);
+  const [selection, setSelection] = useState<Selection>(new Set());
+  const kept = findings.filter((f) => canBeKept(f) && (selection === 'all' || selection.has(f.id)));
 
   const repair = async (finding: LibraryFinding, work: () => Promise<unknown>, done: string, failed: string, whyRefused?: string) => {
     setBusy(finding.id);
@@ -43,6 +49,28 @@ export function BrokenFiles({ findings, onChanged }: BrokenFilesProps) {
       t('libraryCheck.replaceFailed', 'Could not put the file back'),
       t('libraryCheck.anotherFile', 'This is another file. It must be the one that was added at first.'),
     );
+  };
+
+  // One after another: each file is read in full.
+  const keepSelected = async () => {
+    setBusy('selected');
+    let done = 0;
+    for (const finding of kept) {
+      try {
+        await libraryCheckService.accept(finding.id);
+        done += 1;
+      } catch {
+        /* it stays on the list */
+      }
+    }
+    toast.show(
+      done === kept.length
+        ? { title: t('libraryCheck.accepted', 'Kept as it is'), tone: 'success' }
+        : { title: t('libraryCheck.acceptFailed', 'Could not keep the file as it is'), tone: 'danger' },
+    );
+    setSelection(new Set());
+    setBusy(null);
+    await onChanged();
   };
 
   const why = (finding: LibraryFinding) => {
@@ -75,7 +103,7 @@ export function BrokenFiles({ findings, onChanged }: BrokenFilesProps) {
       align: 'end',
       render: (f) => (
         <span className={styles.actions}>
-          {f.kind === 'damaged' && f.found_size !== null ? (
+          {canBeKept(f) ? (
             <Button
               size="sm"
               variant="ghost"
@@ -119,10 +147,26 @@ export function BrokenFiles({ findings, onChanged }: BrokenFilesProps) {
         columns={columns}
         rows={findings}
         getRowId={(f) => f.id}
+        selectionMode={findings.some(canBeKept) ? 'multiple' : 'none'}
+        selectedKeys={selection}
+        onSelectionChange={setSelection}
         onRowAction={(id) => {
           const document = findings.find((f) => f.id === id)?.document_id;
           if (document) drawer.open(document);
         }}
+      />
+      <BulkActionBar
+        count={kept.length}
+        onClear={() => setSelection(new Set())}
+        actions={[
+          {
+            id: 'accept',
+            label: t('libraryCheck.accept', 'Keep as it is'),
+            icon: <Check fontSize="small" />,
+            isDisabled: busy !== null,
+            onPress: () => void keepSelected(),
+          },
+        ]}
       />
     </section>
   );

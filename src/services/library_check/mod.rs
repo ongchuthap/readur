@@ -102,32 +102,35 @@ pub async fn start(state: &Arc<AppState>, read_everything: bool) -> Result<Check
 /// Does a check that was begun, to its end.
 pub async fn perform(state: &AppState, run: &CheckRun) {
     let watch = Watch::default();
-    let outcome = {
-        let work = check_everything(state, run, &watch);
-        tokio::pin!(work);
-        let mut report = tokio::time::interval(REPORT_EVERY);
-        loop {
-            tokio::select! {
-                outcome = &mut work => break outcome,
-                _ = report.tick() => note_progress(state, run.id, &watch).await,
-            }
-        }
+    let outcome = tokio::select! {
+        outcome = check_everything(state, run, &watch) => outcome,
+        never = report(state, run.id, &watch) => match never {},
     };
     note_progress(state, run.id, &watch).await;
-    let end = match outcome {
+    let end = end_of(outcome);
+    info!("Library check {end}: {:?}", watch.progress());
+    tell_new_findings(state).await;
+    if let Err(e) = state.db.end_library_check(run.id, end).await {
+        error!("Could not record the end of the library check: {e:#}");
+    }
+}
+
+fn end_of(outcome: Result<()>) -> &'static str {
+    match outcome {
         Ok(()) => "finished",
         Err(e) if e.is::<Stopped>() => "stopped",
         Err(e) => {
             error!("The library check failed: {e:#}");
             "failed"
         }
-    };
-    info!("Library check {end}: {:?}", watch.progress());
-    if let Err(e) = tell_new_findings(state).await {
-        warn!("Could not tell what the library check found: {e:#}");
     }
-    if let Err(e) = state.db.end_library_check(run.id, end).await {
-        error!("Could not record the end of the library check: {e:#}");
+}
+
+/// Says how far the check is for as long as it runs; never ends by itself.
+async fn report(state: &AppState, run: Uuid, watch: &Watch) -> std::convert::Infallible {
+    loop {
+        note_progress(state, run, watch).await;
+        tokio::time::sleep(REPORT_EVERY).await;
     }
 }
 
@@ -285,8 +288,12 @@ async fn find_left_over(state: &AppState, run: Uuid, watch: &Watch) -> Result<()
     state.db.note_left_over(run, &files).await
 }
 
-async fn tell_new_findings(state: &AppState) -> Result<()> {
-    for found in state.db.take_new_findings().await? {
+async fn tell_new_findings(state: &AppState) {
+    let new = state.db.take_new_findings().await.unwrap_or_else(|e| {
+        warn!("Could not tell what the library check found: {e:#}");
+        Vec::new()
+    });
+    for found in new {
         let user_id = found.0;
         let told = state
             .db
@@ -296,7 +303,6 @@ async fn tell_new_findings(state: &AppState) -> Result<()> {
             warn!("Could not tell user {user_id} what the library check found: {e:#}");
         }
     }
-    Ok(())
 }
 
 /// In Vietnamese, as every notification that is not about a source.

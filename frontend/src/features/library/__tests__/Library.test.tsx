@@ -196,6 +196,7 @@ describe('Library', () => {
       const user = userEvent.setup();
       renderLibrary();
       await loaded();
+      await user.click(screen.getByRole('button', { name: 'More filters' }));
       await user.click(screen.getByRole('button', { name: 'Status' }));
       await user.click(await screen.findByRole('radio', { name: 'Failed' }));
       await waitFor(() => expect(currentUrl()).toBe('/documents?status=failed'));
@@ -206,10 +207,50 @@ describe('Library', () => {
       const user = userEvent.setup();
       renderLibrary();
       await loaded();
-      await user.click(screen.getByRole('button', { name: 'Type' }));
+      await user.click(screen.getByRole('button', { name: 'File type' }));
       await user.click(await screen.findByRole('checkbox', { name: 'Images' }));
       await waitFor(() => expect(currentUrl()).toBe('/documents?type=image'));
       await waitFor(() => expect(lastListParams()).toMatchObject({ mime_types: ['image/png'] }));
+    });
+
+    test('papers are filtered by what they say of themselves', async () => {
+      const kinds = Array.from({ length: 9 }, (_, i) => ({ value: `Loại ${i}`, count: 1 }));
+      documentService.getFacets.mockResolvedValue({
+        data: {
+          mime_types: [],
+          tags: [],
+          document_types: [{ value: 'Quyết định', count: 12 }, ...kinds],
+          correspondents: [{ value: 'Bộ Văn hóa, Thể thao và Du lịch', count: 3 }],
+          signers: [],
+        },
+      });
+      const user = userEvent.setup();
+      renderLibrary();
+      await loaded();
+      await user.click(screen.getByRole('button', { name: 'Document type' }));
+      // Found without its accents; a short list has no field to search it.
+      await user.type(await screen.findByRole('searchbox', { name: 'Find' }), 'quyet dinh');
+      expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+      await user.click(screen.getByRole('checkbox', { name: 'Quyết định' }));
+      await user.keyboard('{Escape}');
+      await user.click(screen.getByRole('button', { name: 'Issued by' }));
+      expect(screen.queryByRole('searchbox', { name: 'Find' })).not.toBeInTheDocument();
+      await user.click(await screen.findByRole('checkbox', { name: /^Bộ Văn hóa/ }));
+      await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(lastListParams()).toMatchObject({
+          document_types: ['Quyết định'],
+          correspondents: ['Bộ Văn hóa, Thể thao và Du lịch'],
+        }),
+      );
+      await user.click(screen.getByRole('button', { name: 'More filters' }));
+      await user.click(screen.getByRole('button', { name: 'Number' }));
+      await user.type(await screen.findByRole('textbox', { name: 'Number' }), '1953{Enter}');
+      await waitFor(() => expect(lastListParams()).toMatchObject({ document_number: '1953' }));
+      // A filter in use stays in view.
+      await user.click(screen.getByRole('button', { name: 'Fewer filters' }));
+      expect(screen.getByRole('button', { name: 'Number 1953' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Added' })).not.toBeInTheDocument();
     });
 
     test('the label filter searches and ticks labels', async () => {
@@ -236,6 +277,7 @@ describe('Library', () => {
       const user = userEvent.setup();
       renderLibrary();
       await loaded();
+      await user.click(screen.getByRole('button', { name: 'More filters' }));
       await user.click(screen.getByRole('button', { name: 'Added' }));
       await user.click(await screen.findByRole('button', { name: 'Last 30 days' }));
       await waitFor(() => expect(currentUrl()).toMatch(/^\/documents\?from=\d{4}-\d{2}-\d{2}$/));
@@ -262,6 +304,7 @@ describe('Library', () => {
       const user = userEvent.setup();
       renderLibrary();
       await loaded();
+      await user.click(screen.getByRole('button', { name: 'More filters' }));
       await user.click(screen.getByRole('button', { name: 'Source' }));
       await user.click(await screen.findByRole('checkbox', { name: 'Watch folder' }));
       await waitFor(() => expect(currentUrl()).toBe('/documents?source=watch'));
@@ -273,6 +316,7 @@ describe('Library', () => {
       const user = userEvent.setup();
       renderLibrary('/documents?page=4');
       await loaded();
+      await user.click(screen.getByRole('button', { name: 'More filters' }));
       await user.click(screen.getByRole('button', { name: 'Status' }));
       await user.click(await screen.findByRole('radio', { name: 'Pending' }));
       await waitFor(() => expect(currentUrl()).toBe('/documents?status=pending'));
@@ -382,6 +426,7 @@ describe('Library', () => {
         .mockImplementationOnce(() => new Promise((resolve) => (resolveSlow = resolve)))
         .mockResolvedValueOnce(listResponse([DOCS[1]], 1));
       renderLibrary();
+      await user.click(screen.getByRole('button', { name: 'More filters' }));
       await user.click(screen.getByRole('button', { name: 'Status' }));
       await user.click(await screen.findByRole('radio', { name: 'Failed' }));
       expect(await screen.findByRole('rowheader', { name: /lease\.pdf/ })).toBeInTheDocument();

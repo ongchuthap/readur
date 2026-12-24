@@ -5,6 +5,7 @@ import type {
   DocumentGlance,
   DocumentResponse,
   EnhancedDocumentResponse,
+  FacetItem,
   MonthCount,
   SearchSnippet,
 } from '../../types/generated';
@@ -97,6 +98,21 @@ function filterParams(query: LibraryQuery, mimeTypes: string[]) {
     source_types: kinds.length ? kinds : undefined,
     created_from: from ?? undefined,
     created_to: to ?? undefined,
+    ...paperParams(query),
+  };
+}
+
+/** The filters on what the paper says of itself, and on its name. */
+function paperParams(query: LibraryQuery) {
+  const inverted = Boolean(query.datedFrom && query.datedTo && query.datedFrom > query.datedTo);
+  return {
+    document_types: query.kinds.length ? query.kinds : undefined,
+    correspondents: query.issuers.length ? query.issuers : undefined,
+    signers: query.signers.length ? query.signers : undefined,
+    document_number: query.number ?? undefined,
+    name: query.name ?? undefined,
+    dated_from: query.datedFrom ?? undefined,
+    dated_to: inverted ? undefined : (query.datedTo ?? undefined),
   };
 }
 
@@ -130,6 +146,7 @@ export function timelineParams(query: LibraryQuery, mimeTypes: string[]): Enhanc
     group_ids: filters.group_ids,
     source_ids: filters.source_ids,
     source_types: filters.source_types,
+    ...paperParams(query),
   };
 }
 
@@ -189,8 +206,22 @@ export async function fetchSources(): Promise<LibrarySource[]> {
   return (items as LibrarySource[]).filter((s) => s && typeof s.id === 'string');
 }
 
-/** Every MIME type present in the library. */
-export async function fetchMimeTypes(): Promise<string[]> {
-  const res = await documentService.getFacets();
-  return (res.data?.mime_types ?? []).map((f) => f.value);
+/** What the papers in the library say of themselves, with how many say so. */
+export interface PaperFacets {
+  kinds: FacetItem[];
+  issuers: FacetItem[];
+  signers: FacetItem[];
+}
+
+/** The values documents can be filtered by, as far as the library has them. */
+export async function fetchFacets(): Promise<{ mimeTypes: string[]; paper: PaperFacets }> {
+  const { data } = await documentService.getFacets();
+  return {
+    mimeTypes: (data?.mime_types ?? []).map((f) => f.value),
+    paper: {
+      kinds: data?.document_types ?? [],
+      issuers: data?.correspondents ?? [],
+      signers: data?.signers ?? [],
+    },
+  };
 }

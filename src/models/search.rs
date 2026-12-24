@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{de::Error as _, Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 use utoipa::{IntoParams, ToSchema};
@@ -10,6 +10,8 @@ use super::responses::EnhancedDocumentResponse;
 const MAX_COMMA_SEPARATED_LENGTH: usize = 2000;
 /// Maximum number of items in a comma-separated list (DoS protection)
 const MAX_COMMA_SEPARATED_ITEMS: usize = 50;
+/// Longest number or name a filter takes, in characters.
+const MAX_FILTER_TEXT: usize = 200;
 
 /// Deserializes a comma-separated string into Vec<String>.
 ///
@@ -24,25 +26,33 @@ where
     D: Deserializer<'de>,
 {
     let opt: Option<String> = Option::deserialize(deserializer)?;
-    Ok(opt.and_then(|s| {
-        // DoS protection: reject overly long inputs
-        if s.len() > MAX_COMMA_SEPARATED_LENGTH {
-            return None;
-        }
+    Ok(opt.and_then(|s| split_list(&s, ',')))
+}
 
-        let vec: Vec<String> = s
-            .split(',')
-            .map(|x| x.trim().to_string())
-            .filter(|x| !x.is_empty())
-            .take(MAX_COMMA_SEPARATED_ITEMS)
-            .collect();
+/// Deserializes a `|`-separated string into Vec<String>, for names, which contain commas ("Bộ Văn
+/// hóa, Thể thao và Du lịch"). The limits are those of `deserialize_comma_separated`.
+pub(crate) fn deserialize_bar_separated<'de, D>(
+    deserializer: D,
+) -> Result<Option<Vec<String>>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let opt: Option<String> = Option::deserialize(deserializer)?;
+    Ok(opt.and_then(|s| split_list(&s, '|')))
+}
 
-        if vec.is_empty() {
-            None
-        } else {
-            Some(vec)
-        }
-    }))
+fn split_list(s: &str, separator: char) -> Option<Vec<String>> {
+    // DoS protection: reject overly long inputs
+    if s.len() > MAX_COMMA_SEPARATED_LENGTH {
+        return None;
+    }
+    let items: Vec<String> = s
+        .split(separator)
+        .map(|x| x.trim().to_string())
+        .filter(|x| !x.is_empty())
+        .take(MAX_COMMA_SEPARATED_ITEMS)
+        .collect();
+    (!items.is_empty()).then_some(items)
 }
 
 /// Deserializes a comma-separated string into Vec<Uuid>.
@@ -89,11 +99,13 @@ pub enum DocumentSortField {
     OcrStatus,
     MimeType,
     OcrConfidence,
+    /// The date the document carries, not the day it was added
+    DocumentDate,
 }
 
 impl DocumentSortField {
     /// Every sortable field, in declaration order.
-    pub const ALL: [DocumentSortField; 7] = [
+    pub const ALL: [DocumentSortField; 8] = [
         DocumentSortField::CreatedAt,
         DocumentSortField::UpdatedAt,
         DocumentSortField::Filename,
@@ -101,10 +113,11 @@ impl DocumentSortField {
         DocumentSortField::OcrStatus,
         DocumentSortField::MimeType,
         DocumentSortField::OcrConfidence,
+        DocumentSortField::DocumentDate,
     ];
 
-    /// The `documents` column this field sorts by. Only these static strings
-    /// ever reach the ORDER BY clause.
+    /// What this field sorts by, on a query over `documents`. Only these static
+    /// strings ever reach the ORDER BY clause.
     pub fn sql_column(&self) -> &'static str {
         match self {
             DocumentSortField::CreatedAt => "created_at",
@@ -114,6 +127,9 @@ impl DocumentSortField {
             DocumentSortField::OcrStatus => "ocr_status",
             DocumentSortField::MimeType => "mime_type",
             DocumentSortField::OcrConfidence => "ocr_confidence",
+            DocumentSortField::DocumentDate => {
+                "(SELECT a.document_date FROM document_details a WHERE a.document_id = documents.id)"
+            }
         }
     }
 }
@@ -163,6 +179,20 @@ pub struct DocumentFilters {
     pub created_from: Option<DateTime<Utc>>,
     /// Only documents created at or before this instant
     pub created_to: Option<DateTime<Utc>>,
+    /// Match any of these kinds of paper ("Quyết định", "Hóa đơn")
+    pub document_types: Option<Vec<String>>,
+    /// Match documents issued by any of these people or organisations
+    pub correspondents: Option<Vec<String>>,
+    /// Match documents signed by any of these people
+    pub signers: Option<Vec<String>>,
+    /// Match documents whose number contains this; accents and marks between the parts do not count
+    pub document_number: Option<String>,
+    /// Match documents whose file name contains every one of these words
+    pub name: Option<String>,
+    /// Only documents that carry this date or a later one
+    pub dated_from: Option<NaiveDate>,
+    /// Only documents that carry this date or an earlier one
+    pub dated_to: Option<NaiveDate>,
 }
 
 impl DocumentFilters {
@@ -181,7 +211,29 @@ impl DocumentFilters {
                 return Err("created_from must not be later than created_to".to_string());
             }
         }
+        self.check_paper()?;
         self.check_list_sizes()
+    }
+
+    fn check_paper(&self) -> Result<(), String> {
+        if let (Some(from), Some(to)) = (self.dated_from, self.dated_to) {
+            if from > to {
+                return Err("dated_from must not be later than dated_to".to_string());
+            }
+        }
+        for (field, value) in [
+            ("document_number", &self.document_number),
+            ("name", &self.name),
+        ] {
+            let Some(value) = value else { continue };
+            if value.chars().count() > MAX_FILTER_TEXT {
+                return Err(format!("{field} accepts at most {MAX_FILTER_TEXT} characters"));
+            }
+            if !value.chars().any(char::is_alphanumeric) {
+                return Err(format!("{field} needs a letter or a digit"));
+            }
+        }
+        Ok(())
     }
 
     /// Every list filter holds at most `MAX_COMMA_SEPARATED_ITEMS` values. REST query strings
@@ -197,6 +249,9 @@ impl DocumentFilters {
             ("tags", count(&self.tags)),
             ("source_ids", count(&self.source_ids)),
             ("source_types", count(&self.source_types)),
+            ("document_types", count(&self.document_types)),
+            ("correspondents", count(&self.correspondents)),
+            ("signers", count(&self.signers)),
         ];
         match lists.iter().find(|(_, n)| *n > MAX_COMMA_SEPARATED_ITEMS) {
             Some((name, _)) => Err(format!(
@@ -220,6 +275,19 @@ impl DocumentFilters {
             || non_empty(&self.source_types)
             || self.created_from.is_some()
             || self.created_to.is_some()
+            || self.is_about_the_paper()
+    }
+
+    /// True when a filter is set on what a document says of itself: its kind, issuer, number,
+    /// signer or date.
+    fn is_about_the_paper(&self) -> bool {
+        [&self.document_types, &self.correspondents, &self.signers]
+            .iter()
+            .any(|list| list.as_ref().is_some_and(|v| !v.is_empty()))
+            || self.document_number.is_some()
+            || self.name.is_some()
+            || self.dated_from.is_some()
+            || self.dated_to.is_some()
     }
 }
 
@@ -275,6 +343,28 @@ pub struct SearchRequest {
     pub created_from: Option<DateTime<Utc>>,
     /// Only documents created at or before this RFC 3339 timestamp
     pub created_to: Option<DateTime<Utc>>,
+    /// Filter by kind of paper as shown on the document, e.g. `Quyết định` (`|`-separated, matches
+    /// any). Case does not count, nor do accents when the value has none.
+    #[serde(default, deserialize_with = "deserialize_bar_separated")]
+    #[ts(optional = nullable, type = "string")]
+    pub document_types: Option<Vec<String>>,
+    /// Filter by issuer (`|`-separated, since names contain commas; matches any)
+    #[serde(default, deserialize_with = "deserialize_bar_separated")]
+    #[ts(optional = nullable, type = "string")]
+    pub correspondents: Option<Vec<String>>,
+    /// Filter by who signed (`|`-separated, matches any)
+    #[serde(default, deserialize_with = "deserialize_bar_separated")]
+    #[ts(optional = nullable, type = "string")]
+    pub signers: Option<Vec<String>>,
+    /// Only documents whose number contains this, e.g. `1953/QĐ-TTg`. Case, accents and the marks
+    /// between the parts do not count.
+    pub document_number: Option<String>,
+    /// Only documents whose file name contains every one of these words
+    pub name: Option<String>,
+    /// Only documents that carry this date (`YYYY-MM-DD`) or a later one
+    pub dated_from: Option<NaiveDate>,
+    /// Only documents that carry this date (`YYYY-MM-DD`) or an earlier one
+    pub dated_to: Option<NaiveDate>,
 }
 
 impl SearchRequest {
@@ -290,6 +380,13 @@ impl SearchRequest {
             source_types: self.source_types.clone(),
             created_from: self.created_from,
             created_to: self.created_to,
+            document_types: self.document_types.clone(),
+            correspondents: self.correspondents.clone(),
+            signers: self.signers.clone(),
+            document_number: self.document_number.clone(),
+            name: self.name.clone(),
+            dated_from: self.dated_from,
+            dated_to: self.dated_to,
         }
     }
 }
@@ -388,11 +485,17 @@ pub struct FacetItem {
     pub count: i64,
 }
 
-#[derive(Debug, Serialize, Deserialize, ToSchema, TS)]
+#[derive(Debug, Default, Serialize, Deserialize, ToSchema, TS)]
 #[ts(export)]
 pub struct SearchFacetsResponse {
     pub mime_types: Vec<FacetItem>,
     pub tags: Vec<FacetItem>,
+    /// Kinds of paper, the commonest first
+    pub document_types: Vec<FacetItem>,
+    /// Who issued the documents, the commonest first
+    pub correspondents: Vec<FacetItem>,
+    /// Who signed them, the commonest first
+    pub signers: Vec<FacetItem>,
 }
 
 /// Number of search matches created in one UTC calendar month

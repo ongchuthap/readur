@@ -10,7 +10,10 @@ export type CommaList = string | readonly string[]
 /** `created_from` / `created_to` are RFC 3339 strings on the wire. */
 export type DateInput = string | Date
 
-const LIST_KEYS = ['tags', 'mime_types', 'label_ids', 'group_ids', 'source_ids', 'source_types'] as const
+const COMMA_KEYS = ['tags', 'mime_types', 'label_ids', 'group_ids', 'source_ids', 'source_types'] as const
+/** Lists of names, which contain commas, so these are joined with a bar. */
+const BAR_KEYS = ['document_types', 'correspondents', 'signers'] as const
+const LIST_KEYS = [...COMMA_KEYS, ...BAR_KEYS] as const
 const DATE_KEYS = ['created_from', 'created_to'] as const
 type ListKey = (typeof LIST_KEYS)[number]
 type DateKey = (typeof DATE_KEYS)[number]
@@ -29,7 +32,7 @@ export type EnhancedSearchParams = WithTypedFilters<SearchRequest>
 
 /**
  * Turn typed filter params into the flat query object the backend expects:
- * undefined / null / empty values are dropped, lists are comma-joined, dates
+ * undefined / null / empty values are dropped, lists are joined, dates
  * are ISO strings. Key order follows the input so the query string is stable.
  */
 export function serializeFilterParams(
@@ -39,7 +42,7 @@ export function serializeFilterParams(
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined || value === null) continue
     if ((LIST_KEYS as readonly string[]).includes(key)) {
-      const joined = typeof value === 'string' ? value : (value as readonly string[]).join(',')
+      const joined = typeof value === 'string' ? value : (value as readonly string[]).join((BAR_KEYS as readonly string[]).includes(key) ? '|' : ',')
       if (joined !== '') out[key] = joined
     } else if ((DATE_KEYS as readonly string[]).includes(key)) {
       const iso = value instanceof Date ? value.toISOString() : String(value)

@@ -54,4 +54,34 @@ created_from?: string,
 /**
  * Only documents created at or before this RFC 3339 timestamp
  */
-created_to?: string, };
+created_to?: string, 
+/**
+ * Filter by kind of paper as shown on the document, e.g. `Quyết định` (`|`-separated, matches
+ * any). Case does not count, nor do accents when the value has none.
+ */
+document_types?: string, 
+/**
+ * Filter by issuer (`|`-separated, since names contain commas; matches any)
+ */
+correspondents?: string, 
+/**
+ * Filter by who signed (`|`-separated, matches any)
+ */
+signers?: string, 
+/**
+ * Only documents whose number contains this, e.g. `1953/QĐ-TTg`. Case, accents and the marks
+ * between the parts do not count.
+ */
+document_number?: string, 
+/**
+ * Only documents whose file name contains every one of these words
+ */
+name?: string, 
+/**
+ * Only documents that carry this date (`YYYY-MM-DD`) or a later one
+ */
+dated_from?: string, 
+/**
+ * Only documents that carry this date (`YYYY-MM-DD`) or an earlier one
+ */
+dated_to?: string, };

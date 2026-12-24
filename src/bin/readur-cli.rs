@@ -17,6 +17,8 @@ mod linking;
 mod parties;
 #[path = "readur-cli/photos.rs"]
 mod photos;
+#[path = "readur-cli/search.rs"]
+mod search;
 
 #[derive(Parser)]
 #[command(
@@ -54,29 +56,9 @@ enum Command {
         languages: Vec<String>,
     },
     /// Search names and contents; accents are optional ("hoa don" finds "hóa đơn")
-    Search {
-        #[arg(default_value = "")]
-        query: String,
-        /// simple, phrase, fuzzy or boolean
-        #[arg(long, default_value = "simple")]
-        mode: String,
-        /// Only documents in this group
-        #[arg(long)]
-        group: Option<String>,
-        #[arg(long, default_value_t = 25)]
-        limit: u32,
-        #[arg(long, default_value_t = 0)]
-        offset: u32,
-    },
+    Search(search::SearchArgs),
     /// List documents, newest first
-    List {
-        #[arg(long)]
-        group: Option<String>,
-        #[arg(long, default_value_t = 25)]
-        limit: u32,
-        #[arg(long, default_value_t = 0)]
-        offset: u32,
-    },
+    List(search::ListArgs),
     /// Show a document's name, metadata, links and groups
     Show { id: String },
     /// Print a document's extracted text
@@ -455,29 +437,19 @@ async fn run(api: &Api, command: Command) -> Result<Value> {
             group,
             languages,
         } => upload_all(api, &files, group.as_deref(), &languages).await,
-        Command::Search {
-            query,
-            mode,
-            group,
-            limit,
-            offset,
-        } => {
-            let mut params = page_query(limit, offset, group);
-            params.extend([("query", query), ("search_mode", mode)]);
+        Command::Search(args) => {
             api.json(
                 api.request(Method::GET, "/api/search/enhanced")
-                    .query(&params),
+                    .query(&args.params()),
             )
             .await
         }
-        Command::List {
-            group,
-            limit,
-            offset,
-        } => {
-            let params = page_query(limit, offset, group);
-            api.json(api.request(Method::GET, "/api/documents").query(&params))
-                .await
+        Command::List(args) => {
+            api.json(
+                api.request(Method::GET, "/api/documents")
+                    .query(&args.params()),
+            )
+            .await
         }
         Command::Show { id } => api.get(&document(&id)).await,
         Command::Text { id } => {

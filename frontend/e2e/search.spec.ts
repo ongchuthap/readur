@@ -39,7 +39,8 @@ test.describe('Search Functionality', () => {
     await expect(searchBox(page)).toBeFocused();
     await expect(page.getByRole('button', { name: 'Search help' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Find anything in your documents' })).toBeVisible();
-    for (const name of ['Type', 'Label', 'Source', 'Added', 'Status']) {
+    await page.getByRole('button', { name: 'More filters' }).click();
+    for (const name of ['Document type', 'Issued by', 'Document date', 'Label', 'File type', 'Signed by', 'Number', 'File name', 'Source', 'Added', 'Status']) {
       await expect(page.getByRole('search', { name: 'Search and filter' }).getByRole('button', { name })).toBeVisible();
     }
   });

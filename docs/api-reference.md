@@ -489,7 +489,7 @@ The two cleanup endpoints act on the caller's own documents, administrators incl
 |-----------|------|---------|-------------|
 | `limit` | integer | `25` | Page size, at most 100 (larger values are clamped) |
 | `offset` | integer | `0` | Number of documents to skip (negative reads as 0) |
-| `sort_by` | string | `created_at` | `created_at`, `updated_at`, `filename`, `file_size`, `ocr_status`, `mime_type` or `ocr_confidence` |
+| `sort_by` | string | `created_at` | `created_at`, `updated_at`, `filename`, `file_size`, `ocr_status`, `mime_type`, `ocr_confidence` or `document_date` (the date on the paper) |
 | `sort_order` | string | `desc` | `asc` or `desc` |
 | `ocr_status` | string | | `pending`, `processing`, `completed` or `failed` |
 | `mime_types` | comma-separated strings | | Documents of any of these MIME types |
@@ -500,8 +500,15 @@ The two cleanup endpoints act on the caller's own documents, administrators incl
 | `source_types` | comma-separated strings | | Documents from any of these source types; `direct_upload` also matches documents without a source |
 | `created_from` | RFC 3339 timestamp | | Documents created at or after this instant |
 | `created_to` | RFC 3339 timestamp | | Documents created at or before this instant |
+| `document_types` | `\|`-separated strings | | Documents of any of these kinds, e.g. `Quyết định`. Capitals do not count; accents count only when the value has some |
+| `correspondents` | `\|`-separated strings | | Documents issued by any of these people or organisations, compared like `document_types` |
+| `signers` | `\|`-separated strings | | Documents signed by any of these people, compared like `document_types` |
+| `document_number` | string | | Documents whose number contains this; capitals, accents and the marks between the parts do not count |
+| `name` | string | | Documents whose file name contains every one of these words, in any order, with or without accents |
+| `dated_from` | date (`YYYY-MM-DD`) | | Documents that carry this date or a later one |
+| `dated_to` | date (`YYYY-MM-DD`) | | Documents that carry this date or an earlier one |
 
-Filters combine with AND. An unknown `sort_by` or `ocr_status`, or `created_from` later than `created_to`, gets `400 Bad Request`.
+Filters combine with AND. An unknown `sort_by` or `ocr_status`, `created_from` later than `created_to`, `dated_from` later than `dated_to`, or a `document_number` or `name` without a letter or digit gets `400 Bad Request`.
 
 #### List Documents
 
@@ -705,7 +712,7 @@ All search endpoints only see the documents the caller may see (their own; admin
 | `GET /api/search` | user | Simple-mode search, newest first by default, without ranking or snippets |
 | `GET /api/search/enhanced` | user | Search in any mode, ranked by relevance, with highlighted snippets |
 | `GET /api/search/timeline` | user | The number of matching documents per month, for the same parameters as a search |
-| `GET /api/search/facets` | user | The caller's MIME types and label names, with document counts |
+| `GET /api/search/facets` | user | The MIME types, kinds of paper, issuers and signers of the caller's documents, and the caller's label names, with document counts |
 
 #### Search Parameters
 
@@ -713,13 +720,13 @@ All search endpoints only see the documents the caller may see (their own; admin
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `query` | string | (empty) | Search text, matched against the document content and OCR text. At most 1000 bytes |
+| `query` | string | (empty) | Search text, matched against the document's name, content and OCR text. At most 1000 bytes |
 | `search_mode` | string | `simple` | `simple` (every word), `phrase` (adjacent words in order), `boolean` (operators) or `fuzzy` (similar spelling, cutoff from the caller's fuzzy search threshold setting). `GET /api/search` always searches in simple mode |
 | `limit` | integer | `25` | Page size, 1 to 1000 |
 | `offset` | integer | `0` | Number of results to skip |
 | `include_snippets` | boolean | `true` | Return snippets (enhanced search only) |
 | `snippet_length` | integer | `200` | Approximate snippet size in bytes, 1 to 2000; any other value is a `400 Bad Request` (the MCP search tool answers it with a tool error) |
-| `sort_by` | string | relevance | `created_at`, `updated_at`, `filename`, `file_size`, `ocr_status`, `mime_type` or `ocr_confidence`. Without it, enhanced search orders by relevance and `GET /api/search` newest first |
+| `sort_by` | string | relevance | `created_at`, `updated_at`, `filename`, `file_size`, `ocr_status`, `mime_type`, `ocr_confidence` or `document_date` (the date on the paper). Without it, enhanced search orders by relevance and `GET /api/search` newest first |
 | `sort_order` | string | `desc` | `asc` or `desc` |
 | `tags` | comma-separated strings | | Documents carrying any label with one of these names |
 | `mime_types` | comma-separated strings | | Documents of any of these MIME types |
@@ -730,8 +737,15 @@ All search endpoints only see the documents the caller may see (their own; admin
 | `ocr_status` | string | | `pending` (also documents without a status), `processing`, `completed` or `failed` |
 | `created_from` | RFC 3339 timestamp | | Documents created at or after this instant |
 | `created_to` | RFC 3339 timestamp | | Documents created at or before this instant |
+| `document_types` | `\|`-separated strings | | Documents of any of these kinds, e.g. `Quyết định`. Capitals do not count; accents count only when the value has some |
+| `correspondents` | `\|`-separated strings | | Documents issued by any of these people or organisations, compared like `document_types` |
+| `signers` | `\|`-separated strings | | Documents signed by any of these people, compared like `document_types` |
+| `document_number` | string | | Documents whose number contains this; capitals, accents and the marks between the parts do not count |
+| `name` | string | | Documents whose file name contains every one of these words, in any order, with or without accents |
+| `dated_from` | date (`YYYY-MM-DD`) | | Documents that carry this date or a later one |
+| `dated_to` | date (`YYYY-MM-DD`) | | Documents that carry this date or an earlier one |
 
-Filters combine with AND. A query that is too short or too long, an out-of-range `limit`, `offset` or `snippet_length`, an unknown `search_mode`, `sort_by` or `ocr_status`, or `created_from` later than `created_to` is a `400 Bad Request`. Errors have the usual [error body](#errors). `GET /api/search` gives them specific codes such as `SEARCH_QUERY_TOO_SHORT`.
+Filters combine with AND. A query that is too short or too long, an out-of-range `limit`, `offset` or `snippet_length`, an unknown `search_mode`, `sort_by` or `ocr_status`, `created_from` later than `created_to`, `dated_from` later than `dated_to`, or a `document_number` or `name` without a letter or digit is a `400 Bad Request`. Errors have the usual [error body](#errors). `GET /api/search` gives them specific codes such as `SEARCH_QUERY_TOO_SHORT`.
 
 The examples below run against a library of three documents: a PDF "invoice for march" (added 2024-03-10, labelled Finance), a PNG "scanned invoice" (2024-03-20) and a PNG "invoice copy" (2024-06-01).
 
@@ -839,7 +853,7 @@ The number of documents matching the search per UTC creation month, over all mat
 GET /api/search/facets
 ```
 
-The MIME types of the caller's documents and the names of all their labels, each with a document count (most used first, then by name), for building filters. Unused labels, such as the default labels every new account starts with, have a count of 0. Takes no parameters.
+The MIME types, kinds of paper, issuers and signers of the caller's documents and the names of all their labels, each with a document count (most used first, then by name), for building filters. At most 300 kinds, issuers and signers are listed; spellings that differ only in capitals count as one. Unused labels, such as the default labels every new account starts with, have a count of 0. Takes no parameters.
 
 **Response:** `200 OK`
 ```json
@@ -855,7 +869,10 @@ The MIME types of the caller's documents and the names of all their labels, each
     { "value": "Personal", "count": 0 },
     { "value": "To Review", "count": 0 },
     { "value": "Work", "count": 0 }
-  ]
+  ],
+  "document_types": [],
+  "correspondents": [],
+  "signers": []
 }
 ```
 

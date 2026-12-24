@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { HighlightedText, SnippetLine, bestSnippet, byteRangesToUtf16, matchRanges } from '../Highlight';
 import { shortType } from '../../../lib/fileType';
 import { NO_MIME_MATCH, groupOf, mimeTypesFor } from '../mime';
-import { DEFAULT_SIZE, parseQuery, toParams, withQuery, type LibraryQuery } from '../urlState';
+import { DEFAULT_SIZE, NO_FILTERS, hasFilters, parseQuery, toParams, withQuery, type LibraryQuery } from '../urlState';
 import { formatBytes, formatRelative } from '../format';
 
 const parse = (qs: string) => parseQuery(new URLSearchParams(qs));
@@ -15,7 +15,8 @@ describe('URL state', () => {
   });
 
   test('reads every parameter', () => {
-    const q = parse('q=tax&sort=file_size&order=asc&type=pdf,image&labels=a,b&group=g1&status=failed&source=s1,s2&from=2026-01-01&to=2026-02-01&page=3&size=100&mode=fuzzy');
+    const q = parse('q=tax&sort=file_size&order=asc&type=pdf,image&labels=a,b&group=g1&status=failed&source=s1,s2&from=2026-01-01&to=2026-02-01&page=3&size=100&mode=fuzzy' +
+      '&kind=Thông tư|Quyết định&issuer=Bộ Văn hóa, Thể thao và Du lịch&signer=An&number=22/2026&name=phân cấp&dated_from=2026-01-02&dated_to=2026-01-03');
     expect(q).toEqual({
       q: 'tax',
       sort: 'file_size',
@@ -29,6 +30,13 @@ describe('URL state', () => {
       sources: ['s1', 's2'],
       from: '2026-01-01',
       to: '2026-02-01',
+      kinds: ['Thông tư', 'Quyết định'],
+      issuers: ['Bộ Văn hóa, Thể thao và Du lịch'],
+      signers: ['An'],
+      number: '22/2026',
+      name: 'phân cấp',
+      datedFrom: '2026-01-02',
+      datedTo: '2026-01-03',
       page: 3,
       size: 100,
       mode: 'fuzzy',
@@ -55,6 +63,10 @@ describe('URL state', () => {
   test('round-trips through the URL, leaving defaults out', () => {
     const qs = 'q=tax&sort=filename&order=asc&type=office&labels=a&status=pending&source=uploaded&from=2026-01-01&to=2026-01-31&mode=phrase&page=2&size=25';
     expect(toParams(parse(qs)).toString()).toBe(qs);
+    const paper = parse('kind=a|b, c&issuer=d&signer=e&number=1&name=f&dated_from=2026-01-02&dated_to=2026-01-03');
+    expect(parseQuery(toParams(paper))).toEqual(paper);
+    expect(hasFilters(paper)).toBe(true);
+    expect(hasFilters({ ...paper, ...NO_FILTERS })).toBe(false);
     expect(toParams(parse('')).toString()).toBe('');
     expect(toParams({ ...parse(''), mode: 'simple' } as LibraryQuery).toString()).toBe('');
   });

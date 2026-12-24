@@ -55,13 +55,14 @@ export READUR_URL=https://readur.example.com
 export READUR_API_KEY=readur_pat_XXXXXXXX
 readur-cli upload hoa-don.pdf --language vie --language eng
 readur-cli search "hoa don tien dien"
+readur-cli list --type "Quyết định" --from "Thủ tướng Chính phủ" --since 2026-01-01
 readur-cli party create person "Nguyễn Văn An" --fact birth.date=12/3/1948
 ```
 
 | Command | Purpose |
 |---------|---------|
 | `upload` | Upload files, optionally into a `--group` and with an OCR `--language` |
-| `search`, `list` | Find documents, optionally in a `--group` |
+| `search`, `list` | Find documents, optionally in a `--group`, of a `--type`, `--from` an issuer, with a `--signer`, `--number` or `--name`, dated `--since` and `--until` a day |
 | `show`, `text` | A document's metadata, links and groups; its extracted text |
 | `download` | Save the original file (`-o`, `-` for standard output) |
 | `set` | Rename a document or change its metadata (`--name`, `--summary`, `--type`, `--number`, `--correspondent`, `--date`, `--signer`, `--language`, `--meta key=value`); an empty value clears a field |

@@ -132,6 +132,7 @@ export function SearchPage() {
         clearFilters={clearFilters}
         labels={facets.labels}
         sources={facets.sources}
+        paper={facets.paper}
         controls={
           searching ? (
             <Segmented<Order>

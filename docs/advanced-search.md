@@ -17,7 +17,7 @@ A search query is matched against a document's **text**: the text extracted from
 
 Only the start of an extremely long text is searched: PostgreSQL holds about a megabyte of distinct words per document, which takes a book of many thousand pages or a table with hundreds of thousands of different numbers.
 
-The query does **not** search file names, labels, file types, sources, sizes or dates, and there is no field syntax for them: `filename:invoice`, `label:urgent`, `type:pdf`, `source:webdav`, `size:>10MB` or `date:2024` are searched as ordinary words and will not do what they look like. To narrow a search by file type, label, OCR status, source or date, use the [filters](#filters); to find a file by name, sort the library by file name.
+The query also looks at the name of the document, without its ending: a search for `pdf` does not find every PDF. It does **not** search labels, file types, sources, sizes or dates, and there is no field syntax for them or for names: `filename:invoice`, `label:urgent`, `type:pdf`, `source:webdav`, `size:>10MB` or `date:2024` are searched as ordinary words and will not do what they look like. To narrow a search by kind of paper, issuer, number, file type, label, OCR status, source or date, or to the name alone, use the [filters](#filters).
 
 You can search with an empty query when at least one filter is set; otherwise a query needs at least 2 characters (and at most 1000).
 
@@ -158,6 +158,12 @@ Filters narrow a search (or the whole library, with no query) by properties of t
 | Source | `source_ids` | Comma-separated source (connection) IDs |
 | Source kind | `source_types` | Comma-separated source types such as `webdav`, `local_folder`, `s3`; `direct_upload` also matches every document that did not come from a source |
 | Added between | `created_from`, `created_to` | RFC 3339 timestamps, both inclusive. `created_from` may not be later than `created_to` |
+| Kind of paper | `document_types` | Kinds as shown on the document, separated by `\|`, e.g. `Quyết định\|Thông tư`. Capitals do not count, and accents only when the value has some: `quyet dinh` finds "Quyết định", while `Hùng` does not find "Hưng" |
+| Issued by | `correspondents` | People or organisations, separated by `\|`, compared like the kind of paper |
+| Signed by | `signers` | People, separated by `\|`, compared like the kind of paper |
+| Number | `document_number` | Any part of the number. Capitals, accents and the marks between the parts do not count: `1953 qd ttg` finds "1953/QĐ-TTg" |
+| Name | `name` | Words the file name must all contain, in any order, with or without accents |
+| Dated between | `dated_from`, `dated_to` | The date on the paper as `YYYY-MM-DD`, both inclusive. Documents without a date never match |
 
 There are no size filters, and no filters on modification or access time.
 
@@ -165,7 +171,7 @@ There are no size filters, and no filters on modification or access time.
 
 Without a sort, `GET /api/search/enhanced` (and the library, when **Relevance** is chosen) orders results by relevance: full-text rank in simple, phrase and Operators mode, word similarity in fuzzy mode, with ties broken by newest first. `GET /api/search` always orders newest first unless a sort is given.
 
-- `sort_by`: `created_at`, `updated_at`, `filename`, `file_size`, `ocr_status`, `mime_type` or `ocr_confidence`
+- `sort_by`: `created_at`, `updated_at`, `filename`, `file_size`, `ocr_status`, `mime_type`, `ocr_confidence` or `document_date` (the date on the paper)
 - `sort_order`: `asc` or `desc` (default `desc`)
 - `limit`: results per page, 1 to 1000 (default 25)
 - `offset`: results to skip (default 0)
@@ -178,7 +184,7 @@ All search endpoints take a bearer token and only return documents the caller ma
 |----------|--------------|
 | `GET /api/search` | Simple-mode search, newest first by default, without snippets or ranking |
 | `GET /api/search/enhanced` | Search in any mode, ranked by relevance, with highlighted snippets |
-| `GET /api/search/facets` | The caller's MIME types and label names, with document counts, for building filters |
+| `GET /api/search/facets` | The caller's MIME types, kinds of paper, issuers, signers and label names, with document counts, for building filters |
 | `GET /api/search/timeline` | The number of matching documents per month (`YYYY-MM`), for the same parameters as a search |
 
 Parameters of `GET /api/search` and `GET /api/search/enhanced`, besides the filters and sorting above:

@@ -107,9 +107,9 @@ Every tool acts as the user who owns the key and sees exactly what that user see
 
 | Tool | What it does |
 |------|--------------|
-| `search_documents` | Full-text search over document names and OCR text |
+| `search_documents` | Full-text search over document names and OCR text. Like `enhanced_search` it can narrow by what the paper says of itself: `document_types`, `correspondents`, `signers`, `document_number`, `dated_from` and `dated_to` |
 | `enhanced_search` | Search with a mode (simple, phrase, fuzzy, boolean) and text snippets around each match. Fuzzy finds words spelled close to the query in documents of any length, using the calling user's fuzzy search threshold setting ([details](advanced-search.md#fuzzy-search-similar-spelling)). See [Boolean search syntax](#boolean-search-syntax) |
-| `get_search_facets` | Document counts per MIME type and tag, for narrowing a search |
+| `get_search_facets` | Document counts per MIME type, kind of paper, issuer, signer and tag, for narrowing a search |
 
 #### Boolean search syntax
 

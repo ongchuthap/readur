@@ -125,8 +125,8 @@ test.describe('Document Management', () => {
     await page.goto('/documents');
     await expect(helpers.documentCards()).toHaveCount(2);
 
-    await page.getByRole('search', { name: 'Search and filter' }).getByRole('button', { name: 'Type' }).click();
-    await page.getByRole('dialog', { name: 'Type' }).getByText('Images', { exact: true }).click();
+    await page.getByRole('search', { name: 'Search and filter' }).getByRole('button', { name: 'File type' }).click();
+    await page.getByRole('dialog', { name: 'File type' }).getByText('Images', { exact: true }).click();
     await expect(page).toHaveURL(/type=image/);
     await page.keyboard.press('Escape');
 

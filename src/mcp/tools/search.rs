@@ -2,6 +2,7 @@
 //! endpoints receive and run it through the shared functions in
 //! `services::search`, so results and validation match the web UI.
 
+use chrono::NaiveDate;
 use http::request::Parts;
 use rmcp::{
     handler::server::{tool::Extension, wrapper::Parameters},
@@ -27,8 +28,8 @@ const DEFAULT_SNIPPET_LENGTH: u32 = 200;
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SearchDocumentsParams {
-    /// Text to search for in document content and OCR-extracted text (at
-    /// least 2 characters, unless a filter is given).
+    /// Text to search for in document names, content and OCR-extracted text
+    /// (at least 2 characters, or empty when a filter is given).
     pub query: String,
     /// Maximum number of results (default 25, max 100).
     pub limit: Option<u32>,
@@ -44,6 +45,23 @@ pub struct SearchDocumentsParams {
     pub group_ids: Option<Vec<Uuid>>,
     /// Only documents with this OCR status: pending, processing, completed or failed.
     pub ocr_status: Option<String>,
+    /// Only these kinds of paper, e.g. ["Quyết định", "Hóa đơn"], as get_search_facets lists them.
+    pub document_types: Option<Vec<String>>,
+    /// Only documents issued by one of these, as get_search_facets lists them.
+    pub correspondents: Option<Vec<String>>,
+    /// Only documents signed by one of these people.
+    pub signers: Option<Vec<String>>,
+    /// Only documents whose number contains this, e.g. "1953/QĐ-TTg" or "1953".
+    pub document_number: Option<String>,
+    /// Only documents whose file name contains every one of these words.
+    pub name: Option<String>,
+    /// Only documents that carry this date (YYYY-MM-DD) or a later one. This is the date on the
+    /// paper, not the day it was added.
+    #[schemars(with = "Option<String>")]
+    pub dated_from: Option<NaiveDate>,
+    /// Only documents that carry this date (YYYY-MM-DD) or an earlier one.
+    #[schemars(with = "Option<String>")]
+    pub dated_to: Option<NaiveDate>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema)]
@@ -77,8 +95,8 @@ impl From<McpSearchMode> for SearchMode {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EnhancedSearchParams {
-    /// Text to search for in document content and OCR-extracted text (at
-    /// least 2 characters, unless a filter is given).
+    /// Text to search for in document names, content and OCR-extracted text
+    /// (at least 2 characters, or empty when a filter is given).
     pub query: String,
     /// How to match the query: simple (default), phrase, fuzzy or boolean.
     pub search_mode: Option<McpSearchMode>,
@@ -100,6 +118,23 @@ pub struct EnhancedSearchParams {
     pub group_ids: Option<Vec<Uuid>>,
     /// Only documents with this OCR status: pending, processing, completed or failed.
     pub ocr_status: Option<String>,
+    /// Only these kinds of paper, e.g. ["Quyết định", "Hóa đơn"], as get_search_facets lists them.
+    pub document_types: Option<Vec<String>>,
+    /// Only documents issued by one of these, as get_search_facets lists them.
+    pub correspondents: Option<Vec<String>>,
+    /// Only documents signed by one of these people.
+    pub signers: Option<Vec<String>>,
+    /// Only documents whose number contains this, e.g. "1953/QĐ-TTg" or "1953".
+    pub document_number: Option<String>,
+    /// Only documents whose file name contains every one of these words.
+    pub name: Option<String>,
+    /// Only documents that carry this date (YYYY-MM-DD) or a later one. This is the date on the
+    /// paper, not the day it was added.
+    #[schemars(with = "Option<String>")]
+    pub dated_from: Option<NaiveDate>,
+    /// Only documents that carry this date (YYYY-MM-DD) or an earlier one.
+    #[schemars(with = "Option<String>")]
+    pub dated_to: Option<NaiveDate>,
 }
 
 /// Empty filter lists mean "no filter", as an omitted REST query parameter does.
@@ -124,6 +159,13 @@ impl From<SearchDocumentsParams> for SearchRequest {
             label_ids: non_empty(p.label_ids),
             group_ids: non_empty(p.group_ids),
             ocr_status: p.ocr_status,
+            document_types: non_empty(p.document_types),
+            correspondents: non_empty(p.correspondents),
+            signers: non_empty(p.signers),
+            document_number: p.document_number,
+            name: p.name,
+            dated_from: p.dated_from,
+            dated_to: p.dated_to,
             ..Default::default()
         }
     }
@@ -147,6 +189,13 @@ impl From<EnhancedSearchParams> for SearchRequest {
             label_ids: non_empty(p.label_ids),
             group_ids: non_empty(p.group_ids),
             ocr_status: p.ocr_status,
+            document_types: non_empty(p.document_types),
+            correspondents: non_empty(p.correspondents),
+            signers: non_empty(p.signers),
+            document_number: p.document_number,
+            name: p.name,
+            dated_from: p.dated_from,
+            dated_to: p.dated_to,
             ..Default::default()
         }
     }
@@ -215,8 +264,9 @@ fn format_results(heading: &str, request: &SearchRequest, response: &SearchRespo
 #[tool_router(router = search_router, vis = "pub(crate)")]
 impl ReadurMcp {
     #[tool(
-        description = "Search documents by text in their content and OCR-extracted text, newest first. \
-Optionally filter by MIME type, label name (tags), label ID or OCR status. Returns matching documents \
+        description = "Search documents by text in their name, content and OCR-extracted text, newest first. \
+Filter by what the paper says of itself (kind, issuer, signer, number, date), by MIME type, label, group \
+or OCR status; with a filter the query may be empty. Returns matching documents \
 with IDs you can pass to get_document or get_document_ocr_text. Use enhanced_search for relevance \
 ranking, match snippets and phrase/fuzzy/boolean matching.",
         annotations(
@@ -272,8 +322,8 @@ filters as search_documents.",
     }
 
     #[tool(
-        description = "List filter values for searching: the MIME types of the documents you can \
-search (with counts), and every label you own with how many of those documents carry it. \
+        description = "List filter values for searching: the MIME types, kinds of paper, issuers and signers \
+of the documents you can search (with counts), and every label you own with how many of those documents carry it. \
 Labels with no documents are listed separately; filtering on them finds nothing.",
         annotations(
             title = "Get Search Facets",
@@ -315,6 +365,16 @@ fn facets_text(facets: &SearchFacetsResponse, is_admin: bool) -> String {
         lines.push("  (none)".to_string());
     }
     lines.extend(facets.mime_types.iter().map(line));
+    for (heading, values) in [
+        ("Kinds of paper", &facets.document_types),
+        ("Issuers", &facets.correspondents),
+        ("Signers", &facets.signers),
+    ] {
+        if !values.is_empty() {
+            lines.push(format!("{heading} ({scope}):"));
+            lines.extend(values.iter().map(line));
+        }
+    }
 
     let (used, unused): (Vec<_>, Vec<_>) = facets.tags.iter().partition(|tag| tag.count > 0);
     lines.push("Your labels:".to_string());
@@ -415,6 +475,8 @@ mod tests {
         let facets = SearchFacetsResponse {
             mime_types: vec![item("application/pdf", 3)],
             tags: vec![item("Invoices", 2), item("Empty", 0)],
+            signers: vec![item("Nguyễn Văn An", 1)],
+            ..Default::default()
         };
         let text = facets_text(&facets, false);
         assert!(text.contains("  - Invoices (2 documents)"), "{text}");
@@ -427,6 +489,8 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("MIME types (your documents)"), "{text}");
+        assert!(text.contains("Signers (your documents):\n  - Nguyễn Văn An (1 document)"), "{text}");
+        assert!(!text.contains("Issuers"), "{text}");
     }
 
     #[test]
@@ -434,6 +498,7 @@ mod tests {
         let facets = SearchFacetsResponse {
             mime_types: vec![],
             tags: vec![item("Old", 0)],
+            ..Default::default()
         };
         let text = facets_text(&facets, true);
         assert!(text.contains("MIME types (all users' documents)"), "{text}");

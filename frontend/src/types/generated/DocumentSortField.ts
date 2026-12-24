@@ -3,4 +3,4 @@
 /**
  * Whitelisted columns that document lists and searches can be sorted by.
  */
-export type DocumentSortField = "created_at" | "updated_at" | "filename" | "file_size" | "ocr_status" | "mime_type" | "ocr_confidence";
+export type DocumentSortField = "created_at" | "updated_at" | "filename" | "file_size" | "ocr_status" | "mime_type" | "ocr_confidence" | "document_date";

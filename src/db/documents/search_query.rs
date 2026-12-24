@@ -22,8 +22,8 @@
 //!
 //! Matching renders the AST as a SQL condition rather than one tsquery (see
 //! [`BooleanQuery::to_sql`]): words are matched against the whole document
-//! (content and OCR text together), so `NOT draft` excludes a document whose
-//! draft is in either field, while phrases and followed-by chains must match
+//! (name, content and OCR text together), so `NOT draft` excludes a document whose
+//! draft is in any field, while phrases and followed-by chains must match
 //! within a single field, so they never span the join of the two.
 
 use std::iter::Peekable;
@@ -433,13 +433,14 @@ fn push_highlight(terms: &mut Vec<String>, text: &str) {
 
 // -------------------------------------------------------------------- SQL
 
-/// A document's searchable text (content and OCR text) as one tsvector: the
+/// A document's searchable text (its name, content and OCR text) as one tsvector: the
 /// stored column the `idx_documents_content_search` GIN index serves.
 pub(crate) const DOCUMENT_TSVECTOR: &str = "search_words";
 /// Each field's own tsvector. No index serves these, so single-field
 /// matches are prefiltered on `DOCUMENT_TSVECTOR` (see `single_field_match`).
-const CONTENT_TSVECTOR: &str = "public.readur_words(content, NULL)";
-const OCR_TSVECTOR: &str = "public.readur_words(NULL, ocr_text)";
+const CONTENT_TSVECTOR: &str = "public.readur_words(content, NULL, NULL)";
+const OCR_TSVECTOR: &str = "public.readur_words(NULL, ocr_text, NULL)";
+const NAME_TSVECTOR: &str = "public.readur_words(NULL, NULL, original_filename)";
 
 /// The SQL opening a tsquery function call; the bound input and `)` follow.
 pub(crate) const TO_TSQUERY: &str = "to_tsquery('public.readur_search', ";
@@ -480,8 +481,8 @@ pub(crate) fn document_match(function: &'static str, input: &str) -> Vec<SqlPart
     vector_match(DOCUMENT_TSVECTOR, function, input)
 }
 
-/// The content or the OCR text on its own matches `function(input)`: right
-/// for phrases, which must not match across the join of the two fields.
+/// The name, the content or the OCR text on its own matches `function(input)`: right
+/// for phrases, which must not match across the join of two fields.
 ///
 /// `prefilter`, when given, is a tsquery the whole document must also match,
 /// which the GIN index answers, so only its candidates have their fields'
@@ -502,6 +503,8 @@ pub(crate) fn single_field_match(
     parts.extend(vector_match(CONTENT_TSVECTOR, function, input));
     parts.push(SqlPart::Sql(" OR "));
     parts.extend(vector_match(OCR_TSVECTOR, function, input));
+    parts.push(SqlPart::Sql(" OR "));
+    parts.extend(vector_match(NAME_TSVECTOR, function, input));
     parts.push(SqlPart::Sql("))"));
     parts
 }

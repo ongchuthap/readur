@@ -1,10 +1,12 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
-use crate::models::search::{deserialize_comma_separated, deserialize_comma_separated_uuids};
+use crate::models::search::{
+    deserialize_bar_separated, deserialize_comma_separated, deserialize_comma_separated_uuids,
+};
 use crate::models::{DocumentFilters, DocumentSortField, SortOrder};
 
 // Response types the document routes share with `services::documents`; they live in `models`.
@@ -53,6 +55,28 @@ pub struct PaginationQuery {
     pub created_from: Option<DateTime<Utc>>,
     /// Only documents created at or before this RFC 3339 timestamp
     pub created_to: Option<DateTime<Utc>>,
+    /// Filter by kind of paper as shown on the document, e.g. `Quyết định` (`|`-separated, matches
+    /// any). Case does not count, nor do accents when the value has none.
+    #[serde(default, deserialize_with = "deserialize_bar_separated")]
+    #[ts(optional = nullable, type = "string")]
+    pub document_types: Option<Vec<String>>,
+    /// Filter by issuer (`|`-separated, since names contain commas; matches any)
+    #[serde(default, deserialize_with = "deserialize_bar_separated")]
+    #[ts(optional = nullable, type = "string")]
+    pub correspondents: Option<Vec<String>>,
+    /// Filter by who signed (`|`-separated, matches any)
+    #[serde(default, deserialize_with = "deserialize_bar_separated")]
+    #[ts(optional = nullable, type = "string")]
+    pub signers: Option<Vec<String>>,
+    /// Only documents whose number contains this, e.g. `1953/QĐ-TTg`. Case, accents and the marks
+    /// between the parts do not count.
+    pub document_number: Option<String>,
+    /// Only documents whose file name contains every one of these words
+    pub name: Option<String>,
+    /// Only documents that carry this date (`YYYY-MM-DD`) or a later one
+    pub dated_from: Option<NaiveDate>,
+    /// Only documents that carry this date (`YYYY-MM-DD`) or an earlier one
+    pub dated_to: Option<NaiveDate>,
 }
 
 impl PaginationQuery {
@@ -68,6 +92,13 @@ impl PaginationQuery {
             source_types: self.source_types.clone(),
             created_from: self.created_from,
             created_to: self.created_to,
+            document_types: self.document_types.clone(),
+            correspondents: self.correspondents.clone(),
+            signers: self.signers.clone(),
+            document_number: self.document_number.clone(),
+            name: self.name.clone(),
+            dated_from: self.dated_from,
+            dated_to: self.dated_to,
         }
     }
 }
@@ -214,6 +245,13 @@ impl Default for PaginationQuery {
             source_types: None,
             created_from: None,
             created_to: None,
+            document_types: None,
+            correspondents: None,
+            signers: None,
+            document_number: None,
+            name: None,
+            dated_from: None,
+            dated_to: None,
         }
     }
 }

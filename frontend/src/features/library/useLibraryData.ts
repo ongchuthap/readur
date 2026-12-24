@@ -2,14 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LABELS_CHANGED_EVENT, type LabelData } from '../labels';
 import {
+  fetchFacets,
   fetchLabels,
-  fetchMimeTypes,
   fetchRows,
   fetchSources,
   listParams,
   searchParams,
   type LibraryRow,
   type LibrarySource,
+  type PaperFacets,
   type RowsPage,
   WATCH_SOURCE_TYPE,
 } from './data';
@@ -27,12 +28,15 @@ const inOcr = (row: Pick<LibraryRow, 'ocr_status'>) => {
   return state === 'pending' || state === 'processing';
 };
 
-/** Filter values: labels, connections and the MIME types present in the library. */
+const NO_PAPER: PaperFacets = { kinds: [], issuers: [], signers: [] };
+
+/** Filter values: labels, connections, and the MIME types and kinds of paper in the library. */
 export function useFacets() {
   const [labels, setLabels] = useState<LabelData[]>([]);
   const [sources, setSources] = useState<LibrarySource[]>([]);
   const [mimeTypes, setMimeTypes] = useState<string[] | null>(null);
   const [mimeReady, setMimeReady] = useState(false);
+  const [paper, setPaper] = useState(NO_PAPER);
 
   useEffect(() => {
     let live = true;
@@ -42,8 +46,12 @@ export function useFacets() {
     fetchSources()
       .then((s) => live && setSources(s))
       .catch(() => undefined);
-    fetchMimeTypes()
-      .then((m) => live && setMimeTypes(m))
+    fetchFacets()
+      .then((found) => {
+        if (!live) return;
+        setMimeTypes(found.mimeTypes);
+        setPaper(found.paper);
+      })
       .catch(() => undefined)
       .finally(() => live && setMimeReady(true));
     return () => {
@@ -71,7 +79,7 @@ export function useFacets() {
     [],
   );
 
-  return { labels, addLabel, sources, mimeTypes, mimeReady };
+  return { labels, addLabel, sources, mimeTypes, mimeReady, paper };
 }
 
 /**

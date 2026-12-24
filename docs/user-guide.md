@@ -71,13 +71,13 @@ Readur's search capabilities are designed to help you find documents quickly, ev
 
 #### How Search Works
 
-The full-text search looks through all the text extracted from your documents (including OCR text); it does not search file names or labels, which you narrow down with filters instead. It automatically handles word variations (stemming): when you search for "running," it will also find documents containing "run" or "runs."
+The full-text search looks through all the text extracted from your documents (including OCR text) and through their names; it does not search labels, which you narrow down with filters instead. It automatically handles word variations (stemming): when you search for "running," it will also find documents containing "run" or "runs."
 
 For exact phrase searches, use Exact phrase mode, or put your terms in quotes like `"quarterly report"` in Operators mode. To exclude certain terms, use a minus sign in Operators mode: `invoice -draft` will find invoices but exclude any documents containing the word "draft."
 
 #### Refining Your Search
 
-Use the search filters to narrow down results when you have too many matches. Set a date range if you remember roughly when the document was created or uploaded. Filter by file type when you know you're looking for a PDF versus an image. You can also filter by the labels you've applied to documents or by which source they came from.
+Use the search filters to narrow down results when you have too many matches. Set a date range if you remember roughly when the document was created or uploaded. Filter by the kind of paper, who issued or signed it, its number or the date it carries, all of which Readur reads from the document itself. Filter by file type when you know you're looking for a PDF versus an image. You can also filter by the labels you've applied to documents or by which source they came from.
 
 The search syntax gives you powerful control when you need it. Search for `tag:important invoice` to find invoices you've labeled as important, or `type:pdf contract` to find only PDF files containing the word "contract." Combine multiple techniques: `"project status" tag:urgent 2024` finds documents with the exact phrase "project status" that are labeled urgent and contain "2024."
 
@@ -127,7 +127,7 @@ Readur's search system gives you multiple ways to find documents, from simple ke
 
 ### Different Ways to Search
 
-Simple search (**All words**) works for most situations: type what you're looking for and Readur finds documents containing every word, handling word variations such as plurals. To find an exact phrase, switch the search to **Exact phrase** mode (or use quotes in **Operators** mode, like `"quarterly report"`). **Similar spelling** (fuzzy) mode tolerates typos and OCR slips: it finds documents of any length containing a word spelled close to the query (`invoce` finds "invoice"), ranked by how close the spelling is. How close is close enough is your fuzzy search threshold in Settings. When you need precise control, switch the search to **Operators** (boolean) mode and combine terms with AND, OR and NOT. Search looks at a document's extracted and OCR text, not its file name or labels; use filters for those.
+Simple search (**All words**) works for most situations: type what you're looking for and Readur finds documents containing every word, handling word variations such as plurals. To find an exact phrase, switch the search to **Exact phrase** mode (or use quotes in **Operators** mode, like `"quarterly report"`). **Similar spelling** (fuzzy) mode tolerates typos and OCR slips: it finds documents of any length containing a word spelled close to the query (`invoce` finds "invoice"), ranked by how close the spelling is. How close is close enough is your fuzzy search threshold in Settings. When you need precise control, switch the search to **Operators** (boolean) mode and combine terms with AND, OR and NOT. Search looks at a document's name and its extracted and OCR text, not its labels; use filters for those.
 
 ### Boolean (Operators) Search
 

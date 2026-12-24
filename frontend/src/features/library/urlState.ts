@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import type { SearchMode } from '../../types/generated';
 import { TYPE_GROUPS, type TypeGroup } from './mime';
 
-export const SORT_FIELDS = ['created_at', 'updated_at', 'filename', 'file_size', 'ocr_status', 'mime_type'] as const;
+export const SORT_FIELDS = ['created_at', 'updated_at', 'filename', 'file_size', 'ocr_status', 'mime_type', 'document_date'] as const;
 export type SortField = (typeof SORT_FIELDS)[number];
 export type SortOrder = 'asc' | 'desc';
 
@@ -45,15 +45,26 @@ export interface LibraryQuery {
   /** YYYY-MM-DD, inclusive. */
   from: string | null;
   to: string | null;
+  /** What the paper says of itself: its kind, who issued and signed it, its number. */
+  kinds: string[];
+  issuers: string[];
+  signers: string[];
+  number: string | null;
+  /** Words of the file name. */
+  name: string | null;
+  /** The date on the paper: YYYY-MM-DD, inclusive. */
+  datedFrom: string | null;
+  datedTo: string | null;
   page: number;
   size: number;
   /** Search syntax; unset means simple. */
   mode: SearchMode | null;
 }
 
-const list = (value: string | null) =>
+/** Names contain commas, so lists of them are split at bars. */
+const list = (value: string | null, separator = ',') =>
   (value ?? '')
-    .split(',')
+    .split(separator)
     .map((s) => s.trim())
     .filter(Boolean);
 
@@ -82,6 +93,13 @@ export function parseQuery(params: URLSearchParams): LibraryQuery {
     sources: list(params.get('source')),
     from: day(params.get('from')),
     to: day(params.get('to')),
+    kinds: list(params.get('kind'), '|'),
+    issuers: list(params.get('issuer'), '|'),
+    signers: list(params.get('signer'), '|'),
+    number: params.get('number') || null,
+    name: params.get('name') || null,
+    datedFrom: day(params.get('dated_from')),
+    datedTo: day(params.get('dated_to')),
     page: Number.isFinite(page) && page > 1 ? page : 1,
     size: (PAGE_SIZES as readonly number[]).includes(size) ? size : DEFAULT_SIZE,
     mode: oneOf(params.get('mode'), SEARCH_MODES),
@@ -105,14 +123,22 @@ export function toParams(query: LibraryQuery): URLSearchParams {
   if (query.sources.length) p.set('source', query.sources.join(','));
   if (query.from) p.set('from', query.from);
   if (query.to) p.set('to', query.to);
+  if (query.kinds.length) p.set('kind', query.kinds.join('|'));
+  if (query.issuers.length) p.set('issuer', query.issuers.join('|'));
+  if (query.signers.length) p.set('signer', query.signers.join('|'));
+  if (query.number) p.set('number', query.number);
+  if (query.name) p.set('name', query.name);
+  if (query.datedFrom) p.set('dated_from', query.datedFrom);
+  if (query.datedTo) p.set('dated_to', query.datedTo);
   if (query.mode && query.mode !== 'simple') p.set('mode', query.mode);
   if (query.page > 1) p.set('page', String(query.page));
   if (query.size !== DEFAULT_SIZE) p.set('size', String(query.size));
   return p;
 }
 
+const FILTER_KEYS = ['type', 'labels', 'label', 'group', 'status', 'source', 'from', 'to', 'kind', 'issuer', 'signer', 'number', 'name', 'dated_from', 'dated_to'] as const;
 /** Every URL key the Library owns; anything else (an open drawer, say) belongs to someone else. */
-export const LIBRARY_KEYS = ['q', 'sort', 'order', 'type', 'labels', 'label', 'group', 'status', 'source', 'from', 'to', 'page', 'size', 'mode'] as const;
+export const LIBRARY_KEYS = ['q', 'sort', 'order', ...FILTER_KEYS, 'page', 'size', 'mode'] as const;
 
 /** `query`'s params followed by every param of `prev` the Library does not own, as they were. */
 export function withQuery(prev: URLSearchParams, query: LibraryQuery): URLSearchParams {
@@ -125,18 +151,28 @@ export function withQuery(prev: URLSearchParams, query: LibraryQuery): URLSearch
 export type QueryPatch = Partial<Omit<LibraryQuery, 'sortExplicit'>>;
 
 /** The patch that removes every filter (not the search text). */
-export const NO_FILTERS: QueryPatch = { types: [], labels: [], group: null, status: null, sources: [], from: null, to: null };
+export const NO_FILTERS: QueryPatch = {
+  types: [],
+  labels: [],
+  group: null,
+  status: null,
+  sources: [],
+  from: null,
+  to: null,
+  kinds: [],
+  issuers: [],
+  signers: [],
+  number: null,
+  name: null,
+  datedFrom: null,
+  datedTo: null,
+};
 
 export function hasFilters(query: LibraryQuery): boolean {
-  return Boolean(
-    query.types.length ||
-      query.labels.length ||
-      query.group ||
-      query.status ||
-      query.sources.length ||
-      query.from ||
-      query.to,
-  );
+  return (Object.keys(NO_FILTERS) as (keyof LibraryQuery)[]).some((key) => {
+    const value = query[key];
+    return Array.isArray(value) ? value.length > 0 : Boolean(value);
+  });
 }
 
 /** Search mode: a query long enough to send. */

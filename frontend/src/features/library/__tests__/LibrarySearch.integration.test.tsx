@@ -23,7 +23,7 @@ describe('Search (integration)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Advanced search' })).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: 'Search documents' })).toBeInTheDocument();
     const strip = screen.getByRole('search', { name: 'Search and filter' });
-    for (const name of ['Type', 'Collection', 'Status', 'Source', 'Added']) {
+    for (const name of ['Document type', 'Issued by', 'Document date', 'Label', 'File type']) {
       expect(within(strip).getByRole('button', { name })).toBeInTheDocument();
     }
     await settle();

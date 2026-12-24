@@ -41,4 +41,32 @@ created_from: string | null,
 /**
  * Only documents created at or before this instant
  */
-created_to: string | null, };
+created_to: string | null, 
+/**
+ * Match any of these kinds of paper ("Quyết định", "Hóa đơn")
+ */
+document_types: Array<string> | null, 
+/**
+ * Match documents issued by any of these people or organisations
+ */
+correspondents: Array<string> | null, 
+/**
+ * Match documents signed by any of these people
+ */
+signers: Array<string> | null, 
+/**
+ * Match documents whose number contains this; accents and marks between the parts do not count
+ */
+document_number: string | null, 
+/**
+ * Match documents whose file name contains every one of these words
+ */
+name: string | null, 
+/**
+ * Only documents that carry this date or a later one
+ */
+dated_from: string | null, 
+/**
+ * Only documents that carry this date or an earlier one
+ */
+dated_to: string | null, };

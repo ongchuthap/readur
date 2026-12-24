@@ -55,13 +55,16 @@ describe('Search page', () => {
       );
     });
 
-    test('offers the filters: type, label, source, added and status', async () => {
+    test('offers the usual filters, and the rest on request', async () => {
       renderSearch();
       await settle();
       const strip = screen.getByRole('search', { name: 'Search and filter' });
-      for (const name of ['Type', 'Label', 'Source', 'Added', 'Status']) {
-        expect(within(strip).getByRole('button', { name })).toBeInTheDocument();
-      }
+      const names = () => within(strip).getAllByRole('button').map((b) => b.textContent);
+      const usual = ['Document type', 'Issued by', 'Document date', 'Label', 'File type'];
+      expect(names()).toEqual([...usual, 'More filters']);
+      await userEvent.click(within(strip).getByRole('button', { name: 'More filters' }));
+      const rest = ['Signed by', 'Number', 'File name', 'Source', 'Added', 'Status'];
+      expect(names()).toEqual([...usual, ...rest, 'Fewer filters']);
     });
 
     test('before a search it explains what can be searched and sends nothing', async () => {

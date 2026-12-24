@@ -9,7 +9,7 @@ import { TYPE_GROUPS, TYPE_GROUP_LABELS, type TypeGroup } from './mime';
 import { STATUSES, UPLOADED, WATCHED, type OcrStatus } from './urlState';
 import styles from './Library.module.css';
 
-const toggle = <T,>(list: readonly T[], item: T): T[] =>
+export const toggle = <T,>(list: readonly T[], item: T): T[] =>
   list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 
 export const STATUS_WORDS: Record<OcrStatus, { key: string; fallback: string }> = {
@@ -75,7 +75,7 @@ export function LabelPanel({
 }
 
 /** Closes the surrounding filter popover after a single-choice pick. */
-function useClosePopover() {
+export function useClosePopover() {
   const state = useContext(OverlayTriggerStateContext);
   return () => state?.close();
 }
@@ -154,18 +154,18 @@ export function presetFrom(days: number, now = new Date()): string {
   return isoDay(d);
 }
 
-export function AddedPanel({
-  from,
-  to,
-  onChange,
-}: {
+interface DayRange {
   from: string | null;
   to: string | null;
-  onChange: (range: { from: string | null; to: string | null }) => void;
-}) {
+}
+
+interface DayRangeProps extends DayRange {
+  onChange: (range: DayRange) => void;
+}
+
+export function AddedPanel({ from, to, onChange }: DayRangeProps) {
   const { t } = useTranslation();
   const close = useClosePopover();
-  const invalid = Boolean(from && to && from > to);
   return (
     <div className={styles.panel}>
       <div className={styles.presets}>
@@ -183,22 +183,30 @@ export function AddedPanel({
           </Button>
         ))}
       </div>
-      <div className={styles.dateRow}>
-        <TextField
-          type="date"
-          label={t('library.added.from', 'From')}
-          value={from ?? ''}
-          onChange={(v) => onChange({ from: v || null, to })}
-        />
-        <TextField
-          type="date"
-          label={t('library.added.to', 'To')}
-          value={to ?? ''}
-          onChange={(v) => onChange({ from, to: v || null })}
-          isInvalid={invalid}
-          errorMessage={t('library.added.order', 'The end date is before the start date')}
-        />
-      </div>
+      <DayRangeFields from={from} to={to} onChange={onChange} />
+    </div>
+  );
+}
+
+/** The first and the last day of a range, either of which may be left open. */
+export function DayRangeFields({ from, to, onChange }: DayRangeProps) {
+  const { t } = useTranslation();
+  return (
+    <div className={styles.dateRow}>
+      <TextField
+        type="date"
+        label={t('library.added.from', 'From')}
+        value={from ?? ''}
+        onChange={(v) => onChange({ from: v || null, to })}
+      />
+      <TextField
+        type="date"
+        label={t('library.added.to', 'To')}
+        value={to ?? ''}
+        onChange={(v) => onChange({ from, to: v || null })}
+        isInvalid={Boolean(from && to && from > to)}
+        errorMessage={t('library.added.order', 'The end date is before the start date')}
+      />
     </div>
   );
 }

@@ -5,6 +5,7 @@ mod glance;
 mod helpers;
 mod management;
 mod operations;
+mod paper_filters;
 mod search;
 mod search_query;
 mod snippets;

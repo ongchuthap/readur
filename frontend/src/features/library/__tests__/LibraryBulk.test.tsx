@@ -177,6 +177,7 @@ describe('Library bulk actions', () => {
     const user = userEvent.setup();
     renderLibrary();
     await select(user, /lease\.pdf/);
+    await user.click(screen.getByRole('button', { name: 'More filters' }));
     await user.click(screen.getByRole('button', { name: 'Status' }));
     await user.click(await screen.findByRole('radio', { name: 'Failed' }));
     await waitFor(() => expect(currentUrl()).toBe('/documents?status=failed'));

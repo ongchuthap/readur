@@ -1,11 +1,22 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FilterChip, Select, SelectItem } from '../../ui';
+import { Button, FilterChip, Select, SelectItem, type FilterChipProps } from '../../ui';
 import { useGroups } from '../groups';
 import type { LabelData } from '../labels';
-import type { LibrarySource } from './data';
-import { ADDED_PRESETS, AddedPanel, LabelPanel, SourcePanel, STATUS_WORDS, StatusPanel, TypePanel, presetFrom } from './filterPanels';
+import type { LibrarySource, PaperFacets } from './data';
+import {
+  ADDED_PRESETS,
+  AddedPanel,
+  DayRangeFields,
+  LabelPanel,
+  SourcePanel,
+  STATUS_WORDS,
+  StatusPanel,
+  TypePanel,
+  presetFrom,
+} from './filterPanels';
 import { TYPE_GROUP_LABELS } from './mime';
+import { TextPanel, ValuePanel } from './paperPanels';
 import { SORT_FIELDS, UPLOADED, WATCHED, hasFilters, type LibraryQuery, type QueryPatch, type SortField } from './urlState';
 import styles from './Library.module.css';
 
@@ -16,6 +27,7 @@ export const SORT_LABELS: Record<SortField, { key: string; fallback: string }> =
   file_size: { key: 'library.columns.size', fallback: 'Size' },
   ocr_status: { key: 'library.columns.status', fallback: 'Status' },
   mime_type: { key: 'library.columns.type', fallback: 'Type' },
+  document_date: { key: 'library.filters.dated', fallback: 'Document date' },
 };
 
 interface FilterStripProps {
@@ -24,6 +36,7 @@ interface FilterStripProps {
   clearFilters: () => void;
   labels: LabelData[];
   sources: LibrarySource[];
+  paper: PaperFacets;
   /** The search field (and its help), at the start of the strip. */
   search?: ReactNode;
   /** View controls at the end of the strip (order, layout, density). */
@@ -36,27 +49,70 @@ function summarize(names: string[]): string | undefined {
   return names.length === 1 ? names[0] : `${names[0]} +${names.length - 1}`;
 }
 
-/** Search, the filter chips (type, collection, status, source, added) and view controls. */
-export function FilterStrip({ query, update, clearFilters, labels, sources, search, controls }: FilterStripProps) {
+/** Documents by what the paper says of itself: its kind, who issued it and its date. */
+function PaperChips({ query, update, paper }: { query: LibraryQuery; update: (patch: QueryPatch) => void; paper: PaperFacets }) {
+  const { t } = useTranslation();
+  const dated = { from: query.datedFrom, to: query.datedTo };
+  return (
+    <>
+      <FilterChip
+        label={t('library.filters.kind', 'Document type')}
+        value={summarize(query.kinds)}
+        isActive={query.kinds.length > 0}
+        onClear={() => update({ kinds: [] })}
+        popover={
+          <ValuePanel
+            values={paper.kinds}
+            value={query.kinds}
+            onChange={(kinds) => update({ kinds })}
+            empty={t('library.filters.noKinds', 'No document has a type yet')}
+          />
+        }
+      />
+      <FilterChip
+        label={t('library.filters.issuer', 'Issued by')}
+        value={summarize(query.issuers)}
+        isActive={query.issuers.length > 0}
+        onClear={() => update({ issuers: [] })}
+        popover={
+          <ValuePanel
+            values={paper.issuers}
+            value={query.issuers}
+            onChange={(issuers) => update({ issuers })}
+            empty={t('library.filters.noIssuers', 'No document names its issuer yet')}
+          />
+        }
+      />
+      <FilterChip
+        label={t('library.filters.dated', 'Document date')}
+        value={rangeText(dated)}
+        isActive={Boolean(dated.from || dated.to)}
+        onClear={() => update({ datedFrom: null, datedTo: null })}
+        popover={
+          <DayRangeFields
+            {...dated}
+            onChange={(range) => update({ datedFrom: range.from, datedTo: range.to })}
+          />
+        }
+      />
+    </>
+  );
+}
+
+const rangeText = ({ from, to }: { from: string | null; to: string | null }) =>
+  from || to ? `${from ?? '…'} – ${to ?? '…'}` : undefined;
+
+/**
+ * Search, the filter chips and view controls. The chips used less stay behind "More filters"
+ * until they are asked for or in use.
+ */
+export function FilterStrip({ query, update, clearFilters, labels, sources, paper, search, controls }: FilterStripProps) {
   const { t } = useTranslation();
   const groups = useGroups();
+  const [more, setMore] = useState(false);
 
   const typeNames = query.types.map((g) => t(TYPE_GROUP_LABELS[g].key, TYPE_GROUP_LABELS[g].fallback));
   const labelNames = query.labels.map((id) => labels.find((l) => l.id === id)?.name ?? '…');
-  const sourceNames = query.sources.map((id) =>
-    id === UPLOADED
-      ? t('library.source.upload', 'Upload')
-      : id === WATCHED
-        ? t('library.source.watch', 'Watch folder')
-        : (sources.find((s) => s.id === id)?.name ?? '…'),
-  );
-  const preset = ADDED_PRESETS.find((p) => !query.to && query.from === presetFrom(p.days));
-  const addedValue = preset
-    ? t(preset.key, preset.fallback)
-    : query.from || query.to
-      ? `${query.from ?? '…'} – ${query.to ?? '…'}`
-      : undefined;
-
   return (
     <div className={styles.strip} role="search" aria-label={t('library.filters.region', 'Search and filter')}>
       {search ? <div className={styles.searchGroup}>{search}</div> : null}
@@ -70,13 +126,7 @@ export function FilterStrip({ query, update, clearFilters, labels, sources, sear
             onClear={() => update({ group: null })}
           />
         ) : null}
-        <FilterChip
-          label={t('library.filters.type', 'Type')}
-          value={summarize(typeNames)}
-          isActive={query.types.length > 0}
-          onClear={() => update({ types: [] })}
-          popover={<TypePanel value={query.types} onChange={(types) => update({ types })} />}
-        />
+        <PaperChips query={query} update={update} paper={paper} />
         <FilterChip
           label={t('library.filters.collection', 'Label')}
           value={summarize(labelNames)}
@@ -85,26 +135,16 @@ export function FilterStrip({ query, update, clearFilters, labels, sources, sear
           popover={<LabelPanel labels={labels} value={query.labels} onChange={(ids) => update({ labels: ids })} />}
         />
         <FilterChip
-          label={t('library.filters.source', 'Source')}
-          value={summarize(sourceNames)}
-          isActive={query.sources.length > 0}
-          onClear={() => update({ sources: [] })}
-          popover={<SourcePanel sources={sources} value={query.sources} onChange={(ids) => update({ sources: ids })} />}
+          label={t('library.filters.fileType', 'File type')}
+          value={summarize(typeNames)}
+          isActive={query.types.length > 0}
+          onClear={() => update({ types: [] })}
+          popover={<TypePanel value={query.types} onChange={(types) => update({ types })} />}
         />
-        <FilterChip
-          label={t('library.filters.added', 'Added')}
-          value={addedValue}
-          isActive={Boolean(query.from || query.to)}
-          onClear={() => update({ from: null, to: null })}
-          popover={<AddedPanel from={query.from} to={query.to} onChange={(range) => update(range)} />}
-        />
-        <FilterChip
-          label={t('library.filters.status', 'Status')}
-          value={query.status ? t(STATUS_WORDS[query.status].key, STATUS_WORDS[query.status].fallback) : undefined}
-          isActive={query.status !== null}
-          onClear={() => update({ status: null })}
-          popover={<StatusPanel value={query.status} onChange={(status) => update({ status })} />}
-        />
+        <MoreChips query={query} update={update} sources={sources} paper={paper} all={more} />
+        <Button size="sm" variant="ghost" aria-expanded={more} onPress={() => setMore(!more)}>
+          {more ? t('library.filters.fewer', 'Fewer filters') : t('library.filters.more', 'More filters')}
+        </Button>
         {hasFilters(query) ? (
           <button type="button" className={styles.clearAll} onClick={clearFilters}>
             {t('library.filters.clearAll', 'Clear all')}
@@ -114,6 +154,93 @@ export function FilterStrip({ query, update, clearFilters, labels, sources, sear
       {controls ? <div className={styles.viewControls}>{controls}</div> : null}
     </div>
   );
+}
+
+/** The chips used less: all of them, or only those in use. */
+function MoreChips({
+  query,
+  update,
+  sources,
+  paper,
+  all,
+}: Pick<FilterStripProps, 'query' | 'update' | 'sources' | 'paper'> & { all: boolean }) {
+  const { t } = useTranslation();
+  const sourceNames = query.sources.map((id) =>
+    id === UPLOADED
+      ? t('library.source.upload', 'Upload')
+      : id === WATCHED
+        ? t('library.source.watch', 'Watch folder')
+        : (sources.find((s) => s.id === id)?.name ?? '…'),
+  );
+  const preset = ADDED_PRESETS.find((p) => !query.to && query.from === presetFrom(p.days));
+  const number = t('knowledge.number', 'Number');
+  const name = t('library.filters.name', 'File name');
+  const chips: FilterChipProps[] = [
+    {
+      label: t('knowledge.signer', 'Signed by'),
+      value: summarize(query.signers),
+      isActive: query.signers.length > 0,
+      onClear: () => update({ signers: [] }),
+      popover: (
+        <ValuePanel
+          values={paper.signers}
+          value={query.signers}
+          onChange={(signers) => update({ signers })}
+          empty={t('library.filters.noSigners', 'No document names who signed it yet')}
+        />
+      ),
+    },
+    {
+      label: number,
+      value: query.number ?? undefined,
+      isActive: query.number !== null,
+      onClear: () => update({ number: null }),
+      popover: (
+        <TextPanel
+          label={number}
+          value={query.number}
+          onChange={(v) => update({ number: v })}
+          hint={t('library.filters.numberHint', 'Any part of it, with or without marks and accents')}
+        />
+      ),
+    },
+    {
+      label: name,
+      value: query.name ?? undefined,
+      isActive: query.name !== null,
+      onClear: () => update({ name: null }),
+      popover: (
+        <TextPanel
+          label={name}
+          value={query.name}
+          onChange={(v) => update({ name: v })}
+          hint={t('library.filters.nameHint', 'Words of the name, in any order')}
+        />
+      ),
+    },
+    {
+      label: t('library.filters.source', 'Source'),
+      value: summarize(sourceNames),
+      isActive: query.sources.length > 0,
+      onClear: () => update({ sources: [] }),
+      popover: <SourcePanel sources={sources} value={query.sources} onChange={(ids) => update({ sources: ids })} />,
+    },
+    {
+      label: t('library.filters.added', 'Added'),
+      value: preset ? t(preset.key, preset.fallback) : rangeText(query),
+      isActive: Boolean(query.from || query.to),
+      onClear: () => update({ from: null, to: null }),
+      popover: <AddedPanel from={query.from} to={query.to} onChange={(range) => update(range)} />,
+    },
+    {
+      label: t('library.filters.status', 'Status'),
+      value: query.status ? t(STATUS_WORDS[query.status].key, STATUS_WORDS[query.status].fallback) : undefined,
+      isActive: query.status !== null,
+      onClear: () => update({ status: null }),
+      popover: <StatusPanel value={query.status} onChange={(status) => update({ status })} />,
+    },
+  ];
+  return chips.filter((c) => all || c.isActive).map((c) => <FilterChip key={c.label} {...c} />);
 }
 
 /** Field and direction in one menu, for screens where the table's column heads are not shown. */

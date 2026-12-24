@@ -88,8 +88,8 @@ test.describe('Library', () => {
     await expect(helpers.documentRows()).toHaveCount(3);
 
     const filters = page.getByRole('search', { name: 'Search and filter' });
-    await filters.getByRole('button', { name: 'Type' }).click();
-    await page.getByRole('dialog', { name: 'Type' }).getByText('Text', { exact: true }).click();
+    await filters.getByRole('button', { name: 'File type' }).click();
+    await page.getByRole('dialog', { name: 'File type' }).getByText('Text', { exact: true }).click();
     await expect(page).toHaveURL(/[?&]type=text/);
     await page.keyboard.press('Escape');
 
@@ -99,6 +99,7 @@ test.describe('Library', () => {
     await expect(filters.getByRole('button', { name: /Type.*Text/ })).toBeVisible();
 
     // Status chip adds a second param
+    await filters.getByRole('button', { name: 'More filters' }).click();
     await filters.getByRole('button', { name: 'Status' }).click();
     await page.getByRole('dialog', { name: 'Status' }).getByText('Failed', { exact: true }).click();
     await expect(page).toHaveURL(/[?&]status=failed/);

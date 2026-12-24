@@ -397,8 +397,9 @@ fn sql(query: &str, lexemes: &[i32]) -> Option<String> {
 }
 
 const DOC: &str = "search_words";
-const CONTENT: &str = "public.readur_words(content, NULL)";
-const OCR: &str = "public.readur_words(NULL, ocr_text)";
+const CONTENT: &str = "public.readur_words(content, NULL, NULL)";
+const OCR: &str = "public.readur_words(NULL, ocr_text, NULL)";
+const NAME: &str = "public.readur_words(NULL, NULL, original_filename)";
 
 fn doc_match(tsquery: &str) -> String {
     format!("({DOC} @@ to_tsquery('public.readur_search', $<{tsquery}>))")
@@ -407,7 +408,8 @@ fn doc_match(tsquery: &str) -> String {
 fn field_match(tsquery: &str, prefilter: Option<&str>) -> String {
     let fields = format!(
         "(({CONTENT} @@ to_tsquery('public.readur_search', $<{tsquery}>)) OR \
-         ({OCR} @@ to_tsquery('public.readur_search', $<{tsquery}>)))"
+         ({OCR} @@ to_tsquery('public.readur_search', $<{tsquery}>)) OR \
+         ({NAME} @@ to_tsquery('public.readur_search', $<{tsquery}>)))"
     );
     match prefilter {
         Some(words) => format!("({} AND {fields})", doc_match(words)),

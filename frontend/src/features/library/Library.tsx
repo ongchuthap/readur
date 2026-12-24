@@ -151,6 +151,7 @@ function LibraryBoard() {
           clearFilters={clearFilters}
           labels={facets.labels}
           sources={facets.sources}
+          paper={facets.paper}
           controls={
             <ViewControls view={view} onViewChange={setView} compact={compact} onCompactChange={setCompact} query={query} update={update} />
           }

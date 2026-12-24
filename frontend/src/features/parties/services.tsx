@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { fold } from '../../lib/fold';
 import { partyService } from '../../services/api';
 import type { AccountServices, IdKind, PartyFact, PartyKind, Service, ServiceCategory } from '../../types/generated';
 import { ServiceMark } from '../../ui';
@@ -82,17 +83,14 @@ export const forgetServices = loaded.forget;
 /** How many services are offered at a time. */
 const OFFERED = 30;
 
-/** Without accents, so that "dien luc" finds "Điện lực". */
-const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase().trim();
-
 /** How well a service answers what was typed: lower is better, null is not at all. */
 function fit(service: Service, category: string, query: string): number | null {
-  const names = [service.name, ...service.aliases].map(plain);
+  const names = [service.name, ...service.aliases].map(fold);
   if (names.includes(query)) return 0;
   if (names[0].startsWith(query)) return 1;
   if (names.some((name) => name.startsWith(query))) return 2;
   if (names.some((name) => name.includes(` ${query}`))) return 3;
-  if (plain(category).includes(query)) return 4;
+  if (fold(category).includes(query)) return 4;
   return null;
 }
 
@@ -134,7 +132,7 @@ function read({ services, categories, id_kinds }: AccountServices, isVietnamese:
     categoryOf,
     nameOfCategory: say,
     offered: (kind, typed, field) => {
-      const query = plain(typed);
+      const query = fold(typed);
       const possible = services.filter((s) => s.kinds.includes(kind) && (!field || categoryOf(s)?.field === field));
       if (!query) return possible.filter((s) => s.common && !s.closed).slice(0, OFFERED);
       return possible

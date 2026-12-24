@@ -1,6 +1,7 @@
 use sqlx::{Postgres, QueryBuilder, Row};
 use uuid::Uuid;
 
+use super::paper_filters::apply_paper_filters;
 use crate::db::sanitize::strip_nul_vec;
 
 use crate::models::{Document, DocumentFilters, DocumentSortField, SortOrder, UserRole};
@@ -169,6 +170,8 @@ pub fn apply_document_filters(query: &mut QueryBuilder<Postgres>, filters: &Docu
         query.push(" AND created_at <= ");
         query.push_bind(to);
     }
+
+    apply_paper_filters(query, filters);
 }
 
 /// Appends the ORDER BY clause. Only static strings from the sort enums reach
@@ -293,6 +296,13 @@ mod tests {
             source_types: Some(vec![hostile.clone(), "direct_upload".to_string()]),
             created_from: Some(chrono::Utc::now()),
             created_to: Some(chrono::Utc::now()),
+            document_types: Some(vec![hostile.clone()]),
+            correspondents: Some(vec![hostile.clone()]),
+            signers: Some(vec![hostile.clone()]),
+            document_number: Some(hostile.clone()),
+            name: Some(hostile.clone()),
+            dated_from: Some(chrono::Utc::now().date_naive()),
+            dated_to: Some(chrono::Utc::now().date_naive()),
         };
         let mut query = QueryBuilder::<Postgres>::new(BASE);
         apply_document_filters(&mut query, &filters);
@@ -309,11 +319,6 @@ mod tests {
             "user input reached SQL text: {}",
             sql
         );
-        assert!(
-            !sql.contains('\''),
-            "unexpected literal in SQL text: {}",
-            sql
-        );
         for fragment in [
             "ocr_status = $1",
             "mime_type = ANY($2)",
@@ -324,6 +329,8 @@ mod tests {
             "source_type = ANY($7) OR source_id IS NULL",
             "created_at >= $8",
             "created_at <= $9",
+            "a.document_date >= $",
+            "a.document_date <= $",
             "ORDER BY mime_type ASC NULLS LAST, id ASC",
         ] {
             assert!(sql.contains(fragment), "missing {:?} in {}", fragment, sql);

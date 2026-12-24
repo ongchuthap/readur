@@ -1,0 +1,11 @@
+.mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  font-size: 18px;
+  color: var(--fg);
+  background: var(--surface-sunken);
+  border-radius: var(--radius);
+}

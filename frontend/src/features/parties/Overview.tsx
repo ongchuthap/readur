@@ -1,21 +1,33 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { apiErrorMessage, partyService } from '../../services/api';
+import { partyService } from '../../services/api';
 import type { PartyFact, PartyRecord } from '../../types/generated';
-import { Button, IconButton, Switch, useToast } from '../../ui';
+import { Button, IconButton, Switch } from '../../ui';
 import { Add, Delete, Edit } from '../../ui/icons';
 import { ConfirmDialog } from '../intake/shared/parts';
+import { AccountsSummary } from './Accounts';
 import type { Catalogue } from './catalogue';
 import { FactDialog } from './FactDialog';
 import { FactRow } from './FactRow';
 import { Proposals } from './Proposals';
+import type { Services } from './services';
 import { useAct } from './useAct';
+import { useWhole } from './useWhole';
 import styles from './Parties.module.css';
 
+export interface OverviewProps {
+  record: PartyRecord;
+  catalogue: Catalogue;
+  services: Services | null;
+  onShowAccounts: () => void;
+  /** An account is to be added, to one field of the catalogue or to whichever its service is in. */
+  onAddAccount: (field: string | null) => void;
+}
+
 /** Every fact by group, with a way in for the fields still empty. */
-export function Overview({ record, catalogue }: { record: PartyRecord; catalogue: Catalogue }) {
+export function Overview({ record, catalogue, services, onShowAccounts, onAddAccount }: OverviewProps) {
   const { t } = useTranslation();
-  const toast = useToast();
+  const whole = useWhole(record.id);
   const { act, busy } = useAct();
   const [showEmpty, setShowEmpty] = useState(false);
   const [dialog, setDialog] = useState<{ open: boolean; editing: PartyFact | null; field: string | null }>({
@@ -29,22 +41,14 @@ export function Overview({ record, catalogue }: { record: PartyRecord; catalogue
   const proposed = record.facts.filter((f) => f.status === 'proposed');
   const filled = new Set(accepted.map((f) => f.field));
   const fields = catalogue.fields.filter((f) => f.kind === record.kind);
+  // Accounts have a list of their own; where the first of them would be is a line about them all.
+  const accountsIn = services ? fields.find((f) => f.shape === 'account')?.group : null;
   const add = (field: string | null) => setDialog({ open: true, editing: null, field });
 
   // A masked value has to be read in full before it can be changed.
   const edit = async (fact: PartyFact) => {
-    try {
-      const whole = fact.masked
-        ? (await partyService.get(record.id, true)).data.facts.find((f) => f.id === fact.id)
-        : fact;
-      if (whole) setDialog({ open: true, editing: whole, field: null });
-    } catch (err) {
-      toast.show({
-        title: t('parties.loadFailed', 'Could not load'),
-        description: apiErrorMessage(err) ?? undefined,
-        tone: 'danger',
-      });
-    }
+    const said = await whole(fact);
+    if (said) setDialog({ open: true, editing: said, field: null });
   };
 
   return (
@@ -64,54 +68,67 @@ export function Overview({ record, catalogue }: { record: PartyRecord; catalogue
       {catalogue.groups
         .filter((g) => g.kind === record.kind)
         .map((group) => {
-          const own = fields.filter((f) => f.group === group.key);
+          const own = fields.filter((f) => f.group === group.key && f.shape !== 'account');
           const facts = own.flatMap((f) => accepted.filter((fact) => fact.field === f.key));
           const empty = own.filter((f) => !filled.has(f.key) && (showEmpty || f.core));
-          if (facts.length === 0 && empty.length === 0) return null;
+          const accounts =
+            services && group.key === accountsIn ? (
+              <AccountsSummary
+                record={record}
+                catalogue={catalogue}
+                services={services}
+                onShow={onShowAccounts}
+                onAdd={() => onAddAccount(null)}
+              />
+            ) : null;
+          if (facts.length === 0 && empty.length === 0) return accounts && <Fragment key={group.key}>{accounts}</Fragment>;
           const title = catalogue.say(group);
           return (
-            <section key={group.key} aria-label={title} className={styles.group}>
-              <h3 className={styles.heading}>{title}</h3>
-              {facts.length > 0 ? (
-                <ul className={styles.list}>
-                  {facts.map((fact) => {
-                    const name = catalogue.fieldName(record.kind, fact.field, fact.label);
-                    return (
-                      <FactRow
-                        key={fact.id}
-                        fact={fact}
-                        catalogue={catalogue}
-                        actions={
-                          <>
-                            <IconButton
-                              size="sm"
-                              label={t('parties.edit', { name, defaultValue: 'Edit {{name}}' })}
-                              icon={<Edit fontSize="small" />}
-                              onPress={() => void edit(fact)}
-                            />
-                            <IconButton
-                              size="sm"
-                              label={t('parties.delete', { name, defaultValue: 'Delete {{name}}' })}
-                              icon={<Delete fontSize="small" />}
-                              onPress={() => setDeleting(fact)}
-                            />
-                          </>
-                        }
-                      />
-                    );
-                  })}
-                </ul>
-              ) : null}
-              {empty.length > 0 ? (
-                <span className={`${styles.actions} ${styles.missing}`}>
-                  {empty.map((field) => (
-                    <Button key={field.key} size="sm" variant="ghost" icon={<Add fontSize="inherit" />} onPress={() => add(field.key)}>
-                      {catalogue.say(field)}
-                    </Button>
-                  ))}
-                </span>
-              ) : null}
-            </section>
+            <Fragment key={group.key}>
+              <section aria-label={title} className={styles.group}>
+                <h3 className={styles.heading}>{title}</h3>
+                {facts.length > 0 ? (
+                  <ul className={styles.list}>
+                    {facts.map((fact) => {
+                      const name = catalogue.fieldName(record.kind, fact.field, fact.label);
+                      return (
+                        <FactRow
+                          key={fact.id}
+                          fact={fact}
+                          catalogue={catalogue}
+                          actions={
+                            <>
+                              <IconButton
+                                size="sm"
+                                label={t('parties.edit', { name, defaultValue: 'Edit {{name}}' })}
+                                icon={<Edit fontSize="small" />}
+                                onPress={() => void edit(fact)}
+                              />
+                              <IconButton
+                                size="sm"
+                                label={t('parties.delete', { name, defaultValue: 'Delete {{name}}' })}
+                                icon={<Delete fontSize="small" />}
+                                onPress={() => setDeleting(fact)}
+                              />
+                            </>
+                          }
+                        />
+                      );
+                    })}
+                  </ul>
+                ) : null}
+                {empty.length > 0 ? (
+                  <span className={`${styles.actions} ${styles.missing}`}>
+                    {empty.map((field) => (
+                      <Button key={field.key} size="sm" variant="ghost" icon={<Add fontSize="inherit" />} onPress={() => add(field.key)}>
+                        {catalogue.say(field)}
+                      </Button>
+                    ))}
+                  </span>
+                ) : null}
+              </section>
+              {accounts}
+            </Fragment>
           );
         })}
       <FactDialog
@@ -121,6 +138,10 @@ export function Overview({ record, catalogue }: { record: PartyRecord; catalogue
         catalogue={catalogue}
         editing={dialog.editing}
         field={dialog.field}
+        onAccount={(field) => {
+          setDialog((d) => ({ ...d, open: false }));
+          onAddAccount(field);
+        }}
       />
       <ConfirmDialog
         isOpen={deleting !== null}

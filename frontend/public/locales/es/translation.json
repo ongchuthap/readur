@@ -3569,13 +3569,18 @@
       "id_birth_year": "Compruébalo: el número no coincide con el año de nacimiento.",
       "id_length": "Compruébalo: un número de identidad tiene 9 o 12 cifras.",
       "id_sex": "Compruébalo: el número no coincide con el sexo.",
-      "tax_code": "Compruébalo: no es un código fiscal vietnamita válido."
+      "tax_code": "Compruébalo: no es un código fiscal vietnamita válido.",
+      "account_format": "Compruébalo: este servicio da otros números o nombres."
     },
     "whoIs": "¿Quién es «{{name}}»?",
     "exportPeopleVcard": "Exportar personas como vCard",
     "exportPeopleCsv": "Exportar personas como CSV",
     "exportOrganizationsVcard": "Exportar organizaciones como vCard",
-    "exportOrganizationsCsv": "Exportar organizaciones como CSV"
+    "exportOrganizationsCsv": "Exportar organizaciones como CSV",
+    "hiddenRelations_one": "{{count}} más es privada en la otra ficha",
+    "hiddenRelations_other": "{{count}} más son privadas en la otra ficha",
+    "link": "Vincular",
+    "maybeConcerns": "Puede concernir a"
   },
   "map": {
     "title": "Mapa",
@@ -3765,5 +3770,87 @@
     "pictures": "imágenes",
     "text": "texto",
     "data": "páginas web y datos"
+  },
+  "accounts": {
+    "title": "Cuentas",
+    "add": "Añadir cuenta",
+    "edit": "Editar cuenta",
+    "show": "Ver cuentas",
+    "andMore_one": "{{names}} y {{count}} más",
+    "andMore_other": "{{names}} y {{count}} más",
+    "none": "Aún no hay cuentas",
+    "noneHint": "Zalo, Facebook, correo, bancos, electricidad: pega un enlace o elige el servicio. Las contraseñas nunca se guardan.",
+    "others": "Otros servicios",
+    "copy": "Copiar {{name}}",
+    "copied": "{{name}} copiado",
+    "copyFailed": "El navegador no permitió copiar",
+    "deleteHint": "Solo se borra lo anotado aquí. La cuenta en sí no se cierra.",
+    "ifLost": "Si se pierde este número o correo",
+    "hidden_one": "{{count}} más está oculta",
+    "hidden_other": "{{count}} más están ocultas",
+    "pick": "Pega un enlace o elige el servicio",
+    "pickPlaceholder": "facebook.com/…, un código de pago o un nombre",
+    "pickMore": "Hay muchos más: escribe un nombre para encontrarlos.",
+    "unknown": "Otro servicio: «{{name}}»",
+    "gone": "Este servicio ya no funciona",
+    "provider": "Nombre del servicio",
+    "identifier": "Número o nombre de usuario",
+    "holder": "Nombre del titular",
+    "branch": "Sucursal",
+    "displayName": "Nombre que muestra",
+    "logins": "Qué número o correo la abre",
+    "role": {
+      "login": "Iniciar sesión",
+      "recovery": "Recuperar el acceso",
+      "second_factor": "Recibir códigos"
+    },
+    "more": "Más detalles",
+    "unsaid": "Sin anotar",
+    "stateLabel": "Estado",
+    "state": {
+      "active": "En uso",
+      "rarely_used": "Poco usada",
+      "locked": "Bloqueada",
+      "compromised": "En manos de otra persona",
+      "closed": "Cerrada",
+      "memorial": "Conmemorativa"
+    },
+    "twoFactorLabel": "Segundo paso al iniciar sesión",
+    "twoFactor": {
+      "none": "Ninguno",
+      "sms": "Código por SMS",
+      "app": "Código de una aplicación",
+      "hardware_key": "Llave de seguridad",
+      "passkey": "Clave de acceso",
+      "unknown": "No se sabe"
+    },
+    "opened": "Abierta el",
+    "closed": "Cerrada el",
+    "vault": "Dónde se guarda la contraseña",
+    "vaultHint": "Solo el lugar, nunca la contraseña: «KeePass, Familia, Zalo».",
+    "recovery": "Cómo recuperar el acceso",
+    "afterDeathLabel": "Tras la muerte",
+    "afterDeath": {
+      "keep": "Conservarla",
+      "delete": "Borrarla",
+      "hand_over": "Entregarla",
+      "download": "Descargar su contenido"
+    },
+    "link": "Enlace",
+    "place": "Dónde",
+    "keeper": "Quién se encarga",
+    "keptBy": "A cargo de",
+    "opensWith": "se abre con {{what}}",
+    "saveMore": "Guardar y añadir otra",
+    "refused": "Esto parece una contraseña, un PIN, un código o un número de tarjeta completo. Readur no guarda eso. Anota dónde se guarda.",
+    "problem": {
+      "other_page": "Este enlace abre un grupo, una publicación u otra página, no la cuenta de alguien.",
+      "short_link": "Un enlace corto no dice de quién es la cuenta. Se guarda tal cual; añade el número o el usuario si lo sabes.",
+      "misread_code": "El código de pago no se leyó bien. Cópialo otra vez.",
+      "no_account_in_code": "Este código de pago es de una tienda o una tarjeta y no tiene número de cuenta.",
+      "collection_number": "Este número se creó para un solo pago. No es la cuenta propia de quien cobra."
+    },
+    "alreadyThere": "Esta cuenta ya está en la ficha, o la rechazaste antes.",
+    "until": "hasta {{year}}"
   }
 }

@@ -40,6 +40,7 @@ import {
   SearchField,
   Segmented,
   Select,
+  ServiceMark,
   SelectItem,
   Skeleton,
   SlideOver,
@@ -57,7 +58,7 @@ import {
   type BoardColumn,
   type CommandSource,
 } from '../../ui';
-import { Delete, Download, GridView, LocationOn, MoreVert, Refresh, Share, Upload, ViewList, Visibility } from '../../ui/icons';
+import { Delete, Download, GridView, Language, LocationOn, MoreVert, Refresh, Share, Upload, ViewList, Visibility } from '../../ui/icons';
 import styles from './Gallery.module.css';
 
 /**
@@ -323,6 +324,11 @@ export default function Gallery() {
           selectedKeys={selected}
           onSelectionChange={(keys) => setSelected(keys === 'all' ? new Set(ROWS.map((r) => r.id)) : new Set([...keys].map(String)))}
         />
+        <Row label="ServiceMark">
+          <ServiceMark icon="facebook" fallback={<Language fontSize="inherit" />} />
+          <ServiceMark icon="telegram" fallback={<Language fontSize="inherit" />} />
+          <ServiceMark fallback={<Language fontSize="inherit" />} />
+        </Row>
         <div className={styles.grid2}>
           <Facts
             title="Details"

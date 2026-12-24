@@ -44,3 +44,4 @@ export { focusPageHeading } from './shared/focusPageHeading';
 export * from './BrandMark';
 export * from './DayMark';
 export * from './KindMark';
+export * from './ServiceMark';

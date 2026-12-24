@@ -116,6 +116,12 @@ export const ErrorCodes = {
   OCR_NO_HW_ACCEL: 'OCR_NO_HW_ACCEL',
   OCR_IO_ERROR: 'OCR_IO_ERROR',
   OCR_UNKNOWN_ERROR: 'OCR_UNKNOWN_ERROR',
+
+  CONFLICT: 'CONFLICT',
+
+  // Passwords, PINs, codes and card numbers are never stored
+  SECRET_REFUSED: 'SECRET_REFUSED',
+  PASSWORD_FILE_REFUSED: 'PASSWORD_FILE_REFUSED',
 } as const;
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];

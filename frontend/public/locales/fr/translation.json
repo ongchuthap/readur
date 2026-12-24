@@ -3569,13 +3569,18 @@
       "id_birth_year": "À vérifier : le numéro ne correspond pas à l'année de naissance.",
       "id_length": "À vérifier : un numéro d'identité compte 9 ou 12 chiffres.",
       "id_sex": "À vérifier : le numéro ne correspond pas au sexe.",
-      "tax_code": "À vérifier : ce n'est pas un code fiscal vietnamien valide."
+      "tax_code": "À vérifier : ce n'est pas un code fiscal vietnamien valide.",
+      "account_format": "À vérifier : ce service attribue d’autres numéros ou noms."
     },
     "whoIs": "Qui est « {{name}} » ?",
     "exportPeopleVcard": "Exporter les personnes en vCard",
     "exportPeopleCsv": "Exporter les personnes en CSV",
     "exportOrganizationsVcard": "Exporter les organisations en vCard",
-    "exportOrganizationsCsv": "Exporter les organisations en CSV"
+    "exportOrganizationsCsv": "Exporter les organisations en CSV",
+    "hiddenRelations_one": "{{count}} autre est privée dans l’autre fiche",
+    "hiddenRelations_other": "{{count}} autres sont privées dans l’autre fiche",
+    "link": "Lier",
+    "maybeConcerns": "Peut concerner"
   },
   "map": {
     "title": "Carte",
@@ -3765,5 +3770,87 @@
     "pictures": "images",
     "text": "texte",
     "data": "pages web et données"
+  },
+  "accounts": {
+    "title": "Comptes",
+    "add": "Ajouter un compte",
+    "edit": "Modifier le compte",
+    "show": "Voir les comptes",
+    "andMore_one": "{{names}} et {{count}} autre",
+    "andMore_other": "{{names}} et {{count}} autres",
+    "none": "Aucun compte pour l’instant",
+    "noneHint": "Zalo, Facebook, e-mail, banques, électricité : collez un lien ou choisissez le service. Les mots de passe ne sont jamais enregistrés.",
+    "others": "Autres services",
+    "copy": "Copier {{name}}",
+    "copied": "{{name}} copié",
+    "copyFailed": "Le navigateur n’a pas autorisé la copie",
+    "deleteHint": "Seul ce qui est noté ici est supprimé. Le compte lui-même n’est pas fermé.",
+    "ifLost": "Si ce numéro ou cet e-mail est perdu",
+    "hidden_one": "{{count}} autre est masqué",
+    "hidden_other": "{{count}} autres sont masqués",
+    "pick": "Collez un lien ou choisissez le service",
+    "pickPlaceholder": "facebook.com/…, un code de paiement ou un nom",
+    "pickMore": "Il y en a bien d’autres : tapez un nom pour les trouver.",
+    "unknown": "Autre service : « {{name}} »",
+    "gone": "Ce service n’existe plus",
+    "provider": "Nom du service",
+    "identifier": "Numéro ou nom d’utilisateur",
+    "holder": "Nom du titulaire",
+    "branch": "Agence",
+    "displayName": "Nom affiché",
+    "logins": "Quel numéro ou e-mail l’ouvre",
+    "role": {
+      "login": "Se connecter",
+      "recovery": "Récupérer l’accès",
+      "second_factor": "Recevoir les codes"
+    },
+    "more": "Plus de détails",
+    "unsaid": "Non renseigné",
+    "stateLabel": "État",
+    "state": {
+      "active": "Utilisé",
+      "rarely_used": "Peu utilisé",
+      "locked": "Bloqué",
+      "compromised": "Piraté",
+      "closed": "Fermé",
+      "memorial": "En souvenir"
+    },
+    "twoFactorLabel": "Deuxième étape de connexion",
+    "twoFactor": {
+      "none": "Aucune",
+      "sms": "Code par SMS",
+      "app": "Code d’une application",
+      "hardware_key": "Clé de sécurité",
+      "passkey": "Clé d’accès",
+      "unknown": "Inconnue"
+    },
+    "opened": "Ouvert le",
+    "closed": "Fermé le",
+    "vault": "Où est gardé le mot de passe",
+    "vaultHint": "L’endroit seulement, jamais le mot de passe : « KeePass, Famille, Zalo ».",
+    "recovery": "Comment récupérer l’accès",
+    "afterDeathLabel": "Après le décès",
+    "afterDeath": {
+      "keep": "Le conserver",
+      "delete": "Le supprimer",
+      "hand_over": "Le transmettre",
+      "download": "Télécharger son contenu"
+    },
+    "link": "Lien",
+    "place": "Où",
+    "keeper": "Qui s’en occupe",
+    "keptBy": "Géré par",
+    "opensWith": "s’ouvre avec {{what}}",
+    "saveMore": "Enregistrer et en ajouter un autre",
+    "refused": "Cela ressemble à un mot de passe, un code PIN, un code ou un numéro de carte complet. Readur ne les enregistre pas. Notez plutôt où c’est gardé.",
+    "problem": {
+      "other_page": "Ce lien ouvre un groupe, une publication ou une autre page, pas le compte de quelqu’un.",
+      "short_link": "Un lien court ne dit pas à qui est le compte. Il est gardé tel quel ; ajoutez le numéro ou le nom d’utilisateur si vous le connaissez.",
+      "misread_code": "Le code de paiement n’a pas été lu correctement. Copiez-le à nouveau.",
+      "no_account_in_code": "Ce code de paiement est celui d’un magasin ou d’une carte et n’a pas de numéro de compte.",
+      "collection_number": "Ce numéro a été créé pour un seul paiement. Ce n’est pas le compte propre du bénéficiaire."
+    },
+    "alreadyThere": "Ce compte est déjà dans la fiche, ou vous l’avez rejeté auparavant.",
+    "until": "jusqu’en {{year}}"
   }
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { partyService } from '../../services/api';
-import type { PartyRecord } from '../../types/generated';
+import type { PartyFact, PartyRecord } from '../../types/generated';
 import {
   Button,
   Dialog,
@@ -26,12 +26,15 @@ import { DocumentThumbnail } from '../document/DocumentThumbnail';
 import { ConfirmDialog } from '../intake/shared/parts';
 import { FaceAvatar, RecordPhotos } from '../photos/RecordPhotos';
 import { useFaces } from '../photos/usePhotoData';
+import { AccountDialog } from './AccountDialog';
+import { Accounts, accountsOf } from './Accounts';
 import type { Catalogue } from './catalogue';
 import { Overview } from './Overview';
 import { formatDay, usePartyDrawer } from './party';
 import { PartyDocuments } from './PartyDocuments';
 import { PartyPicker } from './PartyPicker';
 import { Relations } from './Relations';
+import { useServices } from './services';
 import { Timeline } from './Timeline';
 import { useAct } from './useAct';
 import { useLoaded } from './useLoaded';
@@ -100,6 +103,17 @@ function Profile({ record, catalogue, reveal, onReveal, onGone }: ProfileProps) 
   const [open, setOpen] = useState<'rename' | 'merge' | 'delete' | null>(null);
   const [name, setName] = useState('');
   const close = () => setOpen(null);
+  const services = useServices();
+  const [tab, setTab] = useState('overview');
+  const [account, setAccount] = useState<{ time: number; open: boolean; editing: PartyFact | null; field: string | null }>({
+    time: 0,
+    open: false,
+    editing: null,
+    field: null,
+  });
+  const openAccount = (editing: PartyFact | null, field: string | null) =>
+    setAccount((last) => ({ time: last.time + 1, open: true, editing, field }));
+  const accountCount = accountsOf(record, catalogue).length;
   const face = useFaces().get(record.id);
   const hasPlace = record.facts.some((f) => f.status === 'accepted' && (f.field.startsWith('address.') || f.place));
   const { life } = record;
@@ -186,9 +200,12 @@ function Profile({ record, catalogue, reveal, onReveal, onGone }: ProfileProps) 
         </section>
       ) : null}
 
-      <Tabs>
+      <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(String(key))}>
         <TabList aria-label={t('parties.sections', 'Sections of the record')}>
           <Tab id="overview">{t('parties.overview', 'Overview')}</Tab>
+          <Tab id="accounts">
+            {t('accounts.title', 'Accounts')} {accountCount > 0 ? accountCount : null}
+          </Tab>
           <Tab id="timeline">{t('parties.timeline', 'Timeline')}</Tab>
           <Tab id="relations">{t('parties.relations', 'Relations')}</Tab>
           <Tab id="documents">
@@ -197,7 +214,27 @@ function Profile({ record, catalogue, reveal, onReveal, onGone }: ProfileProps) 
         </TabList>
         <TabPanel id="overview" className={styles.panel}>
           <RecordPhotos partyId={record.id} />
-          <Overview record={record} catalogue={catalogue} />
+          <Overview
+            record={record}
+            catalogue={catalogue}
+            services={services}
+            onShowAccounts={() => setTab('accounts')}
+            onAddAccount={(field) => openAccount(null, field)}
+          />
+        </TabPanel>
+        <TabPanel id="accounts" className={styles.panel}>
+          {services ? (
+            <Accounts
+              record={record}
+              catalogue={catalogue}
+              services={services}
+              reveal={reveal}
+              onAdd={() => openAccount(null, null)}
+              onEdit={(editing) => openAccount(editing, null)}
+            />
+          ) : (
+            <Skeleton lines={6} label={t('shell.loading', 'Loading')} />
+          )}
         </TabPanel>
         <TabPanel id="timeline" className={styles.panel}>
           <Timeline record={record} catalogue={catalogue} />
@@ -210,6 +247,17 @@ function Profile({ record, catalogue, reveal, onReveal, onGone }: ProfileProps) 
         </TabPanel>
       </Tabs>
 
+      {services ? (
+        <AccountDialog
+          key={account.time}
+          isOpen={account.open}
+          onClose={() => setAccount((a) => ({ ...a, open: false }))}
+          record={record}
+          services={services}
+          editing={account.editing}
+          field={account.field}
+        />
+      ) : null}
       <Dialog
         isOpen={open === 'rename'}
         onOpenChange={close}

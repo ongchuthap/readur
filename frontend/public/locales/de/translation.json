@@ -3569,13 +3569,18 @@
       "id_birth_year": "Bitte prüfen: Die Nummer passt nicht zum Geburtsjahr.",
       "id_length": "Bitte prüfen: Eine Ausweisnummer hat 9 oder 12 Ziffern.",
       "id_sex": "Bitte prüfen: Die Nummer passt nicht zum Geschlecht.",
-      "tax_code": "Bitte prüfen: Das ist keine gültige vietnamesische Steuernummer."
+      "tax_code": "Bitte prüfen: Das ist keine gültige vietnamesische Steuernummer.",
+      "account_format": "Bitte prüfen: Dieser Dienst vergibt andere Nummern oder Namen."
     },
     "whoIs": "Wer ist „{{name}}“?",
     "exportPeopleVcard": "Personen als vCard exportieren",
     "exportPeopleCsv": "Personen als CSV exportieren",
     "exportOrganizationsVcard": "Organisationen als vCard exportieren",
-    "exportOrganizationsCsv": "Organisationen als CSV exportieren"
+    "exportOrganizationsCsv": "Organisationen als CSV exportieren",
+    "hiddenRelations_one": "{{count}} weitere ist im anderen Eintrag privat",
+    "hiddenRelations_other": "{{count}} weitere sind im anderen Eintrag privat",
+    "link": "Verknüpfen",
+    "maybeConcerns": "Betrifft vielleicht"
   },
   "map": {
     "title": "Karte",
@@ -3765,5 +3770,87 @@
     "pictures": "Bilder",
     "text": "Text",
     "data": "Webseiten und Daten"
+  },
+  "accounts": {
+    "title": "Konten",
+    "add": "Konto hinzufügen",
+    "edit": "Konto bearbeiten",
+    "show": "Konten anzeigen",
+    "andMore_one": "{{names}} und {{count}} weiteres",
+    "andMore_other": "{{names}} und {{count}} weitere",
+    "none": "Noch keine Konten",
+    "noneHint": "Zalo, Facebook, E-Mail, Banken, Strom: Link einfügen oder Dienst auswählen. Passwörter werden nie gespeichert.",
+    "others": "Andere Dienste",
+    "copy": "{{name}} kopieren",
+    "copied": "{{name}} kopiert",
+    "copyFailed": "Der Browser hat das Kopieren nicht erlaubt",
+    "deleteHint": "Nur der Eintrag hier wird gelöscht. Das Konto selbst bleibt bestehen.",
+    "ifLost": "Wenn diese Nummer oder E-Mail verloren geht",
+    "hidden_one": "{{count}} weiteres ist verborgen",
+    "hidden_other": "{{count}} weitere sind verborgen",
+    "pick": "Link einfügen oder Dienst auswählen",
+    "pickPlaceholder": "facebook.com/…, ein Zahlungscode oder ein Name",
+    "pickMore": "Es gibt viele weitere: Namen eingeben, um sie zu finden.",
+    "unknown": "Anderer Dienst: „{{name}}“",
+    "gone": "Diesen Dienst gibt es nicht mehr",
+    "provider": "Name des Dienstes",
+    "identifier": "Nummer oder Benutzername",
+    "holder": "Name des Inhabers",
+    "branch": "Filiale",
+    "displayName": "Angezeigter Name",
+    "logins": "Welche Nummer oder E-Mail es öffnet",
+    "role": {
+      "login": "Anmelden",
+      "recovery": "Wiederherstellen",
+      "second_factor": "Codes empfangen"
+    },
+    "more": "Weitere Angaben",
+    "unsaid": "Nicht vermerkt",
+    "stateLabel": "Zustand",
+    "state": {
+      "active": "In Gebrauch",
+      "rarely_used": "Selten benutzt",
+      "locked": "Gesperrt",
+      "compromised": "Von jemand anderem übernommen",
+      "closed": "Geschlossen",
+      "memorial": "Im Gedenkzustand"
+    },
+    "twoFactorLabel": "Zweiter Schritt beim Anmelden",
+    "twoFactor": {
+      "none": "Keiner",
+      "sms": "Code per SMS",
+      "app": "Code aus einer App",
+      "hardware_key": "Sicherheitsschlüssel",
+      "passkey": "Passkey",
+      "unknown": "Nicht bekannt"
+    },
+    "opened": "Eröffnet am",
+    "closed": "Geschlossen am",
+    "vault": "Wo das Passwort liegt",
+    "vaultHint": "Nur der Ort, nie das Passwort: „KeePass, Familie, Zalo“.",
+    "recovery": "So kommt man wieder hinein",
+    "afterDeathLabel": "Nach dem Tod",
+    "afterDeath": {
+      "keep": "Behalten",
+      "delete": "Löschen",
+      "hand_over": "Übergeben",
+      "download": "Inhalte herunterladen"
+    },
+    "link": "Link",
+    "place": "Wo",
+    "keeper": "Wer sich darum kümmert",
+    "keptBy": "Betreut von",
+    "opensWith": "öffnet mit {{what}}",
+    "saveMore": "Speichern und weiteres hinzufügen",
+    "refused": "Das sieht nach einem Passwort, einer PIN, einem Code oder einer ganzen Kartennummer aus. Readur speichert so etwas nicht. Notiere stattdessen, wo es liegt.",
+    "problem": {
+      "other_page": "Dieser Link öffnet eine Gruppe, einen Beitrag oder eine andere Seite, kein Konto.",
+      "short_link": "Ein Kurzlink sagt nicht, wessen Konto es ist. Er bleibt, wie er ist; ergänze Nummer oder Benutzernamen, falls bekannt.",
+      "misread_code": "Der Zahlungscode wurde nicht richtig gelesen. Kopiere ihn noch einmal.",
+      "no_account_in_code": "Dieser Zahlungscode gehört zu einem Geschäft oder einer Karte und enthält keine Kontonummer.",
+      "collection_number": "Diese Nummer wurde für eine einzelne Zahlung erstellt. Es ist nicht das eigene Konto des Empfängers."
+    },
+    "alreadyThere": "Dieses Konto steht bereits im Eintrag, oder du hast es schon einmal verworfen.",
+    "until": "bis {{year}}"
   }
 }

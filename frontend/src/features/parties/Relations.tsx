@@ -28,24 +28,37 @@ export function Relations({ record, catalogue }: { record: PartyRecord; catalogu
     ),
     ...record.incoming.map((r) => ({ id: r.fact_id, label: catalogue.say(r.label), party: r.party, more: more(r, r.party) })),
   ];
+  const hidden =
+    record.hidden_incoming > 0 ? (
+      <p className={styles.hint}>
+        {t('parties.hiddenRelations', {
+          count: record.hidden_incoming,
+          defaultValue_one: '{{count}} more is private on the other record',
+          defaultValue_other: '{{count}} more are private on the other record',
+        })}
+      </p>
+    ) : null;
   if (relations.length === 0) {
-    return <p className={styles.hint}>{t('parties.noRelations', 'No relations yet')}</p>;
+    return hidden ?? <p className={styles.hint}>{t('parties.noRelations', 'No relations yet')}</p>;
   }
   return (
-    <ul className={styles.list}>
-      {relations.map((r) => (
-        <li key={r.id} className={`${styles.row} ${styles.centered}`}>
-          <FaceAvatar name={r.party.name} kind={r.party.kind} faceId={faces.get(r.party.id)} size="md" />
-          <span className={styles.rowMain}>
-            <span className={styles.value}>
-              <Link to={partyHref(r.party)} className={styles.link}>
-                {r.party.name}
-              </Link>
+    <>
+      <ul className={styles.list}>
+        {relations.map((r) => (
+          <li key={r.id} className={`${styles.row} ${styles.centered}`}>
+            <FaceAvatar name={r.party.name} kind={r.party.kind} faceId={faces.get(r.party.id)} size="md" />
+            <span className={styles.rowMain}>
+              <span className={styles.value}>
+                <Link to={partyHref(r.party)} className={styles.link}>
+                  {r.party.name}
+                </Link>
+              </span>
+              <span className={styles.hint}>{[r.label, r.more].filter(Boolean).join(', ')}</span>
             </span>
-            <span className={styles.hint}>{[r.label, r.more].filter(Boolean).join(', ')}</span>
-          </span>
-        </li>
-      ))}
-    </ul>
+          </li>
+        ))}
+      </ul>
+      {hidden}
+    </>
   );
 }

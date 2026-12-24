@@ -17,9 +17,9 @@ The fields cover a person's life from birth to the death anniversary (175 fields
 
 ## Online accounts
 
-Record where somebody can be found and what they hold: Zalo, Facebook, bank accounts, e-wallets, public services, electricity and water, schools, airlines. Readur knows over 400 services, most used in Vietnam; for any other, leave the service out and write its name as the issuer.
+Record where somebody can be found and what they hold: Zalo, Facebook, bank accounts, e-wallets, public services, electricity and water, schools, airlines. Open the record, choose **Accounts**, then **Add account**, and find the service by name. Readur knows over 400 services, most used in Vietnam; any other is recorded by the name you type.
 
-Paste what you have as the value. Readur recognises the service in:
+You can also paste what you have. Readur recognises the service in:
 
 - **a link** to a Zalo, Facebook, TikTok, Telegram or other page,
 - **a line** with a service and a number or user name, such as `Zalo 0900 000 001` or `STK 0011000012345 Vietcombank`,
@@ -27,7 +27,7 @@ Paste what you have as the value. Readur recognises the service in:
 
 The value stays as you wrote it. The page of the account is a link built by Readur, which never opens links itself. A short link, as the *Share* button of Facebook makes, does not say whose it is, so only its service is known.
 
-An account can also have a holder, the name it shows, its state (in use, locked, closed, in memory of somebody), the kind of second step it asks for, how to get back in, what should happen to it after death, and who looks after it. Say which recorded phone numbers and emails open it, and each number then lists the accounts that hang on it: look there before you give up a SIM card.
+An account can also have a holder, the name it shows, its state (in use, locked, closed, in memory of somebody), the kind of second step it asks for, how to get back in, what should happen to it after death, and who looks after it. Say which recorded phone numbers and emails open it, and **If this number or email is lost** lists the accounts that hang on each: look there before you give up a SIM card.
 
 **Passwords are refused.** So are PINs, one-time codes and the keys behind them, recovery phrases, and full card numbers, in every part of a fact. Keep them in a password manager and note only where: *KeePass, Family, Zalo*. For a payment card, record the last four digits.
 

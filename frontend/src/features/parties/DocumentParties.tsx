@@ -79,6 +79,26 @@ export function DocumentParties({ documentId, version }: DocumentPartiesProps) {
           <MentionRow key={`${mention.kind} ${mention.name}`} mention={mention} catalogue={catalogue} />
         ))}
       </ul>
+      {data.suggested.length > 0 ? (
+        <>
+          <h4 className={styles.label}>{t('parties.maybeConcerns', 'May concern')}</h4>
+          <ul className={styles.list}>
+            {data.suggested.map((p) => (
+              <li key={p.party.id} className={styles.row}>
+                <span className={styles.rowMain}>
+                  <Link to={partyHref(p.party)} className={styles.link}>
+                    <TruncatedText>{p.party.name}</TruncatedText>
+                  </Link>
+                  {why(p) ? <span className={styles.hint}>{why(p)}</span> : null}
+                </span>
+                <Button size="sm" isDisabled={busy} onPress={() => void act(() => partyService.link(documentId, p.party.id, p.roles))}>
+                  {t('parties.link', 'Link')}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       <Dialog isOpen={linking !== null} onOpenChange={() => setLinking(null)} title={title}>
         {linking ? (
           <LinkForm

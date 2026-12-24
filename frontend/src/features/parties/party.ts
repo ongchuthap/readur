@@ -29,6 +29,11 @@ export function period(fact: { start?: string | null; end?: string | null }): st
   return `${start ?? ''} – ${end}`.trim();
 }
 
+const YEAR = /\d{4}/;
+
+/** The year in a date as recorded ("1/2/2019", "2019", "about 2019"), if it has one. */
+export const yearOf = (date?: string | null): string | null => (date ? (YEAR.exec(date)?.[0] ?? null) : null);
+
 /** What a relation says besides who: the capacity. One read from a document may hold just the name. */
 export const capacity = (value: string, other: { name: string }): string =>
   value.toLowerCase() === other.name.toLowerCase() ? '' : value;

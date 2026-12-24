@@ -17,7 +17,7 @@ Don't: use `danger-solid` outside a confirm dialog; put two primary buttons side
 
 **IconButton** — `label` (required: accessible name *and* tooltip), `icon`, `size`, `variant` (`danger` tints the glyph), `disabledReason` (muted, focusable, presses ignored, tooltip says why — use instead of `isDisabled` when the person should learn the reason). A bare icon that fills on hover; `variant="primary"` is the black disc of the phone bar's Add button.
 
-**Avatar** — `name`, `kind: 'person' | 'organization' | 'account'` (disc or rounded square), `size: 'sm' | 'md' | 'lg' | 'xl'`, `src` (a face or logo; initials without it). **KindMark** — `kind: person | organization | document | photo | place | source`: a decorative icon tile, so the row says the kind in words too. **DayMark** — `date` (`YYYY-MM-DD`): the day large with its month under it. **BrandMark** — `size`. **Spinner** — `size`, `label` (with a label it is a status region). Use `Spinner` only inline; loading regions use `Skeleton`.
+**Avatar** — `name`, `kind: 'person' | 'organization' | 'account'` (disc or rounded square), `size: 'sm' | 'md' | 'lg' | 'xl'`, `src` (a face or logo; initials without it). **KindMark** — `kind: person | organization | document | photo | place | source`: a decorative icon tile, so the row says the kind in words too. **ServiceMark** — `icon` (a symbol of `public/service-marks.svg`), `fallback` (the icon of its kind of service): the mark of a service in one colour; the row says its name. **DayMark** — `date` (`YYYY-MM-DD`): the day large with its month under it. **BrandMark** — `size`. **Spinner** — `size`, `label` (with a label it is a status region). Use `Spinner` only inline; loading regions use `Skeleton`.
 
 ## Inputs
 

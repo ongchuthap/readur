@@ -3569,13 +3569,18 @@
       "id_birth_year": "Check it: the number does not match the year of birth.",
       "id_length": "Check it: an ID number has 9 or 12 digits.",
       "id_sex": "Check it: the number does not match the sex.",
-      "tax_code": "Check it: this is not a valid Vietnamese tax code."
+      "tax_code": "Check it: this is not a valid Vietnamese tax code.",
+      "account_format": "Check it: this service gives out other numbers or names."
     },
     "whoIs": "Who is “{{name}}”?",
     "exportPeopleVcard": "Export people as vCard",
     "exportPeopleCsv": "Export people as CSV",
     "exportOrganizationsVcard": "Export organisations as vCard",
-    "exportOrganizationsCsv": "Export organisations as CSV"
+    "exportOrganizationsCsv": "Export organisations as CSV",
+    "hiddenRelations_one": "{{count}} more is private on the other record",
+    "hiddenRelations_other": "{{count}} more are private on the other record",
+    "link": "Link",
+    "maybeConcerns": "May concern"
   },
   "map": {
     "title": "Map",
@@ -3765,5 +3770,87 @@
     "pictures": "pictures",
     "text": "text",
     "data": "web pages and data"
+  },
+  "accounts": {
+    "title": "Accounts",
+    "add": "Add account",
+    "edit": "Edit account",
+    "show": "Show accounts",
+    "andMore_one": "{{names}} and {{count}} more",
+    "andMore_other": "{{names}} and {{count}} more",
+    "none": "No accounts yet",
+    "noneHint": "Zalo, Facebook, email, banks, electricity: paste a link or choose the service. Passwords are never stored.",
+    "others": "Other services",
+    "copy": "Copy {{name}}",
+    "copied": "{{name}} copied",
+    "copyFailed": "The browser did not allow copying",
+    "deleteHint": "Only what is recorded here goes. The account itself is not closed.",
+    "ifLost": "If this number or email is lost",
+    "hidden_one": "{{count}} more is hidden",
+    "hidden_other": "{{count}} more are hidden",
+    "pick": "Paste a link, or choose the service",
+    "pickPlaceholder": "facebook.com/…, a payment code, or a name",
+    "pickMore": "There are many more: type a name to find them.",
+    "unknown": "Another service: “{{name}}”",
+    "gone": "This service no longer runs",
+    "provider": "Name of the service",
+    "identifier": "Number or user name",
+    "holder": "Name of the holder",
+    "branch": "Branch",
+    "displayName": "Name it shows",
+    "logins": "Which number or email opens it",
+    "role": {
+      "login": "Sign in",
+      "recovery": "Get back in",
+      "second_factor": "Receive codes"
+    },
+    "more": "More details",
+    "unsaid": "Not recorded",
+    "stateLabel": "State",
+    "state": {
+      "active": "In use",
+      "rarely_used": "Rarely used",
+      "locked": "Locked",
+      "compromised": "Taken over by somebody else",
+      "closed": "Closed",
+      "memorial": "In memory"
+    },
+    "twoFactorLabel": "Second step when signing in",
+    "twoFactor": {
+      "none": "None",
+      "sms": "Code by SMS",
+      "app": "Code from an app",
+      "hardware_key": "Security key",
+      "passkey": "Passkey",
+      "unknown": "Not known"
+    },
+    "opened": "Opened on",
+    "closed": "Closed on",
+    "vault": "Where its password is kept",
+    "vaultHint": "The place only, never the password: “KeePass, Family, Zalo”.",
+    "recovery": "How to get back in",
+    "afterDeathLabel": "After death",
+    "afterDeath": {
+      "keep": "Keep it",
+      "delete": "Delete it",
+      "hand_over": "Hand it over",
+      "download": "Download what is in it"
+    },
+    "link": "Link",
+    "place": "Where",
+    "keeper": "Who looks after it",
+    "keptBy": "Looked after by",
+    "opensWith": "opens with {{what}}",
+    "saveMore": "Save and add another",
+    "refused": "This looks like a password, a PIN, a code or a whole card number. Readur does not store those. Write where it is kept instead.",
+    "problem": {
+      "other_page": "This link opens a group, a post or another page, not somebody’s account.",
+      "short_link": "A short link does not say whose account it is. It is kept as it is; add the number or user name if you know it.",
+      "misread_code": "The payment code was not read correctly. Copy it again.",
+      "no_account_in_code": "This payment code is of a shop or a card and has no account number.",
+      "collection_number": "This number was made for one payment. It is not the receiver’s own account."
+    },
+    "alreadyThere": "This account is already on the record, or you rejected it before.",
+    "until": "to {{year}}"
   }
 }

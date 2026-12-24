@@ -120,6 +120,13 @@
   .fact > .actions { grid-row: 1; grid-column: 3; }
 }
 
+/* Two short answers side by side where there is room. */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: var(--s-4);
+}
+
 .group {
   display: flex;
   flex-direction: column;

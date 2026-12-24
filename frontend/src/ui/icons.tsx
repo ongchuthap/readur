@@ -246,6 +246,32 @@ export const Warning = make(L.TriangleAlert, 'Warning');
 export const Work = make(L.Briefcase, 'Work');
 export const WrapText = make(L.WrapText, 'WrapText');
 
+// Kinds of online services
+export const BadgePercent = make(L.BadgePercent, 'BadgePercent');
+export const Bitcoin = make(L.Bitcoin, 'Bitcoin');
+export const Car = make(L.Car, 'Car');
+export const ChartCandlestick = make(L.ChartCandlestick, 'ChartCandlestick');
+export const CreditCard = make(L.CreditCard, 'CreditCard');
+export const Gamepad2 = make(L.Gamepad2, 'Gamepad2');
+export const GraduationCap = make(L.GraduationCap, 'GraduationCap');
+export const HandCoins = make(L.HandCoins, 'HandCoins');
+export const HeartPulse = make(L.HeartPulse, 'HeartPulse');
+export const HouseWifi = make(L.HouseWifi, 'HouseWifi');
+export const KeyRound = make(L.KeyRound, 'KeyRound');
+export const Landmark = make(L.Landmark, 'Landmark');
+export const Mail = make(L.Mail, 'Mail');
+export const MessagesSquare = make(L.MessagesSquare, 'MessagesSquare');
+export const PenTool = make(L.PenTool, 'PenTool');
+export const Plane = make(L.Plane, 'Plane');
+export const Plug = make(L.Plug, 'Plug');
+export const ShoppingBag = make(L.ShoppingBag, 'ShoppingBag');
+export const Smartphone = make(L.Smartphone, 'Smartphone');
+export const Store = make(L.Store, 'Store');
+export const TreeDeciduous = make(L.TreeDeciduous, 'TreeDeciduous');
+export const Tv = make(L.Tv, 'Tv');
+export const Umbrella = make(L.Umbrella, 'Umbrella');
+export const Wallet = make(L.Wallet, 'Wallet');
+
 // ---------------------------------------------------------------------------
 // Heroicons name → Lucide component
 // ---------------------------------------------------------------------------

@@ -3569,13 +3569,18 @@
       "id_birth_year": "Cần kiểm lại: số này không khớp với năm sinh.",
       "id_length": "Cần kiểm lại: số giấy tờ phải có 9 hoặc 12 chữ số.",
       "id_sex": "Cần kiểm lại: số này không khớp với giới tính.",
-      "tax_code": "Cần kiểm lại: đây không phải mã số thuế hợp lệ."
+      "tax_code": "Cần kiểm lại: đây không phải mã số thuế hợp lệ.",
+      "account_format": "Nên kiểm tra: dịch vụ này không cấp số hoặc tên dạng này."
     },
     "whoIs": "“{{name}}” là ai?",
     "exportPeopleVcard": "Xuất danh sách người dạng vCard",
     "exportPeopleCsv": "Xuất danh sách người dạng CSV",
     "exportOrganizationsVcard": "Xuất danh sách tổ chức dạng vCard",
-    "exportOrganizationsCsv": "Xuất danh sách tổ chức dạng CSV"
+    "exportOrganizationsCsv": "Xuất danh sách tổ chức dạng CSV",
+    "hiddenRelations_one": "{{count}} quan hệ khác được để riêng tư ở hồ sơ bên kia",
+    "hiddenRelations_other": "{{count}} quan hệ khác được để riêng tư ở hồ sơ bên kia",
+    "link": "Liên kết",
+    "maybeConcerns": "Có thể liên quan"
   },
   "map": {
     "title": "Bản đồ",
@@ -3765,5 +3770,87 @@
     "pictures": "ảnh",
     "text": "văn bản",
     "data": "trang web và dữ liệu"
+  },
+  "accounts": {
+    "title": "Tài khoản",
+    "add": "Thêm tài khoản",
+    "edit": "Sửa tài khoản",
+    "show": "Xem tài khoản",
+    "andMore_one": "{{names}} và {{count}} tài khoản khác",
+    "andMore_other": "{{names}} và {{count}} tài khoản khác",
+    "none": "Chưa có tài khoản nào",
+    "noneHint": "Zalo, Facebook, email, ngân hàng, điện nước: dán liên kết hoặc chọn dịch vụ. Mật khẩu không bao giờ được lưu.",
+    "others": "Dịch vụ khác",
+    "copy": "Chép {{name}}",
+    "copied": "Đã chép {{name}}",
+    "copyFailed": "Trình duyệt không cho chép",
+    "deleteHint": "Chỉ xoá phần ghi ở đây. Tài khoản thật không bị đóng.",
+    "ifLost": "Nếu mất số hoặc email này",
+    "hidden_one": "{{count}} tài khoản khác đang được ẩn",
+    "hidden_other": "{{count}} tài khoản khác đang được ẩn",
+    "pick": "Dán liên kết, hoặc chọn dịch vụ",
+    "pickPlaceholder": "facebook.com/…, mã VietQR, hoặc tên dịch vụ",
+    "pickMore": "Còn rất nhiều dịch vụ khác: gõ tên để tìm.",
+    "unknown": "Dịch vụ khác: “{{name}}”",
+    "gone": "Dịch vụ này đã ngừng hoạt động",
+    "provider": "Tên dịch vụ",
+    "identifier": "Số hoặc tên người dùng",
+    "holder": "Tên chủ tài khoản",
+    "branch": "Chi nhánh",
+    "displayName": "Tên hiển thị",
+    "logins": "Số hoặc email nào mở được tài khoản",
+    "role": {
+      "login": "Đăng nhập",
+      "recovery": "Khôi phục",
+      "second_factor": "Nhận mã"
+    },
+    "more": "Thêm chi tiết",
+    "unsaid": "Chưa ghi",
+    "stateLabel": "Tình trạng",
+    "state": {
+      "active": "Đang dùng",
+      "rarely_used": "Ít dùng",
+      "locked": "Bị khoá",
+      "compromised": "Bị người khác chiếm",
+      "closed": "Đã đóng",
+      "memorial": "Tưởng nhớ"
+    },
+    "twoFactorLabel": "Xác thực hai bước",
+    "twoFactor": {
+      "none": "Không có",
+      "sms": "Mã qua tin nhắn",
+      "app": "Mã từ ứng dụng",
+      "hardware_key": "Khoá bảo mật",
+      "passkey": "Khoá truy cập (passkey)",
+      "unknown": "Không rõ"
+    },
+    "opened": "Ngày mở",
+    "closed": "Ngày đóng",
+    "vault": "Mật khẩu cất ở đâu",
+    "vaultHint": "Chỉ ghi nơi cất, không ghi mật khẩu: “KeePass, mục Gia đình, Zalo”.",
+    "recovery": "Cách khôi phục",
+    "afterDeathLabel": "Sau khi mất",
+    "afterDeath": {
+      "keep": "Giữ lại",
+      "delete": "Xoá",
+      "hand_over": "Giao cho người khác",
+      "download": "Tải dữ liệu về"
+    },
+    "link": "Liên kết",
+    "place": "Nơi dùng",
+    "keeper": "Người trông giữ",
+    "keptBy": "Trông giữ bởi",
+    "opensWith": "mở bằng {{what}}",
+    "saveMore": "Lưu, thêm tài khoản khác",
+    "refused": "Đây có vẻ là mật khẩu, mã PIN, mã xác thực hoặc số thẻ đầy đủ. Readur không lưu những thứ này. Hãy ghi nơi cất thay vào đó.",
+    "problem": {
+      "other_page": "Liên kết này mở một nhóm, bài viết hoặc trang khác, không phải tài khoản của ai.",
+      "short_link": "Liên kết rút gọn không cho biết là tài khoản của ai. Nó được giữ nguyên; hãy ghi thêm số hoặc tên người dùng nếu bạn biết.",
+      "misread_code": "Mã thanh toán đọc không đúng. Hãy chép lại.",
+      "no_account_in_code": "Mã thanh toán này là của cửa hàng hoặc thẻ, không có số tài khoản.",
+      "collection_number": "Số này được tạo cho một lần thanh toán, không phải tài khoản riêng của người nhận."
+    },
+    "alreadyThere": "Hồ sơ đã có tài khoản này rồi, hoặc bạn từng bỏ nó.",
+    "until": "đến {{year}}"
   }
 }

@@ -19,7 +19,7 @@ vi.mock('../../../services/api', async (importOriginal) => ({
     [
       'catalogue', 'list', 'get', 'create', 'rename', 'delete', 'documents', 'addFact', 'updateFact', 'deleteFact',
       'decide', 'ofDocument', 'link', 'unlink', 'review', 'settle', 'merge', 'separate', 'markDistinct', 'dates',
-      'export', 'import',
+      'export', 'import', 'services', 'recognise', 'accountsOf',
     ].map((name) => [name, vi.fn()]),
   ),
 }));
@@ -48,6 +48,7 @@ const AN = { id: 'p-1', kind: 'person' as const, name: 'Nguyễn Văn An' };
 const fact = (id: string, key: string, rest: Partial<PartyFact>): PartyFact => ({
   id, party: AN, field: key, label: null, value: '', related: null, start: null, start_min: null, start_max: null, end: null,
   end_min: null, end_max: null, place: null, number: null, issuer: null, note: null, document: null, quote: null,
+  service: null, identifier: null, url: null, details: null, logins: [],
   origin: 'user', status: 'accepted', masked: false, warning: null, created_at: '', updated_at: '', ...rest,
 });
 const ID_CARD = fact('f-id', 'id.national', { value: '••••123', masked: true, end: '1/1/2031', warning: 'id_birth_year' });
@@ -67,6 +68,7 @@ const record = (rest: Partial<PartyRecord> = {}): PartyRecord => ({
   incoming: [
     { fact_id: 'f-son', field: 'rel.father', party: { id: 'p-2', kind: 'person', name: 'Nguyễn Văn Bi' }, label: { vi: 'Con', en: 'Child' }, value: '', start: null, end: null },
   ],
+  hidden_incoming: 0,
   merged: [],
   document_count: 1,
   created_at: '',
@@ -109,6 +111,7 @@ const drawer = async () => {
 beforeEach(() => {
   forgetCatalogue();
   m.catalogue.mockResolvedValue(answer(CATALOGUE));
+  m.services.mockResolvedValue(answer({ services: [], categories: [], id_kinds: [] }));
   m.review.mockImplementation(async (kind) => answer(kind === 'person' ? REVIEW : NOTHING));
   vi.mocked(faceService.groups).mockResolvedValue(answer([]));
   m.get.mockResolvedValue(answer(record()));
@@ -302,6 +305,7 @@ describe('the parties of a document', () => {
     m.ofDocument.mockResolvedValue(
       answer({
         parties: [{ party: AN, roles: ['issuer'], printed_name: 'Ng. V. An', origin: 'auto', reason: '001085000123' }],
+        suggested: [{ party: { id: 'p-7', kind: 'person', name: 'Lê Thị Dung' }, roles: [], printed_name: null, origin: 'auto', reason: '0909 111 222' }],
         unsettled: [MENTION],
       }),
     );

@@ -1,6 +1,9 @@
 import api from './client'
 import type {
+  AccountDetails,
+  AccountServices,
   CreateParty,
+  DependentAccounts,
   DocumentParties,
   FactInput,
   ImportOutcome,
@@ -10,12 +13,15 @@ import type {
   PartyPage,
   PartyRecord,
   PartyReview,
+  Recognised,
   SettleMention,
   UpcomingDate,
 } from '../../types/generated'
 
-/** The members of a fact to change; null empties one. */
-export type FactChanges = { [K in keyof FactInput]?: FactInput[K] | null }
+type OrNull<T> = { [K in keyof T]?: T[K] | null }
+
+/** The members of a fact to change; null empties one, and those of an account's details as well. */
+export type FactChanges = OrNull<Omit<FactInput, 'details'>> & { details?: OrNull<AccountDetails> }
 
 /** People and organisations (`/parties`). */
 export const partyService = {
@@ -39,6 +45,14 @@ export const partyService = {
   /** Records proposed facts, or rejects them for good. */
   decide: (factIds: string[], accept: boolean) =>
     api.post<number>('/parties/facts/decide', { fact_ids: factIds, accept }),
+
+  /** Every service an account can be with. */
+  services: () => api.get<AccountServices>('/parties/services'),
+  /** What a pasted link, payment code or line says about an account. Nothing is stored. */
+  recognise: (text: string) => api.post<Recognised>('/parties/recognise', { text }),
+  /** The accounts a phone number or email opens. */
+  accountsOf: (factId: string, reveal: boolean) =>
+    api.get<DependentAccounts>(`/parties/facts/${factId}/accounts`, { params: { reveal } }),
 
   ofDocument: (documentId: string) => api.get<DocumentParties>(`/parties/documents/${documentId}`),
   link: (documentId: string, id: string, roles?: string[]) =>

@@ -1,20 +1,19 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { apiErrorMessage, partyService, type FactChanges } from '../../services/api';
+import { partyService, type FactChanges } from '../../services/api';
 import type { FactDocument, Field, FieldShape, PartyFact, PartyKind, PartyRef } from '../../types/generated';
-import { Button, ComboBox, ComboBoxItem, Dialog, Notice, TextField, TruncatedText } from '../../ui';
-// Not the folder's index: it loads this feature.
-import { LinkDocumentDialog } from '../document/overview/LinkDocumentDialog';
+import { Button, ComboBox, ComboBoxItem, Dialog, Notice, TextField } from '../../ui';
+import { useSaveError } from './accountWords';
 import { CUSTOM_FIELD, type Catalogue } from './catalogue';
+import { DocumentChoice, PartyChoice } from './choices';
 import { notifyPartiesChanged } from './events';
-import { PartyPicker } from './PartyPicker';
 import styles from './Parties.module.css';
 
 type Member = 'value' | 'start' | 'end' | 'place' | 'number' | 'issuer' | 'note';
 const MEMBERS: readonly Member[] = ['value', 'start', 'end', 'place', 'number', 'issuer', 'note'];
 
-/** The members each shape of field asks for; others show when they hold something. */
-const ASKED: Record<FieldShape, readonly Member[]> = {
+/** The members each shape of field asks for; others show when they hold something. Accounts have a dialog of their own. */
+const ASKED: Record<Exclude<FieldShape, 'account'>, readonly Member[]> = {
   text: ['value', 'start', 'end', 'note'],
   date: ['start', 'note'],
   contact: ['value', 'start', 'end', 'note'],
@@ -27,6 +26,8 @@ const ASKED: Record<FieldShape, readonly Member[]> = {
 type Form = Record<Member, string>;
 const EMPTY: Form = { value: '', start: '', end: '', place: '', number: '', issuer: '', note: '' };
 
+const askedOf = (shape: keyof typeof ASKED, form: Form) => MEMBERS.filter((m) => ASKED[shape].includes(m) || form[m] !== '');
+
 export interface FactDialogProps {
   isOpen: boolean;
   onClose: () => void;
@@ -36,19 +37,21 @@ export interface FactDialogProps {
   editing: PartyFact | null;
   /** The field of a new fact, when it is known. */
   field?: string | null;
+  /** An account was asked for. */
+  onAccount: (field: string) => void;
 }
 
 /** Records or changes one thing about a person or an organisation. */
-export function FactDialog({ isOpen, onClose, party, catalogue, editing, field: preset = null }: FactDialogProps) {
+export function FactDialog({ isOpen, onClose, party, catalogue, editing, field: preset = null, onAccount }: FactDialogProps) {
   const { t, i18n } = useTranslation();
   const [key, setKey] = useState<string | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
   const [label, setLabel] = useState('');
   const [related, setRelated] = useState<PartyRef | null>(null);
   const [document, setDocument] = useState<FactDocument | null>(null);
-  const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const saveError = useSaveError();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -61,11 +64,16 @@ export function FactDialog({ isOpen, onClose, party, catalogue, editing, field: 
   }, [isOpen, editing, preset]);
 
   const field = key ? catalogue.find(party.kind, key) : undefined;
-  const asked = field ? MEMBERS.filter((m) => ASKED[field.shape].includes(m) || form[m] !== '') : [];
+  const asked = field && field.shape !== 'account' ? askedOf(field.shape, form) : [];
   const complete =
     field !== undefined &&
     (field.key !== CUSTOM_FIELD || label.trim() !== '') &&
     (related !== null || document !== null || Object.values(form).some((v) => v.trim() !== ''));
+
+  const choose = (chosen: string | null) => {
+    if (chosen && catalogue.find(party.kind, chosen)?.shape === 'account') onAccount(chosen);
+    else setKey(chosen);
+  };
 
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -87,7 +95,7 @@ export function FactDialog({ isOpen, onClose, party, catalogue, editing, field: 
       notifyPartiesChanged();
       onClose();
     } catch (err) {
-      setError(apiErrorMessage(err) ?? t('parties.saveFailed', 'Could not save the change'));
+      setError(saveError(err));
     } finally {
       setSaving(false);
     }
@@ -110,27 +118,13 @@ export function FactDialog({ isOpen, onClose, party, catalogue, editing, field: 
       }
     >
       <form className={styles.form} onSubmit={(e) => void submit(e)} noValidate>
-        {editing ? null : <FieldChoice kind={party.kind} catalogue={catalogue} value={key} onChange={setKey} />}
+        {editing ? null : <FieldChoice kind={party.kind} catalogue={catalogue} value={key} onChange={choose} />}
         {field?.hint && i18n.language.startsWith('vi') ? <p className={styles.hint}>{field.hint}</p> : null}
         {field?.key === CUSTOM_FIELD ? (
           <TextField label={t('parties.customLabel', 'Name of the field')} isRequired value={label} onChange={setLabel} />
         ) : null}
         {field?.shape === 'relation' ? (
-          related ? (
-            <div className={styles.head}>
-              <span className={styles.value}>{related.name}</span>
-              <Button size="sm" variant="ghost" onPress={() => setRelated(null)}>
-                {t('parties.change', 'Change')}
-              </Button>
-            </div>
-          ) : (
-            <PartyPicker
-              label={t('parties.related', 'Person or organisation')}
-              exclude={[party.id]}
-              canCreate
-              onPick={setRelated}
-            />
-          )
+          <PartyChoice label={t('parties.related', 'Person or organisation')} not={party.id} party={related} onChange={setRelated} />
         ) : null}
         {field ? (
           <div className={styles.pair}>
@@ -146,36 +140,14 @@ export function FactDialog({ isOpen, onClose, party, catalogue, editing, field: 
           </div>
         ) : null}
         {field ? (
-          <div className={styles.head}>
-            <span className={styles.rowMain}>
-              <span className={styles.label}>
-                {field.shape === 'document' ? t('parties.document', 'Document') : t('parties.evidence', 'Document that says so')}
-              </span>
-              {document ? <TruncatedText>{document.name}</TruncatedText> : null}
-            </span>
-            {document ? (
-              <Button size="sm" variant="ghost" onPress={() => setDocument(null)}>
-                {t('parties.removeDocument', 'Remove')}
-              </Button>
-            ) : (
-              <Button size="sm" variant="ghost" onPress={() => setPicking(true)}>
-                {t('parties.chooseDocument', 'Choose document')}
-              </Button>
-            )}
-          </div>
+          <DocumentChoice
+            label={field.shape === 'document' ? t('parties.document', 'Document') : t('parties.evidence', 'Document that says so')}
+            document={document}
+            onChange={setDocument}
+          />
         ) : null}
         {error ? <Notice tone="danger">{error}</Notice> : null}
       </form>
-      <LinkDocumentDialog
-        isOpen={picking}
-        onClose={() => setPicking(false)}
-        title={t('parties.chooseDocument', 'Choose document')}
-        exclude={[]}
-        onPick={(id, name) => {
-          setDocument({ id, name });
-          setPicking(false);
-        }}
-      />
     </Dialog>
   );
 }

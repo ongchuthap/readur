@@ -44,6 +44,7 @@ Every visible object is rendered by a primitive from `frontend/src/ui` (import f
 | Overlay | `Dialog` (`icon`, `helpLink`), `SlideOver`, `Menu` + `MenuSection`, `Popover`, `BulkActionBar`, `CommandPalette` |
 | Person, organisation, account | `Avatar` (`kind`); with their face or logo `features/photos/FaceAvatar` |
 | What kind of thing a row is about | `KindMark` |
+| An online service, bank or utility | `ServiceMark` (through `useServices().mark`) |
 | A day to come | `DayMark` |
 
 Props, variants and examples: `references/primitives.md`. Page anatomy and states: `references/patterns.md`.

@@ -859,6 +859,8 @@ const PUBLIC_SITES: &[&str] = &[
     "www.nist.gov",
     "securityheaders.com",
     "ssl-config.mozilla.org",
+    "huggingface.co",
+    "chinhphu.vn",
 ];
 
 /// Whether `host` is an example, local or placeholder host, or a public site.

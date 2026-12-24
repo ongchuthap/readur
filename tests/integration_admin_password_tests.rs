@@ -2,6 +2,9 @@ use anyhow::Result;
 use readur::test_utils::{TestContext, TestAuthHelper};
 use readur::{seed, commands, models::{CreateUser, UserRole}};
 
+/// The tests set environment variables, which the whole process shares.
+static ENVIRONMENT: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 fn clear_seed_env() {
     for var in ["ADMIN_PASSWORD", "ADMIN_USERNAME", "ADMIN_EMAIL", "ADMIN_PASSWORD_FILE"] {
         std::env::remove_var(var);
@@ -18,6 +21,7 @@ fn seed_upload_path() -> String {
 /// Test that admin user is created with auto-generated password on first run
 #[tokio::test]
 async fn test_admin_seed_creates_user_with_auto_password() {
+    let _alone = ENVIRONMENT.lock().await;
     let ctx = TestContext::new().await;
     let data_dir = tempfile::tempdir().expect("tempdir");
     let upload_path = data_dir.path().join("uploads");
@@ -76,6 +80,7 @@ async fn test_admin_seed_creates_user_with_auto_password() {
 /// An existing password file is never overwritten; seeding fails instead.
 #[tokio::test]
 async fn test_admin_seed_does_not_overwrite_existing_password_file() {
+    let _alone = ENVIRONMENT.lock().await;
     let ctx = TestContext::new().await;
     let data_dir = tempfile::tempdir().expect("tempdir");
     let upload_path = data_dir.path().join("uploads");
@@ -112,6 +117,7 @@ async fn test_admin_seed_does_not_overwrite_existing_password_file() {
 /// Test that ADMIN_EMAIL overrides the default admin email
 #[tokio::test]
 async fn test_admin_seed_uses_admin_email() {
+    let _alone = ENVIRONMENT.lock().await;
     let ctx = TestContext::new().await;
     let result: Result<()> = async {
         clear_seed_env();
@@ -136,6 +142,7 @@ async fn test_admin_seed_uses_admin_email() {
 /// Test that admin user is created with provided ADMIN_PASSWORD
 #[tokio::test]
 async fn test_admin_seed_uses_env_password() {
+    let _alone = ENVIRONMENT.lock().await;
     let ctx = TestContext::new().await;
     let result: Result<()> = async {
         // Set password via environment variable
@@ -170,6 +177,7 @@ async fn test_admin_seed_uses_env_password() {
 /// Test that subsequent runs don't duplicate admin user
 #[tokio::test]
 async fn test_admin_seed_does_not_duplicate_user() {
+    let _alone = ENVIRONMENT.lock().await;
     let ctx = TestContext::new().await;
     let result: Result<()> = async {
         std::env::remove_var("ADMIN_PASSWORD");
@@ -209,6 +217,7 @@ async fn test_admin_seed_does_not_duplicate_user() {
 /// Test that user can successfully login with generated credentials
 #[tokio::test]
 async fn test_admin_seed_allows_login() {
+    let _alone = ENVIRONMENT.lock().await;
     let ctx = TestContext::new().await;
     let result: Result<()> = async {
         // Set known password for testing
@@ -248,6 +257,7 @@ async fn test_admin_seed_allows_login() {
 /// Test that reset command generates new password and invalidates old one
 #[tokio::test]
 async fn test_reset_command_changes_password() {
+    let _alone = ENVIRONMENT.lock().await;
     let ctx = TestContext::new().await;
     let result: Result<()> = async {
         // Create admin with known password
@@ -300,6 +310,7 @@ async fn test_reset_command_changes_password() {
 /// Test that reset command uses provided ADMIN_PASSWORD
 #[tokio::test]
 async fn test_reset_command_uses_env_password() {
+    let _alone = ENVIRONMENT.lock().await;
     let ctx = TestContext::new().await;
     let result: Result<()> = async {
         // Create admin
@@ -333,6 +344,7 @@ async fn test_reset_command_uses_env_password() {
 /// Test that reset command returns error for non-existent user
 #[tokio::test]
 async fn test_reset_command_fails_for_nonexistent_user() {
+    let _alone = ENVIRONMENT.lock().await;
     let ctx = TestContext::new().await;
     let result: Result<()> = async {
         // Don't create any admin user

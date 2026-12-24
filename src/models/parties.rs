@@ -269,8 +269,12 @@ pub struct Mention {
 pub struct DuplicatePair {
     pub first: PartyRef,
     pub second: PartyRef,
-    /// The name or number they share.
+    /// The name, phone, email or number they share.
     pub reason: String,
+    /// The reason is an identifying number or an account.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub is_number: bool,
 }
 
 /// Everything waiting for a decision.

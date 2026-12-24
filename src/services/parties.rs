@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use chrono::Local;
+use chrono::{Datelike, Local};
 use uuid::Uuid;
 
 use super::knowledge::{bad_request, internal};
@@ -10,17 +10,22 @@ use crate::{
     db::parties::StoredFact,
     errors::ApiError,
     models::parties::{
-        DocumentParties, FactDocument, FactInput, ImportOutcome, IncomingRelation, MentionAction,
-        PartyDocumentPage, PartyFact, PartyListQuery, PartyPage, PartyRecord, PartyRef,
-        PartyReview, SettleMention, UpcomingDate,
+        DocumentParties, DocumentParty, DuplicatePair, FactDocument, FactInput, ImportOutcome,
+        IncomingRelation, Mention, MentionAction, PartyDocumentPage, PartyFact, PartyListQuery,
+        PartyPage, PartyRecord, PartyRef, PartyReview, SettleMention, UpcomingDate,
     },
     parties::{
         catalogue::{self, Field, FieldShape, PartyKind},
+        dates::{self, Span},
         exchange::{self, Entry, Exported},
         facts::{NewFact, Origin},
         identifiers, life,
+        matching::could_be_one,
     },
-    utils::bounds::{check_text, clamp_page, MAX_BULK_IDS},
+    utils::{
+        accents::plain_words,
+        bounds::{check_text, clamp_page, MAX_BULK_IDS},
+    },
     AppState,
 };
 
@@ -230,6 +235,32 @@ fn mask(value: &str) -> String {
     }
 }
 
+/// `text` with its end only, if it is a number that identifies a person: every long number of a
+/// person, and the 12 digits a household business has from its owner.
+fn number_shown(kind: PartyKind, text: String, reveal: bool) -> String {
+    const PERSONAL_ID_DIGITS: usize = 12;
+    let digits = text.chars().filter(char::is_ascii_digit).count();
+    let personal = match kind {
+        PartyKind::Person => digits >= identifiers::MIN_IDENTIFIER_CHARS,
+        PartyKind::Organization => digits == PERSONAL_ID_DIGITS,
+    };
+    if personal && !reveal {
+        mask(&text)
+    } else {
+        text
+    }
+}
+
+fn concealed(mention: Mention, reveal: bool) -> Mention {
+    let numbers = mention.numbers.into_iter();
+    Mention {
+        numbers: numbers
+            .map(|n| number_shown(mention.kind, n, reveal))
+            .collect(),
+        ..mention
+    }
+}
+
 /// Checks a fact and that what it points to is the user's.
 async fn checked(
     state: &AppState,
@@ -420,9 +451,16 @@ pub async fn of_document(
     let unsettled = db
         .unsettled_names(user_id, Some(document_id), None, MAX_REVIEW)
         .await;
+    let parties = parties.map_err(failed)?.into_iter();
+    let unsettled = unsettled.map_err(failed)?.0.into_iter();
     Ok(DocumentParties {
-        parties: parties.map_err(failed)?,
-        unsettled: unsettled.map_err(failed)?.0,
+        parties: parties
+            .map(|p| DocumentParty {
+                reason: p.reason.map(|why| number_shown(p.party.kind, why, false)),
+                ..p
+            })
+            .collect(),
+        unsettled: unsettled.map(|m| concealed(m, false)).collect(),
     })
 }
 
@@ -546,14 +584,20 @@ pub async fn review(
     )
     .map_err(|e| internal("load the review queue", e))?;
     Ok(PartyReview {
-        mentions,
+        mentions: mentions.into_iter().map(|m| concealed(m, reveal)).collect(),
         mention_total,
         proposals: proposals
             .into_iter()
             .map(|f| shown(f, reveal, None))
             .collect(),
         proposal_total,
-        duplicates,
+        duplicates: duplicates
+            .into_iter()
+            .map(|pair| DuplicatePair {
+                reason: number_shown(pair.first.kind, pair.reason, reveal || !pair.is_number),
+                ..pair
+            })
+            .collect(),
     })
 }
 
@@ -702,8 +746,9 @@ pub async fn export(
     }
 }
 
-/// Adds the entries of an address book. An entry goes to the record that shares a number, phone
-/// or email with it, or else to the only one of its name; nothing already recorded is changed.
+/// Adds the entries of an address book. An entry goes to the record that shares an official number
+/// with it, or a phone or email and a name that can be the same one's, or else to the only one of
+/// its name. Nothing already recorded is changed: what an entry says otherwise is reported.
 pub async fn import(
     state: &AppState,
     user_id: Uuid,
@@ -747,6 +792,88 @@ pub async fn import(
     Ok(outcome)
 }
 
+/// The record an entry of an address book is about, when exactly one can be.
+async fn whose_entry(
+    state: &AppState,
+    user_id: Uuid,
+    kind: PartyKind,
+    name: &str,
+    facts: &[NewFact],
+) -> anyhow::Result<Option<Uuid>> {
+    let db = &state.db;
+    let marks = |is_mark: fn(&Field) -> bool| -> Vec<String> {
+        facts
+            .iter()
+            .filter(|f| catalogue::field(kind, &f.field).is_some_and(is_mark))
+            .filter_map(|f| f.norm.clone())
+            .filter(|n| n.len() >= 6)
+            .collect()
+    };
+    let numbers = marks(|field| field.shape == FieldShape::Id && field.key != "bank_account");
+    if let [id] = db.parties_with_numbers(user_id, kind, &numbers).await?[..] {
+        return Ok(Some(id));
+    }
+    // Families and offices share a phone or an account: the name has to fit too.
+    let contacts = marks(|field| matches!(field.key.as_str(), "phone" | "email" | "bank_account"));
+    let mut fitting = Vec::new();
+    for id in db.parties_with_numbers(user_id, kind, &contacts).await? {
+        let names = db.party_names(id).await?;
+        if names.iter().any(|n| could_be_one(kind, n, name)) {
+            fitting.push(id);
+        }
+    }
+    if fitting.is_empty() {
+        fitting = db.parties_named(user_id, kind, name).await?;
+    }
+    let [id] = fitting[..] else {
+        return Ok(None);
+    };
+    let known = db.party_facts(id).await?;
+    let contradicted = facts.iter().any(|f| {
+        let telling = matches!(f.field.as_str(), "birth.date" | "id.national" | "id.tax");
+        telling && only_value(kind, &f.field, &known).is_some_and(|k| differs(k, f))
+    });
+    Ok(Some(id).filter(|_| !contradicted))
+}
+
+/// What a record says in a field that takes one value.
+fn only_value<'k>(kind: PartyKind, field: &str, known: &'k [StoredFact]) -> Option<&'k StoredFact> {
+    let many = catalogue::field(kind, field).is_some_and(|field| field.many);
+    known
+        .iter()
+        .find(|k| !many && k.field == field && k.status == "accepted")
+}
+
+/// Whether a new fact says something else than a recorded one: another value, or a day the
+/// recorded one cannot mean.
+fn differs(known: &StoredFact, new: &NewFact) -> bool {
+    let dates = known.start_text.as_deref().zip(new.start.as_deref());
+    if dates.is_some_and(|(a, b)| other_day(a, b)) {
+        return true;
+    }
+    let (recorded, value) = match &new.norm {
+        Some(norm) => (known.norm.clone(), norm.clone()),
+        None => (plain_words(&known.value), plain_words(&new.value)),
+    };
+    let related = known.related_name.as_deref().map(plain_words);
+    !value.is_empty() && value != recorded && related != Some(value)
+}
+
+/// Whether two dates cannot mean one day. Either may lack its year.
+fn other_day(a: &str, b: &str) -> bool {
+    let (x, y) = (dates::span(a), dates::span(b));
+    let of_year = |text: &str, span: Span| {
+        let day = span.day().or_else(|| dates::day_without_year(text))?;
+        Some((day.month(), day.day()))
+    };
+    let ends_before = |a: Span, b: Span| a.max.zip(b.min).is_some_and(|(last, first)| last < first);
+    of_year(a, x)
+        .zip(of_year(b, y))
+        .is_some_and(|(a, b)| a != b)
+        || ends_before(x, y)
+        || ends_before(y, x)
+}
+
 async fn import_entry(
     state: &AppState,
     user_id: Uuid,
@@ -766,30 +893,11 @@ async fn import_entry(
             Err(why) => outcome.skipped.push(format!("{name}, {field}: {why}")),
         }
     }
-    let identifies = |field: &Field| {
-        field.shape == FieldShape::Id || matches!(field.key.as_str(), "phone" | "email")
-    };
-    let marks: Vec<String> = facts
-        .iter()
-        .filter(|f| catalogue::field(entry.kind, &f.field).is_some_and(identifies))
-        .filter_map(|f| f.norm.clone())
-        .filter(|n| n.len() >= 6)
-        .collect();
     let db = &state.db;
-    let mut existing = Vec::new();
-    if !marks.is_empty() {
-        existing = db
-            .parties_with_numbers(user_id, entry.kind, &marks)
-            .await
-            .map_err(failed)?;
-    }
-    if existing.is_empty() {
-        existing = db
-            .parties_named(user_id, entry.kind, &name)
-            .await
-            .map_err(failed)?;
-    }
-    let [id] = existing[..] else {
+    let existing = whose_entry(state, user_id, entry.kind, &name, &facts)
+        .await
+        .map_err(failed)?;
+    let Some(id) = existing else {
         let id = db
             .create_party(user_id, entry.kind, &name, &facts)
             .await
@@ -800,9 +908,16 @@ async fn import_entry(
     };
     let known = db.party_facts(id).await.map_err(failed)?;
     facts.retain(|f| {
-        let many = catalogue::field(entry.kind, &f.field).is_some_and(|field| field.many);
-        let has = |k: &StoredFact| k.field == f.field && k.status == "accepted";
-        many || !known.iter().any(has)
+        let Some(recorded) = only_value(entry.kind, &f.field, &known) else {
+            return true;
+        };
+        if differs(recorded, f) {
+            let field = &f.field;
+            outcome.skipped.push(format!(
+                "{name}, {field}: the record already has another value"
+            ));
+        }
+        false
     });
     let alias = match entry.kind {
         PartyKind::Person => "name.alias",

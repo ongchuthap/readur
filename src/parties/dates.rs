@@ -78,6 +78,19 @@ pub fn span(text: &str) -> Span {
     Span::days(min, max)
 }
 
+/// The day and month of a date without its year: "26/12", as address books often have birthdays.
+/// In a leap year, so that 29 February is one.
+pub fn day_without_year(text: &str) -> Option<NaiveDate> {
+    const LEAP_YEAR: i32 = 2000;
+    let lower = text.to_lowercase();
+    match numbers(&lower)[..] {
+        [d, m] if !is_lunar(&lower) => {
+            NaiveDate::from_ymd_opt(LEAP_YEAR, m.try_into().ok()?, d.try_into().ok()?)
+        }
+        _ => None,
+    }
+}
+
 /// Day, month, whether it is a leap month, and the year if given, of a date in the lunar
 /// calendar: "29/1", "mùng 5 tháng giêng", "10/6 nhuận 2025".
 pub fn lunar_day(text: &str) -> Option<(u32, u32, bool, Option<i32>)> {
@@ -186,5 +199,15 @@ mod tests {
     fn only_a_single_day_is_a_day() {
         assert!(span("12/3/1948").day().is_some());
         assert!(span("1948").day().is_none());
+    }
+
+    #[test]
+    fn a_day_can_come_without_its_year() {
+        let day = |text| day_without_year(text).map(|d| (d.day(), d.month()));
+        assert_eq!(day("26/12"), Some((26, 12)));
+        assert_eq!(day("29 tháng 2"), Some((29, 2)));
+        for text in ["26/12/1990", "12/1990", "31/2", "15/7 âm lịch", "1990", ""] {
+            assert_eq!(day(text), None, "{text}");
+        }
     }
 }

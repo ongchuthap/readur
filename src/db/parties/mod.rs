@@ -198,6 +198,16 @@ impl Database {
         .await?)
     }
 
+    /// Every name a record goes by, as written.
+    pub async fn party_names(&self, id: Uuid) -> Result<Vec<String>> {
+        Ok(
+            sqlx::query_scalar("SELECT name FROM party_known_names WHERE party_id = $1")
+                .bind(id)
+                .fetch_all(&self.pool)
+                .await?,
+        )
+    }
+
     /// The user's records holding one of these numbers, phones or emails.
     pub async fn parties_with_numbers(
         &self,
@@ -269,13 +279,35 @@ impl Database {
         Ok(true)
     }
 
-    /// Deletes a record, everything merged into it, and their facts. Documents are kept.
+    /// Deletes a record, everything merged into it, and their facts. Documents are kept, and so is
+    /// what other records say about it ("worked at EVN, 2010 to 2015"): by its name, and with the
+    /// capacity ("adviser") that stood in place of the name in the note.
     pub async fn delete_party(&self, user_id: Uuid, id: Uuid) -> Result<bool> {
+        let mut tx = self.pool.begin().await?;
+        lock_records(&mut tx, user_id).await?;
+        sqlx::query(
+            "UPDATE party_facts f SET related_party_id = NULL, updated_at = NOW(),
+                    value = CASE WHEN said.named THEN f.value ELSE said.name END,
+                    norm = CASE WHEN said.named THEN f.norm ELSE said.norm END,
+                    note = CASE WHEN said.named THEN f.note
+                                ELSE NULLIF(concat_ws('; ', NULLIF(f.value, ''), f.note), '') END
+             FROM (SELECT r.id, gone.name, gone.norm,
+                          r.norm IN (SELECT n.norm FROM party_known_names n WHERE n.party_id = gone.id) AS named
+                   FROM parties gone JOIN parties member ON gone.id IN (member.id, member.merged_into)
+                   JOIN party_facts r ON r.related_party_id = member.id
+                   WHERE gone.id = $1 AND gone.user_id = $2) said
+             WHERE f.id = said.id",
+        )
+        .bind(id)
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
         let deleted = sqlx::query("DELETE FROM parties WHERE id = $1 AND user_id = $2")
             .bind(id)
             .bind(user_id)
-            .execute(&self.pool)
+            .execute(&mut *tx)
             .await?;
+        tx.commit().await?;
         Ok(deleted.rows_affected() > 0)
     }
 
@@ -339,7 +371,7 @@ impl Database {
         only: Option<PartyKind>,
         limit: i64,
     ) -> Result<Vec<DuplicatePair>> {
-        let rows: Vec<(Uuid, String, String, Uuid, String, String, String)> = sqlx::query_as(
+        let rows: Vec<(Uuid, String, String, Uuid, String, String, String, bool)> = sqlx::query_as(
             "WITH marks AS (
                  SELECT party_id, kind, 'name' AS sort, norm, name AS shown FROM party_known_names
                  WHERE user_id = $1
@@ -350,12 +382,13 @@ impl Database {
                  WHERE f.user_id = $1 AND f.status = 'accepted' AND f.norm <> ''
                    AND (f.field LIKE 'id.%' OR f.field IN ('phone', 'email', 'bank_account'))
              ), pairs AS (
-                 SELECT a.party_id AS low, b.party_id AS high, MIN(a.shown) AS shown
+                 SELECT a.party_id AS low, b.party_id AS high,
+                        (ARRAY_AGG(a.shown ORDER BY a.sort, a.shown))[1] AS shown, MIN(a.sort) AS sort
                  FROM marks a JOIN marks b
                    ON b.sort = a.sort AND b.norm = a.norm AND b.kind = a.kind AND a.party_id < b.party_id
                  GROUP BY a.party_id, b.party_id
              )
-             SELECT a.id, a.kind, a.name, b.id, b.kind, b.name, pairs.shown
+             SELECT a.id, a.kind, a.name, b.id, b.kind, b.name, pairs.shown, pairs.sort = 'number'
              FROM pairs JOIN parties a ON a.id = pairs.low JOIN parties b ON b.id = pairs.high
              WHERE NOT EXISTS (SELECT 1 FROM party_distinct_pairs d
                                WHERE d.low_id = pairs.low AND d.high_id = pairs.high)
@@ -374,10 +407,11 @@ impl Database {
         };
         Ok(rows
             .into_iter()
-            .map(|(a, ak, an, b, bk, bn, reason)| DuplicatePair {
+            .map(|(a, ak, an, b, bk, bn, reason, is_number)| DuplicatePair {
                 first: party(a, &ak, an),
                 second: party(b, &bk, bn),
                 reason,
+                is_number,
             })
             .collect())
     }

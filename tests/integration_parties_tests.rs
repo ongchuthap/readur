@@ -84,7 +84,10 @@ impl<'a> Session<'a> {
     async fn again(&self, document: Uuid) {
         let db = &self.ctx.state().db;
         db.enqueue_analysis_after_ocr(document).await.unwrap();
-        assert_eq!(worker::drain_once(db).await.unwrap(), Some(1));
+        assert_eq!(
+            worker::drain_once(db).await.unwrap(),
+            worker::Drained::Tried(1)
+        );
     }
 
     /// `(name, roles, reason)` of the document's parties.
@@ -654,4 +657,135 @@ async fn private_papers_stay_on_the_local_network() {
     assert_eq!(seen["profile"]["analysis_status"], "failed");
     let why = seen["profile"]["analysis_error"].as_str().unwrap();
     assert!(why.starts_with("not sent"), "{why}");
+}
+
+#[tokio::test]
+async fn an_import_keeps_people_with_one_phone_apart() {
+    let ctx = TestContext::new().await;
+    let me = Session::new(&ctx).await;
+    let phone = json!([{ "field": "phone", "value": "0912345678" },
+                       { "field": "birth.date", "start": "5/3/1950" }]);
+    me.party("person", "Nguyễn Văn An", phone).await;
+    let card = |name: &str, more: &str| {
+        format!("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:{name}\r\nTEL:0912345678\r\n{more}END:VCARD\r\n")
+    };
+    let import = |cards: String| async {
+        let (status, outcome) = me.raw("POST", "/api/parties/import", cards).await;
+        assert_eq!(status, StatusCode::OK, "{outcome}");
+        serde_json::from_str::<Value>(&outcome).unwrap()
+    };
+    // Who shares the phone of the house is not who has it.
+    let house = card("Lê Thị Bình", "") + &card("Nguyễn Văn Cường", "");
+    let outcome = import(house.clone()).await;
+    assert_eq!(
+        (&outcome["created"], &outcome["updated"]),
+        (&json!(2), &json!(0)),
+        "{outcome}"
+    );
+    let again = import(house).await;
+    assert_eq!(
+        (&again["created"], &again["facts_added"]),
+        (&json!(0), &json!(0)),
+        "{again}"
+    );
+    assert_eq!(me.get("/api/parties").await["total"], 3);
+
+    // Another birthday is another person, whose name is the same.
+    let outcome = import(card("Nguyễn Văn An", "BDAY:1951-03-05\r\n")).await;
+    assert_eq!(outcome["created"], 1, "{outcome}");
+
+    // A value that is in the way of a recorded one is told, not dropped in silence.
+    let csv = "name,phone,birth.place\nNguyễn Văn Cường,0912345678,";
+    import(format!("{csv}Huế")).await;
+    let outcome = import(format!("{csv}Hà Nội")).await;
+    let skipped = outcome["skipped"].to_string();
+    assert!(
+        skipped.contains("Nguyễn Văn Cường") && skipped.contains("birth.place"),
+        "{outcome}"
+    );
+}
+
+#[tokio::test]
+async fn what_others_say_about_a_deleted_record_stays() {
+    let ctx = TestContext::new().await;
+    let me = Session::new(&ctx).await;
+    let evn = me.party("organization", "EVN", json!([])).await;
+    let branch = me.party("organization", "EVN Hà Nội", json!([])).await;
+    let merge = json!({ "party_id": branch });
+    let job = |of: &str, more: Value| {
+        let mut job = json!({ "field": "employment.org", "related_party_id": of, "start": "2010", "end": "2015" });
+        job.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        job
+    };
+    let an = me
+        .party(
+            "person",
+            "Nguyễn Văn An",
+            json!([
+                job(&evn, json!({ "value": "Kỹ sư" })),
+                job(&branch, json!({}))
+            ]),
+        )
+        .await;
+    me.ok("POST", &format!("/api/parties/{evn}/merge"), merge)
+        .await;
+    me.ok("DELETE", &format!("/api/parties/{evn}"), Value::Null)
+        .await;
+
+    let record = me.get(&format!("/api/parties/{an}")).await;
+    let jobs: Vec<&Value> = record["facts"].as_array().unwrap().iter().collect();
+    let jobs: Vec<_> = jobs
+        .iter()
+        .filter(|f| f["field"] == "employment.org")
+        .collect();
+    assert_eq!(jobs.len(), 2, "{record}");
+    for job in &jobs {
+        assert_eq!(
+            (&job["value"], &job["related"], &job["start"], &job["end"]),
+            (&json!("EVN"), &Value::Null, &json!("2010"), &json!("2015")),
+            "{job}"
+        );
+    }
+    assert!(jobs.iter().any(|j| j["note"] == "Kỹ sư"), "{record}");
+
+    // Made again, it is related again.
+    let evn = me.party("organization", "EVN", json!([])).await;
+    let evn = me.get(&format!("/api/parties/{evn}")).await;
+    assert_eq!(evn["incoming"][0]["party"]["name"], "Nguyễn Văn An");
+}
+
+#[tokio::test]
+async fn numbers_of_people_are_shown_by_their_end() {
+    let ctx = TestContext::new().await;
+    let me = Session::new(&ctx).await;
+    let server = MockServer::start().await;
+    let entities = json!([
+        { "kind": "person", "name": "Trần Thị Cúc", "role": "buyer", "number": "001185000456" },
+        { "kind": "organization", "name": "CÔNG TY VIỄN THÔNG", "role": "seller", "number": "0100109106" },
+    ]);
+    model(&server, "HD-ONE", entities, json!([])).await;
+    let paper = me
+        .document(
+            "hd.pdf",
+            "HD-ONE CCCD 001185000456, 001085000123 MST 0100109106",
+        )
+        .await;
+    let national = json!([{ "field": "id.national", "value": "001085000123" }]);
+    me.party("person", "Nguyễn Văn An", national).await;
+    me.analyse(&server, paper).await;
+
+    let shown = me.get(&format!("/api/parties/documents/{paper}")).await;
+    let review = me.get("/api/parties/review").await;
+    for answer in [&shown, &review] {
+        let text = answer.to_string();
+        assert!(!text.contains("001185000456"), "{text}");
+        assert!(!text.contains("001085000123"), "{text}");
+    }
+    // The tax code of a company is public, and says why it is linked.
+    assert!(shown.to_string().contains("0100109106"), "{shown}");
+    assert_eq!(review["mention_total"], 1, "{review}");
+    let revealed = me.get("/api/parties/review?reveal=true").await;
+    assert_eq!(revealed["mentions"][0]["numbers"], json!(["001185000456"]));
 }

@@ -92,10 +92,9 @@ pub fn upcoming(facts: &[StoredFact], today: NaiveDate, days: u32) -> Vec<Upcomi
                 years,
                 lunar,
             };
-            let start = f.start_min.filter(|_| f.start_min == f.start_max);
             if let Some(kind) = yearly(&f.field, deceased) {
-                if let Some((date, day)) = start.and_then(|d| Some((next_yearly(d, today)?, d))) {
-                    found.push(on(date, kind, Some(date.year() - day.year()), None));
+                if let Some((date, years)) = next_time(f, today) {
+                    found.push(on(date, kind, years, None));
                 }
             }
             let expires = f.end_min.filter(|_| f.end_min == f.end_max);
@@ -147,6 +146,16 @@ fn can_expire(fact: &StoredFact) -> bool {
         .filter(|k| k.as_str() == fact.party_kind)
         .filter_map(|k| catalogue::field(k, &fact.field))
         .any(|f| f.shape != FieldShape::Contact)
+}
+
+/// The next anniversary of the day a fact starts, and which one it is when the year is known.
+fn next_time(fact: &StoredFact, today: NaiveDate) -> Option<(NaiveDate, Option<i32>)> {
+    if let Some(day) = fact.start_min.filter(|_| fact.start_min == fact.start_max) {
+        let date = next_yearly(day, today)?;
+        return Some((date, Some(date.year() - day.year())));
+    }
+    let day = dates::day_without_year(fact.start_text.as_deref()?)?;
+    Some((next_yearly(day, today)?, None))
 }
 
 /// The next anniversary of `day`; 29 February is kept on the 28th in other years.
@@ -266,5 +275,16 @@ mod tests {
             ]
         );
         assert_eq!(next[1].years, Some(39));
+    }
+
+    #[test]
+    fn a_birthday_without_its_year_still_comes_round() {
+        let today = d(2026, 12, 23);
+        let birthday = fact("birth.date", "26/12", "");
+        assert_eq!(life(std::slice::from_ref(&birthday), today).age, None);
+        let next = upcoming(&[birthday], today, 30);
+        assert_eq!((next[0].date, next[0].years), (d(2026, 12, 26), None));
+        let leap = upcoming(&[fact("birth.date", "29/2", "")], today, 365);
+        assert_eq!(leap[0].date, d(2027, 2, 28));
     }
 }

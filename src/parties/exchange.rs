@@ -221,12 +221,16 @@ fn entry(card: &[Property]) -> Option<Entry> {
     Some(Entry { kind, name, facts })
 }
 
+/// The year iPhones write into a date that has none.
+const NO_YEAR: &str = "1604";
+
 /// "19480312", "1948-03-12T00:00:00Z" and "--0312" (no year) as they are written by hand.
 fn vcard_date(value: &str) -> String {
     let day = value.split('T').next().unwrap_or(value);
     let digits: String = day.chars().filter(char::is_ascii_digit).collect();
     match (day.starts_with("--"), digits.len()) {
         (true, 4) => format!("{}/{}", &digits[2..], &digits[..2]),
+        (false, 8) if digits.starts_with(NO_YEAR) => format!("{}/{}", &digits[6..], &digits[4..6]),
         (false, 8) => format!("{}/{}/{}", &digits[6..], &digits[4..6], &digits[..4]),
         _ => day.to_string(),
     }
@@ -314,19 +318,64 @@ fn csv_entry(headers: &[String], cells: &BTreeMap<&str, &str>) -> Option<Entry> 
         None => PartyKind::Person,
     };
     let name = person.or_else(|| company.map(str::to_string))?;
-    let mut facts = Vec::new();
-    for (header, cell) in cells {
-        let Some(field) = column_field(kind, header) else {
-            continue;
-        };
-        for value in cell.split(SEPARATOR.trim()) {
-            let value = value.trim().replace('\n', ", ");
-            if !value.is_empty() {
-                facts.push(fact(&field, &value));
-            }
-        }
-    }
+    let columns: BTreeSet<&str> = cells.keys().map(|header| main_column(header)).collect();
+    let facts = columns
+        .into_iter()
+        .filter_map(|header| Some(column_facts(&column_field(kind, header)?, header, cells)))
+        .flatten()
+        .collect();
     Some(Entry { kind, name, facts })
+}
+
+/// What a fact says besides its value, each in a column of its own next to the field's:
+/// "employment.org (start)".
+const DETAILS: [&str; 6] = ["start", "end", "place", "number", "issuer", "note"];
+
+fn detail_column(field: &str, detail: &str) -> String {
+    format!("{field} ({detail})")
+}
+
+fn main_column(header: &str) -> &str {
+    let details = DETAILS.iter();
+    details
+        .filter_map(|d| header.strip_suffix(&detail_column("", d)))
+        .next()
+        .unwrap_or(header)
+}
+
+/// The facts of one field in a row: the first value of its column goes with the first of each
+/// detail column, and so on.
+fn column_facts(field: &str, header: &str, cells: &BTreeMap<&str, &str>) -> Vec<FactInput> {
+    let split = |header: &str| -> Vec<Option<String>> {
+        let cell = cells.get(header).copied().unwrap_or_default();
+        cell.split(SEPARATOR.trim())
+            .map(|v| Some(v.trim().replace('\n', ", ")).filter(|v| !v.is_empty()))
+            .collect()
+    };
+    let values = split(header);
+    let details = DETAILS.map(|d| split(&detail_column(header, d)));
+    let count = details.iter().map(Vec::len).chain([values.len()]).max();
+    (0..count.unwrap_or_default())
+        .filter_map(|i| {
+            let nth = |cells: &Vec<Option<String>>| cells.get(i).cloned().flatten();
+            let [start, end, place, number, issuer, note] = details.each_ref().map(nth);
+            // The column shows the date, number or note of a fact that has no value.
+            let shown = nth(&values);
+            let value = shown.filter(|v| ![&start, &number, &note].contains(&&Some(v.clone())));
+            let said = [&value, &start, &end, &place, &number, &issuer, &note];
+            said.iter().any(|v| v.is_some()).then(|| FactInput {
+                field: field.into(),
+                value,
+                start,
+                end,
+                place,
+                number,
+                issuer,
+                note,
+                ..FactInput::default()
+            })
+        })
+        .collect()
 }
 
 fn column_field(kind: PartyKind, header: &str) -> Option<String> {
@@ -421,8 +470,10 @@ pub fn write_vcards(records: &[Exported]) -> String {
         for f in facts.iter().filter(|f| f.end_text.is_none()) {
             let value = shown(f);
             let day = |f: &StoredFact| {
-                let day = dates::span(f.start_text.as_deref()?).day()?;
-                Some(day.format("%Y%m%d").to_string())
+                let text = f.start_text.as_deref()?;
+                let whole = dates::span(text).day().map(|d| d.format("%Y%m%d"));
+                let yearless = || dates::day_without_year(text).map(|d| d.format("--%m%d"));
+                Some(whole.or_else(yearless)?.to_string())
             };
             let property = match f.field.as_str() {
                 "phone" => format!("TEL:{}", escape(&value)),
@@ -470,7 +521,8 @@ fn fold(line: &str) -> String {
     out
 }
 
-/// Every field in use as a column, headed by its key; [`read_csv`] reads it back.
+/// Every field in use as a column, headed by its key, followed by its details in use (dates,
+/// place, number…); [`read_csv`] reads it back.
 pub fn write_csv(records: &[Exported]) -> Result<String, String> {
     let used: BTreeSet<&str> = records
         .iter()
@@ -483,24 +535,58 @@ pub fn write_csv(records: &[Exported]) -> Result<String, String> {
             order.push(key);
         }
     }
+    let has = |key: &str, detail| {
+        let mut facts = records.iter().flat_map(|r| r.facts);
+        facts.any(|f| f.field == key && detail_of(f, detail).is_some_and(|d| *d != shown(f)))
+    };
+    let columns: Vec<(&str, Option<&str>)> = order
+        .into_iter()
+        .flat_map(|key| {
+            let details = DETAILS.into_iter().filter(move |d| has(key, d)).map(Some);
+            std::iter::once(None).chain(details).map(move |d| (key, d))
+        })
+        .collect();
     let mut writer = csv::Writer::from_writer(Vec::new());
     let failed = |e: csv::Error| e.to_string();
-    let header = ["kind", "name"].into_iter().chain(order.iter().copied());
+    let mut header = vec!["kind".to_string(), "name".into()];
+    header.extend(columns.iter().map(|(key, detail)| match detail {
+        Some(detail) => detail_column(key, detail),
+        None => key.to_string(),
+    }));
     writer.write_record(header).map_err(failed)?;
     for Exported { party, facts } in records {
         let mut row = vec![party.kind.as_str().to_string(), party.name.clone()];
-        row.extend(order.iter().map(|key| {
-            let values = facts.iter().filter(|f| f.field == *key);
-            let labelled = values.map(|f| match &f.label {
-                Some(label) => format!("{label}: {}", shown(f)),
-                None => shown(f),
-            });
-            safe_cell(labelled.collect::<Vec<_>>().join(SEPARATOR))
+        row.extend(columns.iter().map(|(key, detail)| {
+            let facts = facts.iter().filter(|f| f.field == *key);
+            let cells: Vec<String> = facts
+                .map(|f| match (detail, &f.label) {
+                    (Some(detail), _) => detail_of(f, detail).cloned().unwrap_or_default(),
+                    (None, Some(label)) => format!("{label}: {}", shown(f)),
+                    (None, None) => shown(f),
+                })
+                .collect();
+            let empty = cells.iter().all(String::is_empty);
+            safe_cell(if empty {
+                String::new()
+            } else {
+                cells.join(SEPARATOR)
+            })
         }));
         writer.write_record(row).map_err(failed)?;
     }
     let bytes = writer.into_inner().map_err(|e| e.to_string())?;
     String::from_utf8(bytes).map_err(|e| e.to_string())
+}
+
+fn detail_of<'f>(f: &'f StoredFact, detail: &str) -> Option<&'f String> {
+    match detail {
+        "start" => f.start_text.as_ref(),
+        "end" => f.end_text.as_ref(),
+        "place" => f.place.as_ref(),
+        "number" => f.number.as_ref(),
+        "issuer" => f.issuer.as_ref(),
+        _ => f.note.as_ref(),
+    }
 }
 
 /// Spreadsheets run a cell starting with one of these as a formula. Phone numbers keep their "+".
@@ -612,6 +698,8 @@ mod tests {
     #[test]
     fn dates_without_a_year_keep_their_day() {
         assert_eq!(vcard_date("--0312"), "12/03");
+        assert_eq!(vcard_date("--03-12"), "12/03");
+        assert_eq!(vcard_date("1604-03-12"), "12/03");
         assert_eq!(vcard_date("1948-03-12T00:00:00Z"), "12/03/1948");
         assert_eq!(vcard_date("1948"), "1948");
     }
@@ -629,5 +717,79 @@ mod tests {
         assert_eq!(safe_cell("=HYPERLINK(1)".into()), "'=HYPERLINK(1)");
         assert_eq!(safe_cell("+84 912".into()), "+84 912");
         assert_eq!(safe_cell("-cmd".into()), "'-cmd");
+    }
+
+    #[test]
+    fn a_spreadsheet_keeps_the_dates_and_details_of_facts() {
+        let input = |field: &str, value: &str, start: &str, end: &str, place: &str| FactInput {
+            field: field.into(),
+            value: Some(value.into()).filter(|v: &String| !v.is_empty()),
+            start: Some(start.into()).filter(|v: &String| !v.is_empty()),
+            end: Some(end.into()).filter(|v: &String| !v.is_empty()),
+            place: Some(place.into()).filter(|v: &String| !v.is_empty()),
+            ..FactInput::default()
+        };
+        let written = [
+            input("birth.date", "", "12/03/1948", "", ""),
+            input("employment.org", "Công ty ABC", "2010", "2015", ""),
+            input("employment.org", "EVN", "", "", "Hà Nội"),
+            input("phone", "0912345678", "", "", ""),
+        ];
+        let facts: Vec<StoredFact> = written.iter().map(stored).collect();
+        let party = facts[0].party();
+        let csv = write_csv(&[Exported {
+            party,
+            facts: &facts,
+        }])
+        .unwrap();
+        let header = csv.lines().next().unwrap();
+        assert!(header.contains("employment.org,employment.org (start),employment.org (end)"));
+        // Nothing to say in it, and the date is in the field's own column already.
+        assert!(!header.contains("(issuer)") && !header.contains("birth.date (start)"));
+
+        let read = read_csv(&csv).unwrap();
+        let told = |f: &FactInput| {
+            let details = [&f.value, &f.start, &f.end, &f.place].map(Clone::clone);
+            (f.field.clone(), details)
+        };
+        let mut expected: Vec<_> = written.iter().map(told).collect();
+        // A date alone is written, and read, as the value.
+        expected[0].1.swap(0, 1);
+        assert_eq!(read[0].facts.iter().map(told).collect::<Vec<_>>(), expected);
+    }
+
+    fn stored(input: &FactInput) -> StoredFact {
+        let now = chrono::Utc::now();
+        let f = input.clone();
+        StoredFact {
+            id: uuid::Uuid::new_v4(),
+            party_id: uuid::Uuid::nil(),
+            party_kind: "person".into(),
+            party_name: "Nguyễn Văn An".into(),
+            field: f.field,
+            label: f.label,
+            value: f.value.unwrap_or_default(),
+            norm: String::new(),
+            related_id: None,
+            related_kind: None,
+            related_name: None,
+            start_text: f.start,
+            start_min: None,
+            start_max: None,
+            end_text: f.end,
+            end_min: None,
+            end_max: None,
+            place: f.place,
+            number: f.number,
+            issuer: f.issuer,
+            note: f.note,
+            document_id: None,
+            document_name: None,
+            quote: None,
+            origin: "user".into(),
+            status: "accepted".into(),
+            created_at: now,
+            updated_at: now,
+        }
     }
 }

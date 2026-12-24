@@ -2,10 +2,12 @@
 //! number says so, when the user already decided about the name, or for an organisation known by
 //! exactly that name. A person's name alone never suffices: namesakes are common.
 
+use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 
 use super::catalogue::PartyKind;
 use super::identifiers::is_tax_code;
+use crate::utils::accents::plain_words;
 
 /// What is known about one name of one document.
 #[derive(Debug, Default)]
@@ -89,6 +91,44 @@ fn contradicted(party: Uuid, e: &Evidence) -> bool {
     official.peek().is_some() && official.all(|(_, n)| n != number)
 }
 
+/// Ways to address somebody, which address books put before the name.
+const TITLES: [&str; 24] = [
+    "anh", "chị", "cô", "chú", "bác", "ông", "bà", "em", "cháu", "thầy", "dì", "cậu", "mr", "mrs",
+    "ms", "miss", "dr", "bs", "ts", "ths", "gs", "pgs", "ks", "ls",
+];
+/// Words that make "mẹ An" somebody else than An.
+const RELATIVES: [&str; 14] = [
+    "vợ", "chồng", "mẹ", "má", "bố", "ba", "cha", "con", "bé", "nhà", "wife", "husband", "mom",
+    "dad",
+];
+
+/// Whether two names of an address book can be one person's (or organisation's): the same words,
+/// or a short form of the other. A shared phone number or address alone does not say so, as
+/// families and offices share one.
+pub fn could_be_one(kind: PartyKind, a: &str, b: &str) -> bool {
+    let words = |name: &str| -> Vec<String> {
+        let name: String = name.nfc().collect::<String>().to_lowercase();
+        name.split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty() && !(kind == PartyKind::Person && TITLES.contains(w)))
+            .map(String::from)
+            .collect()
+    };
+    let (a, b) = (words(a), words(b));
+    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+    let plain =
+        |words: &[String]| -> Vec<String> { words.iter().map(|w| plain_words(w)).collect() };
+    let (plain_short, plain_long) = (plain(&short), plain(&long));
+    if short.is_empty() || !plain_short.iter().all(|w| plain_long.contains(w)) {
+        return false;
+    }
+    let extra = |word: &&String| !plain_short.contains(&plain_words(word));
+    kind != PartyKind::Person
+        || !long
+            .iter()
+            .filter(extra)
+            .any(|w| RELATIVES.contains(&w.as_str()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -157,5 +197,29 @@ mod tests {
         assert_eq!(settle(Organization, &with("0100109106")), Verdict::Create);
         assert_eq!(settle(Organization, &with("0100109107")), Verdict::Ask);
         assert_eq!(settle(Person, &with("0100109106")), Verdict::Ask);
+    }
+
+    #[test]
+    fn a_shared_number_joins_only_names_that_can_be_one() {
+        let person = |a, b| could_be_one(PartyKind::Person, a, b);
+        for (a, b) in [
+            ("Anh An", "Nguyễn Văn An"),
+            ("Nguyen Van An", "Nguyễn Văn An"),
+            ("Văn An Nguyễn", "Nguyễn Văn An"),
+            ("Bà Lan", "Lan Điện Nước"),
+        ] {
+            assert!(person(a, b) && person(b, a), "{a} / {b}");
+        }
+        for (a, b) in [
+            ("Đỗ Văn Một", "Hoàng Thị Hai"),
+            ("Nguyễn Văn An", "Nguyễn Văn Bình"),
+            ("Mẹ An", "An"),
+            ("Vợ anh Nam", "Nam"),
+            ("Anh", "Anh An"),
+        ] {
+            assert!(!person(a, b) && !person(b, a), "{a} / {b}");
+        }
+        let office = |a, b| could_be_one(PartyKind::Organization, a, b);
+        assert!(office("EVN", "EVN Hà Nội") && !office("Công ty A", "Công ty B"));
     }
 }

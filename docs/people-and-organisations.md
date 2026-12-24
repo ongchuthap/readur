@@ -65,6 +65,8 @@ This protects against someone looking over your shoulder and against an assistan
 - **vCard** (`.vcf`), as exported by phones, iCloud, Google Contacts and Outlook.
 - **CSV** with a header line. Columns are recognised by the names Google Contacts and Outlook use, by common Vietnamese and English names, and by field keys such as `birth.date`.
 
-An entry that shares a number, phone or email with a record, or has the same name, adds to that record. Importing the same file twice changes nothing.
+An entry adds to a record that has the same identifying number (identity card, tax code), or the same name without another birthday. A shared phone, email or bank account counts only when the names fit too, as *Anh An* fits *Nguyễn Văn An*: families and offices share those. Everything else becomes a record of its own; join two that are one with **Merge**. What contradicts a record is left out and listed after the import. Importing the same file twice changes nothing.
+
+A birthday without a year is kept without one.
 
 **Export** writes a vCard for phones and mail programs, or a CSV with every field in use, which Readur can read back. Secret fields are left out; `readur-cli party export --reveal` includes them.

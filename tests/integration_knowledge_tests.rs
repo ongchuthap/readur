@@ -7,7 +7,7 @@ use uuid::Uuid;
 use wiremock::matchers::{body_partial_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use readur::knowledge::worker;
+use readur::knowledge::worker::{self, Drained};
 use readur::test_utils::{document_helpers, TestContext};
 
 struct Session<'a> {
@@ -90,9 +90,14 @@ impl<'a> Session<'a> {
 
     /// Queues `id` as finished OCR does, then lets the worker run once.
     async fn analyse(&self, id: Uuid) {
+        assert_eq!(self.come_to(id).await, Drained::Tried(1));
+    }
+
+    /// The same, for what the run came to.
+    async fn come_to(&self, id: Uuid) -> Drained {
         let db = &self.ctx.state().db;
         db.enqueue_analysis_after_ocr(id).await.unwrap();
-        assert_eq!(worker::drain_once(db).await.unwrap(), Some(1));
+        worker::drain_once(db).await.unwrap()
     }
 }
 
@@ -367,7 +372,13 @@ async fn failures_wait_retry_or_stop() {
             .respond_with(r)
             .mount(&server)
     };
+    respond(
+        "FULL",
+        ResponseTemplate::new(429).insert_header("retry-after", "90"),
+    )
+    .await;
     respond("BUSY", ResponseTemplate::new(503)).await;
+    respond("CRASH", ResponseTemplate::new(500)).await;
     respond("KEYLESS", ResponseTemplate::new(401)).await;
     respond(
         "GARBLED",
@@ -376,47 +387,97 @@ async fn failures_wait_retry_or_stop() {
     )
     .await;
     me.provider(json!({ "base_url": server.uri() })).await;
-    let pool = &ctx.state().db.pool;
+    let db = &ctx.state().db;
     let state = |id: Uuid| async move {
         sqlx::query_as::<_, (String, i32)>(
             "SELECT status, attempts FROM ai_jobs WHERE document_id = $1",
         )
         .bind(id)
-        .fetch_one(pool)
+        .fetch_one(&db.pool)
         .await
         .unwrap()
     };
-    let busy = me.document("a.pdf", "BUSY").await;
-    me.analyse(busy).await;
+    let crash = me.document("d.pdf", "CRASH").await;
+    me.analyse(crash).await;
     let keyless = me.document("b.pdf", "KEYLESS").await;
     me.analyse(keyless).await;
     let garbled = me.document("c.pdf", "GARBLED").await;
     me.analyse(garbled).await;
     assert_eq!(
-        state(busy).await,
-        ("pending".into(), 0),
-        "an outage costs no attempt"
+        state(crash).await,
+        ("pending".into(), 1),
+        "what makes the provider fail lets the others go first"
     );
     assert_eq!(state(keyless).await, ("failed".into(), 1));
     assert_eq!(state(garbled).await, ("pending".into(), 1));
     assert_eq!(
-        worker::drain_once(&ctx.state().db).await.unwrap(),
-        Some(0),
+        worker::drain_once(db).await.unwrap(),
+        Drained::Idle,
         "nothing is due yet"
     );
     for _ in 0..2 {
         sqlx::query("UPDATE ai_jobs SET run_after = NOW() WHERE document_id = $1")
             .bind(garbled)
-            .execute(&ctx.state().db.pool)
+            .execute(&db.pool)
             .await
             .unwrap();
-        worker::drain_once(&ctx.state().db).await.unwrap();
+        worker::drain_once(db).await.unwrap();
     }
     assert_eq!(state(garbled).await, ("failed".into(), 3));
     assert!(me.knowledge(keyless).await["profile"]["analysis_error"]
         .as_str()
         .unwrap()
         .contains("401"));
+
+    // A provider that takes no requests costs no attempt, however long that lasts.
+    for (text, asked) in [
+        ("BUSY", None),
+        ("FULL", Some(std::time::Duration::from_secs(90))),
+    ] {
+        let id = me.document(text, text).await;
+        assert_eq!(me.come_to(id).await, Drained::Unavailable(asked));
+        assert_eq!(state(id).await, ("pending".into(), 0));
+        sqlx::query("DELETE FROM ai_jobs WHERE document_id = $1")
+            .bind(id)
+            .execute(&db.pool)
+            .await
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_label_taken_off_by_hand_stays_off() {
+    let ctx = TestContext::new().await;
+    let me = Session::admin(&ctx).await;
+    let server = MockServer::start().await;
+    model(&server, "TEXT", answer("Hoá đơn", &[])).await;
+    me.provider(json!({ "base_url": format!("{}/v1", server.uri()), "create_labels": true }))
+        .await;
+    let id = me.document("scan.pdf", "TEXT").await;
+    me.analyse(id).await;
+    let uri = format!("/api/labels/documents/{id}");
+    let labels = || async { me.call("GET", &uri, Value::Null).await.1 };
+    let given = labels().await;
+    let count = given.as_array().unwrap().len();
+    assert!(count > 0, "{given}");
+    let gone = given[0]["id"].as_str().unwrap();
+    let (status, answer) = me
+        .call("DELETE", &format!("{uri}/labels/{gone}"), Value::Null)
+        .await;
+    assert!(status.is_success(), "{status} {answer}");
+    me.analyse(id).await;
+    assert_eq!(labels().await.as_array().unwrap().len(), count - 1);
+
+    // Put back by hand, it is an ordinary label again.
+    let (status, answer) = me
+        .call("POST", &format!("{uri}/labels/{gone}"), Value::Null)
+        .await;
+    assert!(status.is_success(), "{status} {answer}");
+    let removals: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM document_label_removals")
+        .fetch_one(&ctx.state().db.pool)
+        .await
+        .unwrap();
+    assert_eq!(removals, 0);
 }
 
 #[tokio::test]

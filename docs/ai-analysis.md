@@ -63,7 +63,7 @@ API keys are stored in the database as they are, so protect its backups. They ar
 
 ## Your corrections win
 
-Whatever you enter yourself, analysis leaves alone from then on. Empty a field to let it be filled in again. A link you remove is not made again. Your own key/value fields are never touched.
+Whatever you enter yourself, analysis leaves alone from then on. Empty a field to let it be filled in again. A link or a label you remove is not made again. Your own key/value fields are never touched.
 
 ### Train a model on your documents
 
@@ -74,6 +74,10 @@ readur-cli training-data > training.jsonl
 ```
 
 Use the file to fine-tune a small model with the tool of your choice, then add the result as a provider. The file contains the text of your documents; treat it like the documents themselves.
+
+## When the provider fails
+
+A provider that is out of reach, overloaded or out of quota is left alone, for as long as it asks or for longer each time up to 15 minutes, and the documents wait without losing an attempt. A document the provider fails on lets the others go first and is tried again over about half a day. An answer that cannot be used is asked for up to three times.
 
 ## Groups
 

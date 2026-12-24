@@ -1,6 +1,6 @@
 //! Drains the analysis queue with the active provider.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tracing::{error, info, warn};
 use uuid::Uuid;
@@ -22,57 +22,141 @@ const TAG_COLORS: [&str; 8] = [
     "#0969da", "#1a7f37", "#6f42c1", "#d73a49", "#f66a0a", "#0a7ea4", "#9a6700", "#bf3989",
 ];
 
+/// How long to leave a provider alone that takes no requests: the first time, and at most.
+const FIRST_REST: Duration = Duration::from_secs(30);
+const LONGEST_REST: Duration = Duration::from_secs(15 * 60);
+
+/// What one look at the queue came to.
+#[derive(Debug, PartialEq)]
+pub enum Drained {
+    /// No provider is active.
+    Off,
+    /// Nothing is due.
+    Idle,
+    /// So many documents were tried.
+    Tried(usize),
+    /// The provider takes no requests, and may have said for how long.
+    Unavailable(Option<Duration>),
+}
+
+/// The provider that is left alone for a while, and how often in a row it took no request.
+#[derive(Default)]
+struct Rest {
+    provider: Option<(AiProvider, Instant)>,
+    refusals: u32,
+}
+
+impl Rest {
+    /// Another provider, or the same with other settings, is asked at once.
+    fn holds(&self, provider: &AiProvider) -> bool {
+        self.provider
+            .as_ref()
+            .is_some_and(|(resting, until)| resting == provider && *until > Instant::now())
+    }
+
+    fn begin(&mut self, provider: AiProvider, asked: Option<Duration>) {
+        let pause = rest_after(self.refusals, asked);
+        self.refusals += 1;
+        warn!(
+            "{} takes no requests; analysis goes on in {} s",
+            provider.name,
+            pause.as_secs()
+        );
+        self.provider = Some((provider, Instant::now() + pause));
+    }
+}
+
 /// Runs forever, analysing documents as they become due.
 pub async fn run(db: Database) {
+    let mut rest = Rest::default();
     loop {
-        let pause = match drain_once(&db).await {
-            Ok(Some(0)) => IDLE,
-            Ok(Some(_)) => continue,
-            Ok(None) => OFF,
-            Err(e) => {
-                error!("Analysis queue: {e:#}");
-                OFF
-            }
-        };
+        let pause = look(&db, &mut rest).await.unwrap_or_else(|e| {
+            error!("Analysis queue: {e:#}");
+            OFF
+        });
         tokio::time::sleep(pause).await;
     }
 }
 
-/// Analyses one batch of due documents; returns how many, or `None` when no provider is active.
-pub async fn drain_once(db: &Database) -> anyhow::Result<Option<usize>> {
+/// Analyses what is due; returns how long to wait before looking again.
+async fn look(db: &Database, rest: &mut Rest) -> anyhow::Result<Duration> {
     let Some(provider) = db.active_ai_provider().await? else {
-        return Ok(None);
+        return Ok(OFF);
     };
+    if rest.holds(&provider) {
+        return Ok(IDLE);
+    }
+    let outcome = drain(db, &provider).await?;
+    if let Drained::Unavailable(asked) = outcome {
+        rest.begin(provider, asked);
+        return Ok(IDLE);
+    }
+    rest.refusals = 0;
+    Ok(match outcome {
+        Drained::Tried(_) => Duration::ZERO,
+        _ => IDLE,
+    })
+}
+
+/// How long to wait after `refusals` earlier ones in a row: what the provider asked for, or twice
+/// as long each time.
+fn rest_after(refusals: u32, asked: Option<Duration>) -> Duration {
+    asked
+        .unwrap_or_else(|| FIRST_REST * 2u32.pow(refusals.min(10)))
+        .clamp(Duration::from_secs(1), LONGEST_REST)
+}
+
+/// Analyses one batch of due documents with the active provider.
+pub async fn drain_once(db: &Database) -> anyhow::Result<Drained> {
+    match db.active_ai_provider().await? {
+        Some(provider) => drain(db, &provider).await,
+        None => Ok(Drained::Off),
+    }
+}
+
+async fn drain(db: &Database, provider: &AiProvider) -> anyhow::Result<Drained> {
     let jobs = db
         .claim_analysis_jobs(i64::from(provider.concurrency))
         .await?;
-    let count = jobs.len();
-    futures::future::join_all(jobs.iter().map(|job| process(db, &provider, job))).await;
-    Ok(Some(count))
+    if jobs.is_empty() {
+        return Ok(Drained::Idle);
+    }
+    let failures =
+        futures::future::join_all(jobs.iter().map(|job| process(db, provider, job))).await;
+    let refused = failures.into_iter().flatten().find_map(|f| match f {
+        AnalysisFailure::Wait(asked) => Some(asked),
+        _ => None,
+    });
+    Ok(refused.map_or(Drained::Tried(jobs.len()), Drained::Unavailable))
 }
 
-async fn process(db: &Database, provider: &AiProvider, job: &AnalysisJob) {
-    let written = match analyse(db, provider, job).await {
-        Ok(result) => db.complete_analysis(job, &result).await.map(|stored| {
-            if stored {
-                info!(
-                    "Analysed document {} with {}",
-                    job.document_id, provider.model
-                );
-            }
-        }),
+/// Analyses one document and stores the outcome; returns what went wrong, if anything did.
+async fn process(
+    db: &Database,
+    provider: &AiProvider,
+    job: &AnalysisJob,
+) -> Option<AnalysisFailure> {
+    let (written, failure) = match analyse(db, provider, job).await {
+        Ok(result) => (db.complete_analysis(job, &result).await, None),
         Err((message, failure)) => {
             warn!("Analysis of document {} failed: {message}", job.document_id);
-            db.fail_analysis(job, &message, failure).await
+            let stored = db.fail_analysis(job, &message, failure).await;
+            (stored.map(|()| false), Some(failure))
         }
     };
-    if let Err(e) = written {
+    match written {
+        Ok(true) => info!(
+            "Analysed document {} with {}",
+            job.document_id, provider.model
+        ),
+        Ok(false) => {}
         // The claim expires and the job is tried again.
-        error!(
+        Err(e) => error!(
             "Outcome of analysing document {} not stored: {e:#}",
             job.document_id
-        );
+        ),
     }
+    failure
 }
 
 async fn analyse(
@@ -162,7 +246,10 @@ async fn extract_facts(
 
 fn provider_failure(e: provider::ProviderError) -> (String, AnalysisFailure) {
     let failure = match &e {
-        provider::ProviderError::Unavailable(_) => AnalysisFailure::Wait,
+        provider::ProviderError::Unavailable { retry_after, .. } => {
+            AnalysisFailure::Wait(*retry_after)
+        }
+        provider::ProviderError::Broke(_) => AnalysisFailure::Later,
         provider::ProviderError::Rejected(_) => AnalysisFailure::Final,
         provider::ProviderError::BadAnswer(_) => AnalysisFailure::Retry,
     };
@@ -207,4 +294,20 @@ async fn resolve_tags(
 fn tag_color(tag: &str) -> &'static str {
     let sum: usize = tag.to_lowercase().bytes().map(usize::from).sum();
     TAG_COLORS[sum % TAG_COLORS.len()]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_provider_is_left_alone_longer_each_time() {
+        assert_eq!(rest_after(0, None), FIRST_REST);
+        assert_eq!(rest_after(2, None), FIRST_REST * 4);
+        assert_eq!(rest_after(1000, None), LONGEST_REST);
+        let asked = |s| rest_after(5, Some(Duration::from_secs(s)));
+        assert_eq!(asked(7), Duration::from_secs(7));
+        assert_eq!(asked(0), Duration::from_secs(1));
+        assert_eq!(asked(86_400), LONGEST_REST);
+    }
 }

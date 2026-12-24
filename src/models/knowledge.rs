@@ -221,7 +221,7 @@ impl AiProviderKind {
 }
 
 /// A provider as stored, API key included. Never serialised; see [`AiProviderResponse`].
-#[derive(Clone, FromRow)]
+#[derive(Clone, PartialEq, FromRow)]
 pub struct AiProvider {
     pub id: Uuid,
     pub name: String,

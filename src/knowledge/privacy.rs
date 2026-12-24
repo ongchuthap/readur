@@ -2,9 +2,11 @@
 
 use std::net::IpAddr;
 
+use unicode_normalization::UnicodeNormalization;
 use url::{Host, Url};
 
 use crate::models::knowledge::{AiProvider, AiProviderKind};
+use crate::utils::accents::plain_words;
 
 /// Where a paper says what it is: its file name and first lines.
 const HEADING_CHARS: usize = 600;
@@ -41,40 +43,27 @@ const PRIVATE_HEADINGS: [&str; 26] = [
 ];
 
 pub fn looks_private(name: &str, text: &str) -> bool {
-    let heading: String = text.chars().take(HEADING_CHARS).collect();
-    let words = |s: &str| {
-        let plain: String = s.to_lowercase().chars().map(without_accent).collect();
-        plain
-            .split(|c: char| !c.is_alphanumeric())
-            .filter(|w| !w.is_empty())
-            .collect::<Vec<_>>()
-            .join(" ")
-    };
-    let heading = format!(" {} {} ", words(name), words(&heading));
+    let heading: String = text.nfc().take(HEADING_CHARS).collect();
+    let heading = format!(" {} {} ", plain_words(name), plain_words(&heading));
     PRIVATE_HEADINGS
         .iter()
         .any(|h| heading.contains(&format!(" {h} ")))
 }
 
-/// The base letter of a lower-case Vietnamese letter.
-fn without_accent(c: char) -> char {
-    const GROUPS: [(char, &str); 7] = [
-        ('a', "àáảãạăằắẳẵặâầấẩẫậ"),
-        ('e', "èéẻẽẹêềếểễệ"),
-        ('i', "ìíỉĩị"),
-        ('o', "òóỏõọôồốổỗộơờớởỡợ"),
-        ('u', "ùúủũụưừứửữự"),
-        ('y', "ỳýỷỹỵ"),
-        ('d', "đ"),
-    ];
-    GROUPS
-        .iter()
-        .find(|(_, letters)| letters.contains(c))
-        .map_or(c, |(base, _)| *base)
+/// Whether documents given to the provider stay on this machine or its local network.
+pub fn is_local(provider: &AiProvider) -> bool {
+    !runs_in_the_cloud(&provider.model) && is_local_address(provider)
 }
 
-/// Whether the provider runs on this machine or its local network.
-pub fn is_local(provider: &AiProvider) -> bool {
+/// Ollama passes models named like "gpt-oss:120b-cloud" or "glm-4.6:cloud" on to its own servers.
+fn runs_in_the_cloud(model: &str) -> bool {
+    let model = model.trim().to_lowercase();
+    model
+        .rsplit_once(':')
+        .is_some_and(|(_, tag)| tag == "cloud" || tag.ends_with("-cloud"))
+}
+
+fn is_local_address(provider: &AiProvider) -> bool {
     let kind = AiProviderKind::parse(&provider.kind).unwrap_or(AiProviderKind::OpenaiCompatible);
     let url = provider
         .base_url
@@ -110,6 +99,9 @@ mod tests {
         assert!(looks_private("scan1.jpg", national));
         assert!(looks_private("Ho_Chieu-An.pdf", ""));
         assert!(looks_private("x.pdf", "BẢN SAO GIẤY  KHAI SINH"));
+        // macOS writes an accent as a character of its own.
+        let decomposed: String = national.nfd().collect();
+        assert!(looks_private("scan1.jpg", &decomposed));
         // A contract naming its parties by ID number is not an identity paper.
         let contract = format!(
             "HỢP ĐỒNG THUÊ NHÀ {} căn cước công dân số 001",
@@ -119,13 +111,12 @@ mod tests {
         assert!(!looks_private("báo cáo.pdf", "Bế mạc hội nghị"));
     }
 
-    #[test]
-    fn only_addresses_on_the_local_network_are_local() {
-        let provider = |kind: AiProviderKind, url: Option<&str>| AiProvider {
+    fn local_ollama() -> AiProvider {
+        AiProvider {
             id: uuid::Uuid::nil(),
             name: String::new(),
-            kind: kind.as_str().into(),
-            base_url: url.map(Into::into),
+            kind: AiProviderKind::Ollama.as_str().into(),
+            base_url: None,
             api_key: None,
             model: String::new(),
             is_active: true,
@@ -136,6 +127,15 @@ mod tests {
             send_private: false,
             max_input_chars: 1000,
             concurrency: 1,
+        }
+    }
+
+    #[test]
+    fn only_addresses_on_the_local_network_are_local() {
+        let provider = |kind: AiProviderKind, url: Option<&str>| AiProvider {
+            kind: kind.as_str().into(),
+            base_url: url.map(Into::into),
+            ..local_ollama()
         };
         use AiProviderKind::{Anthropic, Ollama, OpenaiCompatible};
         for (kind, url) in [
@@ -155,6 +155,20 @@ mod tests {
             (OpenaiCompatible, Some("nonsense")),
         ] {
             assert!(!is_local(&provider(kind, url)), "{url:?}");
+        }
+    }
+
+    #[test]
+    fn a_model_ollama_passes_on_to_its_cloud_is_not_local() {
+        let with_model = |model: &str| AiProvider {
+            model: model.into(),
+            ..local_ollama()
+        };
+        for model in ["qwen3:4b", "cloud-notes:7b", "llama3.2"] {
+            assert!(is_local(&with_model(model)), "{model}");
+        }
+        for model in ["gpt-oss:120b-cloud", "GLM-4.6:Cloud", " minimax-m2:cloud "] {
+            assert!(!is_local(&with_model(model)), "{model}");
         }
     }
 }

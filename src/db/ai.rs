@@ -1,5 +1,7 @@
 //! AI providers and the queue of documents waiting to be analysed.
 
+use std::time::Duration;
+
 use anyhow::Result;
 use chrono::NaiveDate;
 use uuid::Uuid;
@@ -11,6 +13,10 @@ use crate::parties::facts::Proposal;
 
 /// Attempts before a job is given up as failed.
 pub const MAX_ANALYSIS_ATTEMPTS: i32 = 3;
+/// The same when the provider fails: with [`OUTAGE_DELAY_MINUTES`] doubled each time, this lasts
+/// through half a day of trouble there.
+const MAX_OUTAGE_ATTEMPTS: i32 = 8;
+const OUTAGE_DELAY_MINUTES: i32 = 5;
 /// A job held this long belongs to a worker that died; no model call may take longer.
 pub const CLAIM_EXPIRY_MINUTES: i32 = 35;
 
@@ -51,8 +57,11 @@ impl From<sqlx::Error> for NewProviderError {
 /// What to do with a job whose attempt failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AnalysisFailure {
-    /// The provider is out of reach: try again until it is back, without using up attempts.
-    Wait,
+    /// The provider takes no requests, and may have said for how long: this was no attempt, and
+    /// the queue waits.
+    Wait(Option<Duration>),
+    /// The provider failed on this document, for whichever reason: try the others first.
+    Later,
     /// Try again, up to [`MAX_ANALYSIS_ATTEMPTS`] times.
     Retry,
     /// Trying again would not help.
@@ -247,7 +256,8 @@ impl Database {
                  WHERE (j.status = 'pending' AND j.run_after <= NOW())
                     OR (j.status = 'processing'
                         AND j.updated_at < NOW() - make_interval(mins => $2))
-                 ORDER BY d.created_at DESC LIMIT $1 FOR UPDATE OF j SKIP LOCKED
+                 -- One that keeps failing does not hold up the others.
+                 ORDER BY j.attempts, d.created_at DESC LIMIT $1 FOR UPDATE OF j SKIP LOCKED
              ), claimed AS (
                  UPDATE ai_jobs j SET status = 'processing', attempts = attempts + 1,
                         claim_id = gen_random_uuid(), updated_at = NOW()
@@ -322,7 +332,16 @@ impl Database {
         }
         parties::settle_document(&mut tx, document_id, user_id, &job.text).await?;
         tx.commit().await?;
-        self.add_labels_to_document(job.document_id, &r.label_ids, job.user_id)
+        // Not the ones somebody took off this document.
+        let label_ids: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM unnest($2::uuid[]) AS id WHERE NOT EXISTS (
+                 SELECT 1 FROM document_label_removals r WHERE r.document_id = $1 AND r.label_id = id)",
+        )
+        .bind(job.document_id)
+        .bind(&r.label_ids)
+        .fetch_all(&self.pool)
+        .await?;
+        self.add_labels_to_document(job.document_id, &label_ids, job.user_id)
             .await?;
         Ok(true)
     }
@@ -334,17 +353,16 @@ impl Database {
         error: &str,
         failure: AnalysisFailure,
     ) -> Result<()> {
-        let again = match failure {
-            AnalysisFailure::Wait => true,
-            AnalysisFailure::Retry => job.attempts < MAX_ANALYSIS_ATTEMPTS,
-            AnalysisFailure::Final => false,
+        let (again, delay_minutes) = match failure {
+            AnalysisFailure::Wait(_) => (true, 0),
+            AnalysisFailure::Later => (
+                job.attempts < MAX_OUTAGE_ATTEMPTS,
+                OUTAGE_DELAY_MINUTES << (job.attempts - 1).clamp(0, MAX_OUTAGE_ATTEMPTS),
+            ),
+            AnalysisFailure::Retry => (job.attempts < MAX_ANALYSIS_ATTEMPTS, job.attempts),
+            AnalysisFailure::Final => (false, 0),
         };
-        let refunded = i32::from(failure == AnalysisFailure::Wait);
-        let delay_minutes = if failure == AnalysisFailure::Wait {
-            5
-        } else {
-            job.attempts
-        };
+        let refunded = i32::from(matches!(failure, AnalysisFailure::Wait(_)));
         sqlx::query(
             "UPDATE ai_jobs SET status = $3, error = LEFT($4, 1000), claim_id = NULL,
                  attempts = attempts - $5, run_after = NOW() + make_interval(mins => $6),

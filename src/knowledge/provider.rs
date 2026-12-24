@@ -30,15 +30,32 @@ pub struct Prompt {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ProviderError {
-    /// The provider cannot be reached or is overloaded: nothing is wrong with the document.
+    /// The provider cannot be reached or takes no more requests for now: nothing is wrong with
+    /// the document.
+    #[error("{why}")]
+    Unavailable {
+        why: String,
+        /// How long the provider asks to be left alone.
+        retry_after: Option<Duration>,
+    },
+    /// The provider gave up on this request, or took too long: the provider or the document.
     #[error("{0}")]
-    Unavailable(String),
+    Broke(String),
     /// The provider refused the request, so asking again changes nothing.
     #[error("{0}")]
     Rejected(String),
     /// The model answered with something unusable; another try may do better.
     #[error("{0}")]
     BadAnswer(String),
+}
+
+impl ProviderError {
+    fn unavailable(why: String) -> Self {
+        Self::Unavailable {
+            why,
+            retry_after: None,
+        }
+    }
 }
 
 impl AiProvider {
@@ -67,16 +84,20 @@ pub async fn ask(provider: &AiProvider, prompt: &Prompt) -> Result<Value, Provid
     json_object(&answer)
 }
 
-/// The JSON object in `answer`, which may be wrapped in prose or a code fence by models that
-/// were not held to the schema.
+/// The JSON object in `answer`, which may be wrapped in prose or a code fence, or follow the
+/// model's thoughts, when the model was not held to the schema.
 fn json_object(answer: &str) -> Result<Value, ProviderError> {
-    let bounds = answer
-        .find('{')
-        .zip(answer.rfind('}'))
-        .filter(|(a, b)| a < b);
-    bounds
-        .and_then(|(start, end)| serde_json::from_str(&answer[start..=end]).ok())
-        .filter(Value::is_object)
+    const THOUGHTS_END: &str = "</think>";
+    let answer = answer
+        .rsplit_once(THOUGHTS_END)
+        .map_or(answer, |(_, answer)| answer);
+    let first_object = |(start, _)| {
+        let mut values = serde_json::Deserializer::from_str(&answer[start..]).into_iter::<Value>();
+        values.next()?.ok()
+    };
+    answer
+        .match_indices('{')
+        .find_map(first_object)
         .ok_or_else(|| ProviderError::BadAnswer("the model did not answer with JSON".into()))
 }
 
@@ -85,7 +106,7 @@ fn http_client() -> Result<reqwest::Client, ProviderError> {
         .timeout(CALL_TIMEOUT)
         .connect_timeout(CONNECT_TIMEOUT)
         .build()
-        .map_err(|e| ProviderError::Unavailable(format!("HTTP client: {e}")))
+        .map_err(|e| ProviderError::unavailable(format!("HTTP client: {e}")))
 }
 
 /// Tokens of context Ollama must reserve: the prompt at a pessimistic two characters a token
@@ -154,34 +175,47 @@ async fn post(p: &AiProvider, url: &str, body: &Value) -> Result<Value, Provider
     if let Some(key) = p.api_key.as_deref().filter(|k| !k.is_empty()) {
         request = request.bearer_auth(key);
     }
-    let response = request.send().await.map_err(|e| {
-        // `without_url`: a base URL may carry credentials.
-        ProviderError::Unavailable(format!("cannot reach the provider: {}", e.without_url()))
-    })?;
+    let response = request.send().await.map_err(request_error)?;
     let status = response.status();
+    let seconds = response.headers().get(reqwest::header::RETRY_AFTER);
+    let retry_after = seconds
+        .and_then(|v| v.to_str().ok()?.trim().parse().ok())
+        .map(Duration::from_secs);
     let text = response
         .text()
         .await
-        .map_err(|e| ProviderError::Unavailable(format!("reply cut off: {}", e.without_url())))?;
+        .map_err(|e| ProviderError::Broke(format!("reply cut off: {}", e.without_url())))?;
     if !status.is_success() {
-        return Err(status_error(status, &text));
+        return Err(status_error(status, &text, retry_after));
     }
     serde_json::from_str(&text)
         .map_err(|_| ProviderError::BadAnswer("the provider's reply is not JSON".into()))
 }
 
-fn status_error(status: StatusCode, body: &str) -> ProviderError {
-    let detail: String = body.chars().take(300).collect();
-    let message = format!("HTTP {}: {}", status.as_u16(), detail.trim());
-    let transient = status.is_server_error()
-        || matches!(
-            status,
-            StatusCode::TOO_MANY_REQUESTS | StatusCode::REQUEST_TIMEOUT
-        );
-    if transient {
-        ProviderError::Unavailable(message)
+fn request_error(e: reqwest::Error) -> ProviderError {
+    let slow = e.is_timeout() && !e.is_connect();
+    // `without_url`: a base URL may carry credentials.
+    let e = e.without_url();
+    if slow {
+        ProviderError::Broke(format!("the provider took too long: {e}"))
     } else {
-        ProviderError::Rejected(message)
+        ProviderError::unavailable(format!("cannot reach the provider: {e}"))
+    }
+}
+
+fn status_error(status: StatusCode, body: &str, retry_after: Option<Duration>) -> ProviderError {
+    /// "Overloaded", which Claude answers with.
+    const OVERLOADED: u16 = 529;
+    let detail: String = body.chars().take(300).collect();
+    let why = format!("HTTP {}: {}", status.as_u16(), detail.trim());
+    match status {
+        StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE => {
+            ProviderError::Unavailable { why, retry_after }
+        }
+        status if status.as_u16() == OVERLOADED => ProviderError::Unavailable { why, retry_after },
+        StatusCode::REQUEST_TIMEOUT => ProviderError::Broke(why),
+        status if status.is_server_error() => ProviderError::Broke(why),
+        _ => ProviderError::Rejected(why),
     }
 }
 
@@ -198,7 +232,7 @@ async fn claude(
     // The SDK brings its own HTTP client, without the address check of `outbound`.
     outbound::validate_outbound_url(&base_url)
         .await
-        .map_err(|e| ProviderError::Unavailable(format!("provider address: {e}")))?;
+        .map_err(|e| ProviderError::unavailable(format!("provider address: {e}")))?;
     let client = anthropic::ClientBuilder::new()
         .api_key(key)
         .base_url(base_url)
@@ -232,10 +266,11 @@ async fn claude(
 fn claude_error(error: CallError) -> ProviderError {
     match error {
         CallError::Api(e) => match StatusCode::from_u16(u16::from(e.status())) {
-            Ok(status) => status_error(status, &e.to_string()),
-            Err(_) => ProviderError::Unavailable(e.to_string()),
+            Ok(status) => status_error(status, &e.to_string(), e.retry_after()),
+            Err(_) => ProviderError::Broke(e.to_string()),
         },
-        other => ProviderError::Unavailable(format!("cannot reach the provider: {other}")),
+        CallError::Timeout(e) => ProviderError::Broke(format!("the provider took too long: {e}")),
+        other => ProviderError::unavailable(format!("cannot reach the provider: {other}")),
     }
 }
 
@@ -256,20 +291,29 @@ mod tests {
     }
 
     #[test]
-    fn only_overload_and_outage_are_worth_waiting_for() {
-        for code in [408, 429, 500, 503, 529] {
+    fn json_is_found_after_the_models_thoughts() {
+        let thought = "<think>Maybe {\"title\": \"draft\"} or {x}?</think>\n{\"title\": \"b\"}";
+        assert_eq!(json_object(thought).unwrap()["title"], "b");
+        let prose = "The set {a, b} is described by {\"title\": \"c\"} {end}";
+        assert_eq!(json_object(prose).unwrap()["title"], "c");
+    }
+
+    #[test]
+    fn overload_is_waited_out_and_failure_counted() {
+        let error = |code| {
             let status = StatusCode::from_u16(code).unwrap();
-            assert!(
-                matches!(status_error(status, ""), ProviderError::Unavailable(_)),
-                "{code}"
-            );
+            status_error(status, "", Some(Duration::from_secs(7)))
+        };
+        for code in [429, 503, 529] {
+            let waits = matches!(error(code), ProviderError::Unavailable { retry_after: Some(d), .. }
+                if d.as_secs() == 7);
+            assert!(waits, "{code}");
+        }
+        for code in [408, 500, 502, 504] {
+            assert!(matches!(error(code), ProviderError::Broke(_)), "{code}");
         }
         for code in [400, 401, 403, 404] {
-            let status = StatusCode::from_u16(code).unwrap();
-            assert!(
-                matches!(status_error(status, ""), ProviderError::Rejected(_)),
-                "{code}"
-            );
+            assert!(matches!(error(code), ProviderError::Rejected(_)), "{code}");
         }
     }
 

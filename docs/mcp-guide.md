@@ -156,7 +156,7 @@ See [AI Analysis, Groups and Links](ai-analysis.md). An assistant can do the ana
 
 ### People and organisations
 
-See [People and Organisations](people-and-organisations.md). Secret values such as ID numbers are masked unless the assistant asks with `reveal`.
+See [People and Organisations](people-and-organisations.md). Secret values such as ID numbers and bank accounts are masked unless the assistant asks with `reveal`. Passwords, PINs and codes are refused.
 
 | Tool | What it does |
 |------|--------------|
@@ -165,6 +165,8 @@ See [People and Organisations](people-and-organisations.md). Secret values such 
 | `get_party_fields` | Every field that can be recorded, with its key |
 | `create_party`, `rename_party`, `delete_party` | Make, rename or delete a record; documents are kept |
 | `add_party_fact`, `update_party_fact`, `delete_party_fact` | Record, change or delete a fact |
+| `find_account_services`, `recognise_account` | The services an account can be with; which service and account a link, payment code or line is |
+| `list_accounts_of_contact` | The accounts that hang on a phone number or email |
 | `list_party_documents` | Documents that concern someone |
 | `get_document_parties` | Who a document concerns, and names in it without a record |
 | `link_document_party`, `unlink_document_party` | Link a document to a record, with roles, or remove the link |

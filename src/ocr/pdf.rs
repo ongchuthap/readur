@@ -363,7 +363,7 @@ impl EnhancedOcrService {
         }
 
         // The text ocrmypdf wrote to the sidecar during the OCR run
-        let text = tokio::fs::read_to_string(sidecar.as_str())
+        let written = tokio::fs::read_to_string(sidecar.as_str())
             .await
             .map_err(|e| {
                 anyhow!(
@@ -371,9 +371,8 @@ impl EnhancedOcrService {
                     file_path,
                     e
                 )
-            })?
-            .trim()
-            .to_string();
+            })?;
+        let text = text_of_sidecar(&written);
         let word_count = self.count_words_safely(&text);
         info!(
             "OCR extraction completed for '{}': {} words",
@@ -407,6 +406,20 @@ impl EnhancedOcrService {
     }
 }
 
+/// What an ocrmypdf sidecar holds of the document: its pages without the notes ocrmypdf leaves in
+/// place of those it gave up on, such as one that took Tesseract too long.
+fn text_of_sidecar(sidecar: &str) -> String {
+    let is_note = |page: &str| {
+        page == "[skipped page]"
+            || page.starts_with("[OCR skipped on page(s)") && page.ends_with(']')
+    };
+    let pages = sidecar.split('\u{c}').map(str::trim);
+    let pages: Vec<&str> = pages
+        .filter(|page| !page.is_empty() && !is_note(page))
+        .collect();
+    pages.join("\n\u{c}")
+}
+
 /// Whether `program` is installed.
 async fn runs(program: &str, version_flag: &str) -> bool {
     let output = Command::new(program).arg(version_flag).output().await;
@@ -426,4 +439,19 @@ async fn printed_by(program: &str, args: &[&str]) -> Result<String> {
         return Err(anyhow!("{} failed: {}", program, stderr));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::text_of_sidecar;
+
+    #[test]
+    fn notes_about_skipped_pages_are_not_text() {
+        assert_eq!(text_of_sidecar("[skipped page]"), "");
+        assert_eq!(text_of_sidecar("[OCR skipped on page(s) 1-3]\n"), "");
+        assert_eq!(
+            text_of_sidecar("Trang một\n\u{c}[skipped page]\u{c}Trang ba [skipped page]\n"),
+            "Trang một\n\u{c}Trang ba [skipped page]"
+        );
+    }
 }

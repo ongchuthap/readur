@@ -58,6 +58,8 @@ pub enum FieldShape {
     Contact,
     /// A number with its issuer, issue date and expiry.
     Id,
+    /// An account with a service: its name or number there, and what goes with it.
+    Account,
     /// Another person or organisation, and in what capacity.
     Relation,
     /// Something that happened: when, where, under which decision.

@@ -133,6 +133,14 @@ pub enum ApiError {
     #[error("Bad request: {message}")]
     BadRequest { message: String },
 
+    /// The request holds a password, PIN, key or card number, which are never stored.
+    #[error("Refused to store a secret: {message}")]
+    SecretRefused { message: String },
+
+    /// The file is an export of a password manager.
+    #[error("Refused a file of passwords: {message}")]
+    PasswordFileRefused { message: String },
+
     #[error("Resource not found")]
     NotFound,
 
@@ -158,7 +166,9 @@ pub enum ApiError {
 impl AppError for ApiError {
     fn status_code(&self) -> StatusCode {
         match self {
-            ApiError::BadRequest { .. } => StatusCode::BAD_REQUEST,
+            ApiError::BadRequest { .. }
+            | ApiError::SecretRefused { .. }
+            | ApiError::PasswordFileRefused { .. } => StatusCode::BAD_REQUEST,
             ApiError::NotFound => StatusCode::NOT_FOUND,
             ApiError::Conflict { .. } => StatusCode::CONFLICT,
             ApiError::Unauthorized => StatusCode::UNAUTHORIZED,
@@ -171,7 +181,9 @@ impl AppError for ApiError {
 
     fn user_message(&self) -> String {
         match self {
-            ApiError::BadRequest { message } => message.clone(),
+            ApiError::BadRequest { message }
+            | ApiError::SecretRefused { message }
+            | ApiError::PasswordFileRefused { message } => message.clone(),
             ApiError::NotFound => "Resource not found".to_string(),
             ApiError::Conflict { message } => message.clone(),
             ApiError::Unauthorized => "Authentication required".to_string(),
@@ -185,6 +197,8 @@ impl AppError for ApiError {
     fn error_code(&self) -> &'static str {
         match self {
             ApiError::BadRequest { .. } => "BAD_REQUEST",
+            ApiError::SecretRefused { .. } => "SECRET_REFUSED",
+            ApiError::PasswordFileRefused { .. } => "PASSWORD_FILE_REFUSED",
             ApiError::NotFound => "NOT_FOUND",
             ApiError::Conflict { .. } => "CONFLICT",
             ApiError::Unauthorized => "UNAUTHORIZED",

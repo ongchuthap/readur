@@ -8,12 +8,13 @@ use sqlx::{FromRow, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::super::Database;
+use super::accounts::evidence;
 use super::facts;
-use super::{insert_party, kind, lock_records, PartyRow, MEMBERS};
+use super::{fields_of, insert_party, kind, lock_records, PartyRow, MEMBERS};
 use crate::models::parties::{DocumentParty, FactDocument, Mention, PartyRef};
 use crate::parties::catalogue::{catalogue, FieldShape, PartyKind};
+use crate::parties::evidence::{self as mentions, Held, Says};
 use crate::parties::facts::{NewFact, Origin};
-use crate::parties::identifiers;
 use crate::parties::matching::{self, Evidence, Verdict, Why};
 
 /// Records offered for a name that belongs to none.
@@ -39,14 +40,6 @@ struct Found {
     roles: Vec<String>,
     printed: Option<String>,
     reason: String,
-}
-
-fn fields_of(shape: FieldShape) -> Vec<&'static str> {
-    let fields = catalogue().fields.iter();
-    fields
-        .filter(|f| f.shape == shape)
-        .map(|f| f.key.as_str())
-        .collect()
 }
 
 /// Settles every name and number of a document: replaces its automatic links, and gives each
@@ -81,10 +74,12 @@ pub(crate) async fn settle_document(
     .fetch_all(&mut **tx)
     .await?;
 
-    let mut numbers = identifiers::numbers_in(text);
+    let mut mentioned = mentions::Found::in_text(text);
     let printed_number = |n: &Named| n.number.as_deref().map(alphanumeric);
-    numbers.extend(names.iter().filter_map(printed_number));
-    let holders = number_holders(tx, user_id, &numbers).await?;
+    for number in names.iter().filter_map(printed_number) {
+        mentioned.insert(number);
+    }
+    let evidence = evidence(tx, user_id, document_id, text, &mentioned).await?;
     let by_hand: Vec<Uuid> = sqlx::query_scalar(
         "SELECT COALESCE(p.merged_into, p.id) FROM document_parties l JOIN parties p ON p.id = l.party_id
          WHERE l.document_id = $1 AND NOT l.dismissed",
@@ -99,10 +94,9 @@ pub(crate) async fn settle_document(
     let official_numbers = official_numbers(tx, &known).await?;
 
     let mut found: HashMap<Uuid, Found> = HashMap::new();
-    for (party, number, value) in &holders {
-        // A short number can be anything; a long one is this party's.
-        if number.len() >= identifiers::MIN_IDENTIFIER_CHARS {
-            found.entry(*party).or_default().reason = value.clone();
+    for (held, says) in &evidence {
+        if *says == Says::Surely {
+            found.entry(held.party).or_default().reason = held.reason();
         }
     }
     let mut present = by_hand;
@@ -112,10 +106,13 @@ pub(crate) async fn settle_document(
         let number = printed_number(name);
         let evidence = Evidence {
             numbered: number.as_ref().map_or_else(Vec::new, |number| {
-                let mut ids: Vec<Uuid> = holders
+                let holds = |held: &Held, says: &Says| {
+                    held.norm == *number && (held.is_identity_number() || *says == Says::Surely)
+                };
+                let mut ids: Vec<Uuid> = evidence
                     .iter()
-                    .filter(|(_, n, _)| n == number)
-                    .map(|(party, ..)| *party)
+                    .filter(|(held, says)| holds(held, says))
+                    .map(|(held, _)| held.party)
                     .collect();
                 ids.sort_unstable();
                 ids.dedup();
@@ -182,24 +179,6 @@ pub(crate) async fn settle_document(
     Ok(())
 }
 
-/// `(record, number, value as recorded)` of every record holding one of `numbers`.
-async fn number_holders(
-    tx: &mut Transaction<'_, Postgres>,
-    user_id: Uuid,
-    numbers: &[String],
-) -> Result<Vec<(Uuid, String, String)>> {
-    Ok(sqlx::query_as(
-        "SELECT DISTINCT COALESCE(p.merged_into, p.id), f.norm, f.value
-         FROM party_facts f JOIN parties p ON p.id = f.party_id
-         WHERE f.user_id = $1 AND f.status = 'accepted' AND f.field = ANY($2) AND f.norm = ANY($3)",
-    )
-    .bind(user_id)
-    .bind(fields_of(FieldShape::Id))
-    .bind(numbers)
-    .fetch_all(&mut **tx)
-    .await?)
-}
-
 async fn official_numbers(
     tx: &mut Transaction<'_, Postgres>,
     parties: &[Uuid],
@@ -257,6 +236,7 @@ async fn attach_proposals(
            AND EXISTS (SELECT 1 FROM party_facts k
                        WHERE k.party_id IN {MEMBERS} AND k.id <> f.id AND k.field = f.field
                          AND (k.status <> 'proposed' OR k.created_at < f.created_at)
+                         AND (f.service IS NULL OR k.service = f.service)
                          AND ((k.norm = f.norm AND (k.norm <> '' OR k.start_min IS NOT DISTINCT FROM f.start_min
                                       OR (k.start_min >= f.start_min AND k.start_max <= f.start_max)))
                               OR (f.norm <> '' AND k.related_party_id IN (
@@ -324,25 +304,7 @@ impl Database {
         resolve_relations(&mut tx, user_id).await?;
         tx.commit().await?;
 
-        let sql = format!(
-            "SELECT DISTINCT f.norm FROM party_facts f WHERE f.party_id IN {MEMBERS}
-               AND f.status = 'accepted' AND f.field = ANY($2) AND length(f.norm) >= $3"
-        );
-        let numbers: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
-            .bind(party_id)
-            .bind(fields_of(FieldShape::Id))
-            .bind(identifiers::MIN_IDENTIFIER_CHARS as i32)
-            .fetch_all(&self.pool)
-            .await?;
-        // Printed with spaces, dots or dashes between any two characters.
-        let patterns: Vec<String> = numbers
-            .iter()
-            .filter(|n| n.is_ascii())
-            .map(|n| {
-                let spaced: Vec<String> = n.chars().map(String::from).collect();
-                format!("(^|[^0-9A-Za-z]){}($|[^0-9A-Za-z])", spaced.join("[ .-]?"))
-            })
-            .collect();
+        let patterns = self.printed_numbers(party_id).await?;
         let documents: Vec<Uuid> = sqlx::query_scalar(
             "SELECT e.document_id FROM document_entities e
              JOIN party_known_names n ON n.user_id = e.user_id AND n.kind = e.kind AND n.norm = e.norm

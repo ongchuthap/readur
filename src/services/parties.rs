@@ -1,38 +1,42 @@
 //! Rules for people and organisations, shared by the REST routes and the MCP tools.
 
+mod accounts;
+mod address_book;
+
+pub use accounts::{accounts_opened_with, recognise, services};
+pub use address_book::{export, import, Format};
+
 use std::collections::{HashMap, HashSet};
 
-use chrono::{Datelike, Local};
+use chrono::Local;
 use uuid::Uuid;
 
 use super::knowledge::{bad_request, internal};
 use crate::{
-    db::parties::StoredFact,
+    db::parties::{LookAlike, StoredFact},
     errors::ApiError,
-    models::parties::{
-        DocumentParties, DocumentParty, DuplicatePair, FactDocument, FactInput, ImportOutcome,
-        IncomingRelation, Mention, MentionAction, PartyDocumentPage, PartyFact, PartyListQuery,
-        PartyOrder, PartyPage, PartyRecord, PartyRef, PartyReview, SettleMention, UpcomingDate,
+    models::{
+        parties::{
+            DocumentParties, DocumentParty, DuplicatePair, FactDocument, FactInput,
+            IncomingRelation, Mention, MentionAction, PartyDocument, PartyDocumentPage, PartyFact,
+            PartyListQuery, PartyPage, PartyRecord, PartyReview, SettleMention, UpcomingDate,
+        },
+        party_accounts::{AccountDetails, AccountLogin, Login},
     },
     parties::{
-        catalogue::{self, Field, FieldShape, PartyKind},
-        dates::{self, Span},
-        exchange::{self, Entry, Exported},
-        facts::{NewFact, Origin},
-        identifiers, life,
-        matching::could_be_one,
+        catalogue::{self, FieldShape, PartyKind},
+        facts::{NewFact, Refusal},
+        identifiers, life, links,
+        privacy::{exposure, mask, number_shown, Exposure},
+        recognise as lines, services as known_services,
     },
-    utils::{
-        accents::plain_words,
-        bounds::{check_text, clamp_page, MAX_BULK_IDS},
-    },
+    utils::bounds::{check_text, clamp_page, MAX_BULK_IDS},
     AppState,
 };
 
 const MAX_NAME_CHARS: usize = 300;
 /// Names, proposals and pairs shown at once in the review queue.
 const MAX_REVIEW: i64 = 100;
-const MAX_IMPORT: usize = 5000;
 pub const MAX_DAYS_AHEAD: u32 = 400;
 
 fn party_name(name: &str) -> Result<String, ApiError> {
@@ -77,11 +81,14 @@ pub async fn list(
     let exact: Vec<String> = wanted
         .map(|q| {
             let plain = q.chars().filter(|c| c.is_alphanumeric());
-            vec![
+            let mut forms = vec![
                 plain.flat_map(char::to_uppercase).collect(),
                 identifiers::phone(q),
                 q.to_lowercase(),
-            ]
+            ];
+            // A pasted link finds whose account it is.
+            forms.extend(lines::linked_account(q).map(|(_, identity)| identity.norm));
+            forms
         })
         .unwrap_or_default()
         .into_iter()
@@ -125,23 +132,9 @@ pub async fn load(
         db.merged_parties(header.id),
     )
     .map_err(failed)?;
-    let incoming = incoming
-        .into_iter()
-        .filter_map(|f| {
-            let party = f.party();
-            let label = catalogue::field(party.kind, &f.field)?.inverse.clone()?;
-            Some(IncomingRelation {
-                fact_id: f.id,
-                field: f.field,
-                party,
-                label,
-                value: f.value,
-                start: f.start_text,
-                end: f.end_text,
-            })
-        })
-        .collect();
+    let (incoming, hidden_incoming) = seen_from_here(incoming, reveal);
     let warnings = warnings(kind, &facts);
+    let mut logins = logins_of(state, &facts).await?;
     Ok(PartyRecord {
         id: header.id,
         kind,
@@ -151,15 +144,55 @@ pub async fn load(
             .into_iter()
             .map(|f| {
                 let warning = warnings.get(&f.id).copied();
-                shown(f, reveal, warning)
+                let logins = logins.remove(&f.id).unwrap_or_default();
+                shown(f, reveal, warning, logins)
             })
             .collect(),
         incoming,
+        hidden_incoming,
         merged,
         document_count: header.document_count,
         created_at: header.created_at,
         updated_at: header.updated_at,
     })
+}
+
+/// Relations of others that point to a record, and how many more there are that the others keep
+/// hidden: the page of a temple must not tell whose faith it is.
+fn seen_from_here(relations: Vec<StoredFact>, reveal: bool) -> (Vec<IncomingRelation>, u32) {
+    let mut hidden = 0;
+    let mut seen = Vec::new();
+    for f in relations {
+        let party = f.party();
+        let field = catalogue::field(party.kind, &f.field);
+        let Some(label) = field.and_then(|field| field.inverse.clone()) else {
+            continue;
+        };
+        if !reveal && !exposure(party.kind, &f.field, f.service.as_deref()).is_open() {
+            hidden += 1;
+            continue;
+        }
+        seen.push(IncomingRelation {
+            fact_id: f.id,
+            field: f.field,
+            party,
+            label,
+            value: f.value,
+            start: f.start_text,
+            end: f.end_text,
+        });
+    }
+    (seen, hidden)
+}
+
+async fn logins_of(
+    state: &AppState,
+    facts: &[StoredFact],
+) -> Result<HashMap<Uuid, Vec<AccountLogin>>, ApiError> {
+    let accounts = facts.iter().filter(|f| f.details.is_some());
+    let ids: Vec<Uuid> = accounts.map(|f| f.id).collect();
+    let logins = state.db.account_logins(&ids).await;
+    logins.map_err(|e| internal("load what the accounts are opened with", e))
 }
 
 /// Numbers that do not add up, by fact.
@@ -188,20 +221,51 @@ fn warnings(kind: PartyKind, facts: &[StoredFact]) -> HashMap<Uuid, &'static str
                 (PartyKind::Organization, "id.tax") if !identifiers::is_tax_code(&f.norm) => {
                     Some("tax_code")
                 }
-                _ => None,
+                _ => {
+                    let service = known_services::service(f.service.as_deref()?)?;
+                    let identity = service.identify(&f.value)?;
+                    (!service.fits(&identity)).then_some("account_format")
+                }
             };
             Some((f.id, problem?))
         })
         .collect()
 }
 
-fn shown(f: StoredFact, reveal: bool, warning: Option<&'static str>) -> PartyFact {
+fn shown(
+    f: StoredFact,
+    reveal: bool,
+    warning: Option<&'static str>,
+    logins: Vec<AccountLogin>,
+) -> PartyFact {
     let party = f.party();
-    let secret = catalogue::field(party.kind, &f.field).is_some_and(|field| field.secret);
-    let masked = secret && !reveal;
+    let exposure = match reveal {
+        true => Exposure::Open,
+        false => exposure(party.kind, &f.field, f.service.as_deref()),
+    };
+    let masked = !exposure.is_open();
     let hide = |v: Option<String>| v.map(|v| if masked { mask(&v) } else { v });
     // The document's words hold the value too.
     let open = |v: Option<String>| v.filter(|_| !masked);
+    let named = |v: Option<String>| v.filter(|_| exposure != Exposure::Discreet);
+    let service = f.service.as_deref().and_then(known_services::service);
+    let identity = service.and_then(|s| s.identify(&f.value));
+    let details = f.details.as_ref().map(|d| d.0.clone());
+    let url = details.as_ref().and_then(|details| {
+        let built = service
+            .zip(identity.as_ref())
+            .and_then(|(s, i)| s.address(i));
+        let said = || links::web(&f.value).or_else(|| links::web(details.link.as_deref()?));
+        built.or_else(|| said().map(String::from))
+    });
+    // Whether a hidden account is still in use gives nothing away.
+    let details = details.map(|d| match masked {
+        true => AccountDetails {
+            state: d.state,
+            ..AccountDetails::default()
+        },
+        false => d,
+    });
     PartyFact {
         id: f.id,
         related: f.related().filter(|_| !masked),
@@ -217,45 +281,24 @@ fn shown(f: StoredFact, reveal: bool, warning: Option<&'static str>) -> PartyFac
         end_max: f.end_max,
         place: open(f.place),
         number: hide(f.number),
-        issuer: f.issuer,
+        issuer: named(f.issuer),
         note: open(f.note),
         document: f
             .document_id
             .zip(f.document_name)
             .map(|(id, name)| FactDocument { id, name }),
         quote: open(f.quote),
+        service: named(f.service),
+        identifier: hide(identity.map(|i| i.text)),
+        url: open(url),
+        details: details.filter(|d| *d != AccountDetails::default()),
+        logins: if masked { Vec::new() } else { logins },
         origin: f.origin,
         status: f.status,
         masked,
         warning: warning.map(Into::into),
         created_at: f.created_at,
         updated_at: f.updated_at,
-    }
-}
-
-/// The last three characters of a long value, so that two of them can be told apart.
-fn mask(value: &str) -> String {
-    let count = value.chars().count();
-    match count {
-        0 => String::new(),
-        1..8 => "••••".into(),
-        _ => format!("••••{}", value.chars().skip(count - 3).collect::<String>()),
-    }
-}
-
-/// `text` with its end only, if it is a number that identifies a person: every long number of a
-/// person, and the 12 digits a household business has from its owner.
-fn number_shown(kind: PartyKind, text: String, reveal: bool) -> String {
-    const PERSONAL_ID_DIGITS: usize = 12;
-    let digits = text.chars().filter(char::is_ascii_digit).count();
-    let personal = match kind {
-        PartyKind::Person => digits >= identifiers::MIN_IDENTIFIER_CHARS,
-        PartyKind::Organization => digits == PERSONAL_ID_DIGITS,
-    };
-    if personal && !reveal {
-        mask(&text)
-    } else {
-        text
     }
 }
 
@@ -276,7 +319,7 @@ async fn checked(
     kind: PartyKind,
     input: FactInput,
 ) -> Result<NewFact, ApiError> {
-    let fact = NewFact::read(kind, input).map_err(bad_request)?;
+    let fact = NewFact::read(kind, input).map_err(refused)?;
     let owned = state
         .db
         .owns_party_references(user_id, fact.related_party_id, fact.document_id)
@@ -287,7 +330,23 @@ async fn checked(
             "The related record or the document does not exist",
         ));
     }
+    let contacts: Vec<Uuid> = fact.logins.iter().map(|l| l.fact_id).collect();
+    let known = state.db.owns_contacts(user_id, &contacts).await;
+    if !known.map_err(|e| internal("check the fact", e))? {
+        return Err(bad_request(
+            "A login is not one of your recorded phone numbers or emails",
+        ));
+    }
     Ok(fact)
+}
+
+fn refused(why: Refusal) -> ApiError {
+    match why {
+        Refusal::Invalid(message) => bad_request(message),
+        Refusal::Secret { .. } => ApiError::SecretRefused {
+            message: why.to_string(),
+        },
+    }
 }
 
 pub async fn create(
@@ -378,7 +437,8 @@ pub async fn add_fact(
     load(state, user_id, id, false).await
 }
 
-/// Changes a fact by a merge patch of [`FactInput`]: absent members stay, null clears one.
+/// Changes a fact by a merge patch of [`FactInput`]: absent members stay, null clears one, and so
+/// for the members of its details.
 pub async fn update_fact(
     state: &AppState,
     user_id: Uuid,
@@ -389,6 +449,11 @@ pub async fn update_fact(
     let stored = state.db.party_fact(user_id, fact_id).await;
     let stored = stored.map_err(failed)?.ok_or(ApiError::NotFound)?;
     let party = stored.party();
+    let logins = logins_of(state, std::slice::from_ref(&stored)).await?;
+    let logins = logins.into_values().flatten().map(|l| Login {
+        fact_id: l.fact_id,
+        role: l.role,
+    });
     let current = FactInput {
         field: stored.field,
         label: stored.label,
@@ -401,11 +466,12 @@ pub async fn update_fact(
         issuer: stored.issuer,
         note: stored.note,
         document_id: stored.document_id,
+        service: stored.service,
+        details: stored.details.map(|d| d.0),
+        logins: Some(logins.collect()),
     };
-    let mut merged = serde_json::to_value(current).map_err(|e| internal("save the fact", e))?;
-    if let Some(members) = merged.as_object_mut() {
-        members.extend(patch);
-    }
+    let merged = serde_json::to_value(current).map_err(|e| internal("save the fact", e))?;
+    let merged = patched(party.kind, merged, patch);
     let input: FactInput = serde_json::from_value(merged)
         .map_err(|e| bad_request(format!("The change is not valid: {e}")))?;
     let fact = checked(state, user_id, party.kind, input).await?;
@@ -415,6 +481,36 @@ pub async fn update_fact(
     }
     changed(state, user_id, party.id).await?;
     load(state, user_id, party.id, false).await
+}
+
+fn patched(
+    kind: PartyKind,
+    mut fact: serde_json::Value,
+    mut patch: serde_json::Map<String, serde_json::Value>,
+) -> serde_json::Value {
+    let field = patch.get("field").unwrap_or(&fact["field"]).as_str();
+    let field = field.and_then(|key| catalogue::field(kind, key));
+    if field.is_none_or(|f| f.shape != FieldShape::Account) {
+        // What was an account may become something else.
+        for member in ["service", "details", "logins"] {
+            fact[member] = serde_json::Value::Null;
+        }
+    } else if !patch.contains_key("service") {
+        // A link or payment code pasted over the old value may be of another service.
+        let value = patch.get("value").and_then(|v| v.as_str());
+        if let Some(service) = value.and_then(lines::linked_service) {
+            patch.insert("service".into(), service.key.clone().into());
+        }
+    }
+    for (member, change) in patch {
+        match (&mut fact[&member], change) {
+            (serde_json::Value::Object(details), serde_json::Value::Object(changes)) => {
+                details.extend(changes);
+            }
+            (member, change) => *member = change,
+        }
+    }
+    fact
 }
 
 pub async fn delete_fact(state: &AppState, user_id: Uuid, fact_id: Uuid) -> Result<(), ApiError> {
@@ -437,8 +533,15 @@ pub async fn documents(
     let header = state.db.party_header(user_id, id).await.map_err(failed)?;
     let header = header.ok_or(ApiError::NotFound)?;
     let documents = state.db.party_documents(header.id, limit, offset).await;
+    let documents = documents.map_err(failed)?.into_iter();
+    let kind = kind_of(&header.kind);
     Ok(PartyDocumentPage {
-        documents: documents.map_err(failed)?,
+        documents: documents
+            .map(|d| PartyDocument {
+                reason: d.reason.map(|why| number_shown(kind, why, false)),
+                ..d
+            })
+            .collect(),
         total: header.document_count,
     })
 }
@@ -459,6 +562,7 @@ pub async fn of_document(
     let unsettled = db
         .unsettled_names(user_id, Some(document_id), None, MAX_REVIEW)
         .await;
+    let suggested = db.suggested_parties(user_id, document_id).await;
     let parties = parties.map_err(failed)?.into_iter();
     let unsettled = unsettled.map_err(failed)?.0.into_iter();
     Ok(DocumentParties {
@@ -468,6 +572,7 @@ pub async fn of_document(
                 ..p
             })
             .collect(),
+        suggested: suggested.map_err(failed)?,
         unsettled: unsettled.map(|m| concealed(m, false)).collect(),
     })
 }
@@ -596,17 +701,38 @@ pub async fn review(
         mention_total,
         proposals: proposals
             .into_iter()
-            .map(|f| shown(f, reveal, None))
+            .map(|f| shown(f, reveal, None, Vec::new()))
             .collect(),
         proposal_total,
         duplicates: duplicates
             .into_iter()
-            .map(|pair| DuplicatePair {
-                reason: number_shown(pair.first.kind, pair.reason, reveal || !pair.is_number),
-                ..pair
-            })
+            .map(|alike| shared(alike, reveal))
             .collect(),
     })
+}
+
+/// A pair of look-alikes, with what they share hidden where the records hide it.
+fn shared(
+    LookAlike {
+        pair,
+        field,
+        service,
+    }: LookAlike,
+    reveal: bool,
+) -> DuplicatePair {
+    let kind = pair.first.kind;
+    let field = field.as_deref().filter(|_| !reveal);
+    let hidden = field.is_some_and(|f| !exposure(kind, f, service.as_deref()).is_open());
+    let is_number = field
+        .and_then(|f| catalogue::field(kind, f))
+        .is_some_and(|f| f.shape == FieldShape::Id);
+    DuplicatePair {
+        reason: match hidden {
+            true => mask(&pair.reason),
+            false => number_shown(kind, pair.reason, !is_number),
+        },
+        ..pair
+    }
 }
 
 /// Decides what a name found in documents stands for. Returns the record, unless it is ignored.
@@ -699,268 +825,48 @@ pub async fn upcoming(
     Ok(life::upcoming(&facts, Local::now().date_naive(), days))
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Format {
-    Vcard,
-    Csv,
-}
-
-/// Every record as an address book. Secret fields are left out unless `reveal`.
-pub async fn export(
-    state: &AppState,
-    user_id: Uuid,
-    format: Format,
-    kind: Option<PartyKind>,
-    reveal: bool,
-) -> Result<String, ApiError> {
-    let failed = |e: anyhow::Error| internal("export the records", e);
-    let secret = |f: &StoredFact| {
-        catalogue::field(kind_of(&f.party_kind), &f.field).is_some_and(|field| field.secret)
-    };
-    let mut facts = state.db.all_party_facts(user_id).await.map_err(failed)?;
-    facts.retain(|f| reveal || !secret(f));
-    let mut by_party: HashMap<Uuid, Vec<StoredFact>> = HashMap::new();
-    for fact in facts {
-        by_party.entry(fact.party_id).or_default().push(fact);
-    }
-    let mut parties = Vec::new();
-    loop {
-        let offset = parties.len() as i64;
-        let page = state
-            .db
-            .list_parties(user_id, kind, None, &[], PartyOrder::Name, 200, offset)
-            .await
-            .map_err(failed)?
-            .0;
-        if page.is_empty() {
-            break;
-        }
-        parties.extend(page);
-    }
-    let records: Vec<Exported> = parties
-        .into_iter()
-        .map(|p| Exported {
-            facts: by_party.get(&p.id).map_or(&[], Vec::as_slice),
-            party: PartyRef {
-                id: p.id,
-                kind: kind_of(&p.kind),
-                name: p.name,
-            },
-        })
-        .collect();
-    match format {
-        Format::Vcard => Ok(exchange::write_vcards(&records)),
-        Format::Csv => exchange::write_csv(&records).map_err(|e| internal("export the records", e)),
-    }
-}
-
-/// Adds the entries of an address book. An entry goes to the record that shares an official number
-/// with it, or a phone or email and a name that can be the same one's, or else to the only one of
-/// its name. Nothing already recorded is changed: what an entry says otherwise is reported.
-pub async fn import(
-    state: &AppState,
-    user_id: Uuid,
-    text: &str,
-) -> Result<ImportOutcome, ApiError> {
-    let vcard = text
-        .trim_start_matches('\u{feff}')
-        .trim_start()
-        .get(..11)
-        .is_some_and(|start| start.eq_ignore_ascii_case("BEGIN:VCARD"));
-    let entries = if vcard {
-        exchange::read_vcards(text)
-    } else {
-        exchange::read_csv(text).map_err(bad_request)?
-    };
-    if entries.is_empty() {
-        return Err(bad_request("The file has no entries with a name"));
-    }
-    if entries.len() > MAX_IMPORT {
-        return Err(bad_request(format!(
-            "At most {MAX_IMPORT} entries at a time"
-        )));
-    }
-    let mut outcome = ImportOutcome::default();
-    let mut touched = HashSet::new();
-    for entry in entries {
-        let label = entry.name.clone();
-        match import_entry(state, user_id, entry, &mut outcome).await {
-            Ok(id) => {
-                touched.insert(id);
-            }
-            Err(ApiError::BadRequest { message }) => {
-                outcome.skipped.push(format!("{label}: {message}"));
-            }
-            Err(e) => return Err(e),
-        }
-    }
-    for id in touched {
-        changed(state, user_id, id).await?;
-    }
-    Ok(outcome)
-}
-
-/// The record an entry of an address book is about, when exactly one can be.
-async fn whose_entry(
-    state: &AppState,
-    user_id: Uuid,
-    kind: PartyKind,
-    name: &str,
-    facts: &[NewFact],
-) -> anyhow::Result<Option<Uuid>> {
-    let db = &state.db;
-    let marks = |is_mark: fn(&Field) -> bool| -> Vec<String> {
-        facts
-            .iter()
-            .filter(|f| catalogue::field(kind, &f.field).is_some_and(is_mark))
-            .filter_map(|f| f.norm.clone())
-            .filter(|n| n.len() >= 6)
-            .collect()
-    };
-    let numbers = marks(|field| field.shape == FieldShape::Id && field.key != "bank_account");
-    if let [id] = db.parties_with_numbers(user_id, kind, &numbers).await?[..] {
-        return Ok(Some(id));
-    }
-    // Families and offices share a phone or an account: the name has to fit too.
-    let contacts = marks(|field| matches!(field.key.as_str(), "phone" | "email" | "bank_account"));
-    let mut fitting = Vec::new();
-    for id in db.parties_with_numbers(user_id, kind, &contacts).await? {
-        let names = db.party_names(id).await?;
-        if names.iter().any(|n| could_be_one(kind, n, name)) {
-            fitting.push(id);
-        }
-    }
-    if fitting.is_empty() {
-        fitting = db.parties_named(user_id, kind, name).await?;
-    }
-    let [id] = fitting[..] else {
-        return Ok(None);
-    };
-    let known = db.party_facts(id).await?;
-    let contradicted = facts.iter().any(|f| {
-        let telling = matches!(f.field.as_str(), "birth.date" | "id.national" | "id.tax");
-        telling && only_value(kind, &f.field, &known).is_some_and(|k| differs(k, f))
-    });
-    Ok(Some(id).filter(|_| !contradicted))
-}
-
-/// What a record says in a field that takes one value.
-fn only_value<'k>(kind: PartyKind, field: &str, known: &'k [StoredFact]) -> Option<&'k StoredFact> {
-    let many = catalogue::field(kind, field).is_some_and(|field| field.many);
-    known
-        .iter()
-        .find(|k| !many && k.field == field && k.status == "accepted")
-}
-
-/// Whether a new fact says something else than a recorded one: another value, or a day the
-/// recorded one cannot mean.
-fn differs(known: &StoredFact, new: &NewFact) -> bool {
-    let dates = known.start_text.as_deref().zip(new.start.as_deref());
-    if dates.is_some_and(|(a, b)| other_day(a, b)) {
-        return true;
-    }
-    let (recorded, value) = match &new.norm {
-        Some(norm) => (known.norm.clone(), norm.clone()),
-        None => (plain_words(&known.value), plain_words(&new.value)),
-    };
-    let related = known.related_name.as_deref().map(plain_words);
-    !value.is_empty() && value != recorded && related != Some(value)
-}
-
-/// Whether two dates cannot mean one day. Either may lack its year.
-fn other_day(a: &str, b: &str) -> bool {
-    let (x, y) = (dates::span(a), dates::span(b));
-    let of_year = |text: &str, span: Span| {
-        let day = span.day().or_else(|| dates::day_without_year(text))?;
-        Some((day.month(), day.day()))
-    };
-    let ends_before = |a: Span, b: Span| a.max.zip(b.min).is_some_and(|(last, first)| last < first);
-    of_year(a, x)
-        .zip(of_year(b, y))
-        .is_some_and(|(a, b)| a != b)
-        || ends_before(x, y)
-        || ends_before(y, x)
-}
-
-async fn import_entry(
-    state: &AppState,
-    user_id: Uuid,
-    entry: Entry,
-    outcome: &mut ImportOutcome,
-) -> Result<Uuid, ApiError> {
-    let failed = |e: anyhow::Error| internal("import an entry", e);
-    let name = party_name(&entry.name)?;
-    let mut facts = Vec::new();
-    for input in entry.facts {
-        let field = input.field.clone();
-        match NewFact::read(entry.kind, input) {
-            Ok(fact) => facts.push(NewFact {
-                origin: Origin::Import,
-                ..fact
-            }),
-            Err(why) => outcome.skipped.push(format!("{name}, {field}: {why}")),
-        }
-    }
-    let db = &state.db;
-    let existing = whose_entry(state, user_id, entry.kind, &name, &facts)
-        .await
-        .map_err(failed)?;
-    let Some(id) = existing else {
-        let id = db
-            .create_party(user_id, entry.kind, &name, &facts)
-            .await
-            .map_err(failed)?;
-        outcome.created += 1;
-        outcome.facts_added += facts.len() as u32;
-        return Ok(id);
-    };
-    let known = db.party_facts(id).await.map_err(failed)?;
-    facts.retain(|f| {
-        let Some(recorded) = only_value(entry.kind, &f.field, &known) else {
-            return true;
-        };
-        if differs(recorded, f) {
-            let field = &f.field;
-            outcome.skipped.push(format!(
-                "{name}, {field}: the record already has another value"
-            ));
-        }
-        false
-    });
-    let alias = match entry.kind {
-        PartyKind::Person => "name.alias",
-        PartyKind::Organization => "name.trading",
-    };
-    let named = db.parties_named(user_id, entry.kind, &name).await;
-    if !named.map_err(failed)?.contains(&id) {
-        facts.push(NewFact {
-            origin: Origin::Import,
-            ..NewFact::text(alias, &name)
-        });
-    }
-    outcome.facts_added += db
-        .add_party_facts(user_id, id, &facts)
-        .await
-        .map_err(failed)?;
-    outcome.updated += 1;
-    Ok(id)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_masked_value_keeps_only_its_end() {
-        assert_eq!(mask("001048000123"), "••••123");
-        assert_eq!(mask("Nhóm A"), "••••");
-        assert_eq!(mask(""), "");
-    }
 
     #[test]
     fn names_are_one_line_without_stray_spaces() {
         assert_eq!(party_name("  Nguyễn \n Văn  An ").unwrap(), "Nguyễn Văn An");
         assert!(party_name(" ").is_err());
         assert!(party_name(&"a".repeat(301)).is_err());
+    }
+
+    #[test]
+    fn a_change_reaches_into_the_details() {
+        let stored = serde_json::json!({
+            "field": "messaging", "service": "zalo", "value": "0900000001", "details": { "holder": "An", "state": "active" }
+        });
+        let change = |patch: serde_json::Value| {
+            let patch = patch.as_object().unwrap().clone();
+            patched(PartyKind::Person, stored.clone(), patch)
+        };
+        let changed = change(serde_json::json!({ "details": { "state": "closed" } }));
+        assert_eq!(
+            changed["details"],
+            serde_json::json!({ "holder": "An", "state": "closed" })
+        );
+        assert_eq!(
+            change(serde_json::json!({ "details": null }))["details"],
+            serde_json::Value::Null
+        );
+        // The service follows a link, and stays with a plain number.
+        let link = "https://www.facebook.com/an.nguyen";
+        assert_eq!(
+            change(serde_json::json!({ "value": link }))["service"],
+            "facebook"
+        );
+        assert_eq!(
+            change(serde_json::json!({ "value": "0900000002" }))["service"],
+            "zalo"
+        );
+        // A website has no service, whatever it links to.
+        let website = change(serde_json::json!({ "field": "website", "value": link }));
+        assert_eq!(website["service"], serde_json::Value::Null);
+        assert_eq!(website["details"], serde_json::Value::Null);
     }
 }

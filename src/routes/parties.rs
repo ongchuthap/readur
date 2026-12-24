@@ -16,12 +16,20 @@ use uuid::Uuid;
 use crate::{
     auth::AuthUser,
     errors::ApiError,
-    models::parties::{
-        CreateParty, DatesQuery, DecideFacts, DocumentParties, FactInput, ImportOutcome, LinkParty,
-        OtherParty, PartyDocumentPage, PartyListQuery, PartyPage, PartyPageQuery, PartyRecord,
-        PartyReview, RenameParty, RevealQuery, ReviewQuery, SettleMention, UpcomingDate,
+    models::{
+        parties::{
+            CreateParty, DatesQuery, DecideFacts, DocumentParties, FactInput, ImportOutcome,
+            LinkParty, OtherParty, PartyDocumentPage, PartyListQuery, PartyPage, PartyPageQuery,
+            PartyRecord, PartyReview, RenameParty, RevealQuery, ReviewQuery, SettleMention,
+            UpcomingDate,
+        },
+        party_accounts::{DependentAccounts, RecogniseText, ServicesQuery},
     },
-    parties::catalogue::{self, PartyCatalogue, PartyKind},
+    parties::{
+        catalogue::{self, PartyCatalogue, PartyKind},
+        recognise::Recognised,
+        services::AccountServices,
+    },
     services::{
         knowledge::bad_request,
         parties::{self as service, Format},
@@ -47,6 +55,9 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/facts/decide", post(decide_party_facts))
         .route("/facts/{fact_id}", patch(update_party_fact))
         .route("/facts/{fact_id}", delete(delete_party_fact))
+        .route("/facts/{fact_id}/accounts", get(list_contact_accounts))
+        .route("/services", get(list_account_services))
+        .route("/recognise", post(recognise_account))
         .route("/documents/{document_id}", get(get_document_parties))
         .route("/documents/{document_id}/{id}", put(link_document_party))
         .route(
@@ -77,7 +88,7 @@ pub async fn list_parties(
 #[utoipa::path(post, path = "/api/parties", tag = "parties", security(("bearer_auth" = [])),
     request_body = CreateParty,
     responses((status = 201, description = "Record created, and linked to the documents that print its numbers", body = PartyRecord),
-              (status = 400, description = "Invalid name or fact")))]
+              (status = 400, description = "Invalid name or fact, or a fact that holds a password or other secret (SECRET_REFUSED)")))]
 pub async fn create_party(
     State(state): State<Arc<AppState>>,
     auth: AuthUser,
@@ -91,6 +102,42 @@ pub async fn create_party(
     responses((status = 200, description = "Every field of a person and an organisation, and the roles a party can have in a document", body = PartyCatalogue)))]
 pub async fn get_party_catalogue(_auth: AuthUser) -> Json<&'static PartyCatalogue> {
     Json(catalogue::catalogue())
+}
+
+#[utoipa::path(get, path = "/api/parties/services", tag = "parties", security(("bearer_auth" = [])),
+    params(ServicesQuery),
+    responses((status = 200, description = "The services accounts can be with, their categories, and the kinds of identifiers", body = AccountServices)))]
+pub async fn list_account_services(
+    _auth: AuthUser,
+    Query(query): Query<ServicesQuery>,
+) -> Json<AccountServices> {
+    Json(service::services(query.query.as_deref()))
+}
+
+#[utoipa::path(post, path = "/api/parties/recognise", tag = "parties", security(("bearer_auth" = [])),
+    request_body = RecogniseText,
+    responses((status = 200, description = "The service and account in a link, payment code or line. Nothing is stored and no link is opened", body = Recognised),
+              (status = 400, description = "Too long, or it holds a password or other secret (SECRET_REFUSED)")))]
+pub async fn recognise_account(
+    _auth: AuthUser,
+    Json(body): Json<RecogniseText>,
+) -> Result<Json<Recognised>, ApiError> {
+    service::recognise(&body.text).map(Json)
+}
+
+#[utoipa::path(get, path = "/api/parties/facts/{fact_id}/accounts", tag = "parties", security(("bearer_auth" = [])),
+    params(("fact_id" = Uuid, Path, description = "ID of a phone or email fact"), RevealQuery),
+    responses((status = 200, description = "The accounts that are opened with the phone number or email, or known by it", body = DependentAccounts),
+              (status = 400, description = "The fact is not a phone number or email"),
+              (status = 404, description = "Fact not found")))]
+pub async fn list_contact_accounts(
+    State(state): State<Arc<AppState>>,
+    auth: AuthUser,
+    Path(fact_id): Path<Uuid>,
+    Query(query): Query<RevealQuery>,
+) -> Result<Json<DependentAccounts>, ApiError> {
+    let found = service::accounts_opened_with(&state, auth.user.id, fact_id, query.reveal).await;
+    found.map(Json)
 }
 
 #[utoipa::path(get, path = "/api/parties/dates", tag = "parties", security(("bearer_auth" = [])),
@@ -166,9 +213,9 @@ pub async fn export_parties(
 }
 
 #[utoipa::path(post, path = "/api/parties/import", tag = "parties", security(("bearer_auth" = [])),
-    request_body(content = String, content_type = "text/plain", description = "A vCard or CSV file in UTF-8, at most 32 MiB"),
+    request_body(content = String, content_type = "text/plain", description = "A vCard or CSV file, or the contacts of a Telegram export, in UTF-8, at most 32 MiB"),
     responses((status = 200, description = "What was added; nothing already recorded is changed", body = ImportOutcome),
-              (status = 400, description = "Not a vCard or CSV file with names")))]
+              (status = 400, description = "Not an address book with names, or the export of a password manager (PASSWORD_FILE_REFUSED)")))]
 pub async fn import_parties(
     State(state): State<Arc<AppState>>,
     auth: AuthUser,
@@ -194,7 +241,7 @@ pub async fn decide_party_facts(
     params(("fact_id" = Uuid, Path, description = "Fact ID")),
     request_body(content = FactInput, description = "The members to change; null clears one"),
     responses((status = 200, description = "Fact changed, and accepted if it was a proposal", body = PartyRecord),
-              (status = 400, description = "Invalid fact"),
+              (status = 400, description = "Invalid fact, or one that holds a password or other secret (SECRET_REFUSED)"),
               (status = 404, description = "Fact not found")))]
 pub async fn update_party_fact(
     State(state): State<Arc<AppState>>,
@@ -320,7 +367,7 @@ pub async fn list_party_documents(
 #[utoipa::path(post, path = "/api/parties/{id}/facts", tag = "parties", security(("bearer_auth" = [])),
     params(("id" = Uuid, Path, description = "Record ID")), request_body = FactInput,
     responses((status = 201, description = "Fact added", body = PartyRecord),
-              (status = 400, description = "Invalid fact"),
+              (status = 400, description = "Invalid fact, or one that holds a password or other secret (SECRET_REFUSED)"),
               (status = 404, description = "Record not found"),
               (status = 409, description = "The record already says this, or the field holds one value and has it")))]
 pub async fn add_party_fact(

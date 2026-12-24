@@ -1,5 +1,9 @@
 //! Address books: vCard files from phones and mail programs, and CSV files from spreadsheets,
-//! Google Contacts and Outlook.
+//! Google Contacts, Outlook, LinkedIn and Telegram.
+
+mod accounts;
+
+pub use accounts::{is_password_file, read_telegram};
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -7,6 +11,7 @@ use super::catalogue::{self, FieldShape, PartyKind};
 use super::dates;
 use crate::db::parties::StoredFact;
 use crate::models::parties::{FactInput, PartyRef};
+use crate::models::party_accounts::AccountDetails;
 
 /// One entry of an address book.
 #[derive(Debug)]
@@ -45,9 +50,13 @@ pub fn read_vcards(text: &str) -> Vec<Entry> {
 }
 
 struct Property {
+    /// What joins it to other lines: "item1" of "item1.TEL".
+    group: String,
     name: String,
     /// Upper-cased parameters: "TYPE=WORK", "CELL".
     params: String,
+    /// The same as they are written.
+    written: String,
     raw: String,
 }
 
@@ -60,19 +69,41 @@ impl Property {
         })?;
         let (head, raw) = (&line[..colon], &line[colon + 1..]);
         let (name, params) = head.split_once(';').unwrap_or((head, ""));
-        // Apple writes "item1.TEL".
-        let name = name.rsplit('.').next().unwrap_or(name);
-        let params = params.to_uppercase();
+        let (group, name) = name.rsplit_once('.').unwrap_or(("", name));
+        let (written, params) = (params.to_string(), params.to_uppercase());
         let raw = if params.contains("QUOTED-PRINTABLE") {
             quoted_printable(raw)
         } else {
             raw.to_string()
         };
         Some(Self {
+            group: group.to_string(),
             name: name.to_uppercase(),
             params,
+            written,
             raw,
         })
+    }
+
+    /// The values of a parameter, which may be quoted, separated by commas, or given twice.
+    fn values_of(&self, name: &str) -> Vec<String> {
+        let mut quoted = false;
+        let parts = self.written.split(|c| {
+            quoted ^= c == '"';
+            c == ';' && !quoted
+        });
+        let values = parts.filter_map(|part| {
+            let (key, value) = part.split_once('=')?;
+            key.trim().eq_ignore_ascii_case(name).then_some(value)
+        });
+        values
+            .flat_map(|value| match value.strip_prefix('"') {
+                Some(whole) => vec![whole.trim_end_matches('"')],
+                None => value.split(',').collect(),
+            })
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+            .collect()
     }
 
     fn text(&self) -> String {
@@ -173,7 +204,16 @@ fn entry(card: &[Property]) -> Option<Entry> {
 
     let person = kind == PartyKind::Person;
     let mut facts = Vec::new();
+    let mut found_accounts = Vec::new();
     for p in card {
+        let label = card
+            .iter()
+            .find(|l| l.name == "X-ABLABEL" && !l.group.is_empty() && l.group == p.group);
+        let label = label.map(Property::text);
+        if let Some(account) = accounts::from_vcard(p, label.as_deref()) {
+            found_accounts.push(account);
+            continue;
+        }
         let is = |word: &str| p.params.contains(word);
         let value = p.text();
         let field = match p.name.as_str() {
@@ -190,8 +230,6 @@ fn entry(card: &[Property]) -> Option<Entry> {
             "GENDER" if person => "gender",
             "TITLE" | "ROLE" if person => "employment.title",
             "ORG" if person => "employment.org",
-            "IMPP" | "X-ZALO" | "X-SKYPE" if person => "messaging",
-            "X-SOCIALPROFILE" => "social_profile",
             "ADR" if person && is("WORK") => "address.work",
             "ADR" if person => "address.current",
             "ADR" => "address.head_office",
@@ -218,6 +256,7 @@ fn entry(card: &[Property]) -> Option<Entry> {
         }
         facts.push(read);
     }
+    facts.extend(accounts::once_each(found_accounts));
     Some(Entry { kind, name, facts })
 }
 
@@ -248,7 +287,7 @@ fn gender(value: &str) -> &str {
 /// program writes, by field labels, and by those of Google Contacts and Outlook; the error names
 /// what is missing.
 pub fn read_csv(text: &str) -> Result<Vec<Entry>, String> {
-    let text = text.trim_start_matches('\u{feff}');
+    let text = below_preamble(text.trim_start_matches('\u{feff}'));
     let header = text.lines().next().unwrap_or_default();
     let count = |c: char| header.matches(c).count();
     let delimiter = [b',', b';', b'\t']
@@ -285,6 +324,15 @@ pub fn read_csv(text: &str) -> Result<Vec<Entry>, String> {
     Ok(entries)
 }
 
+/// LinkedIn writes a remark and a blank line above the header.
+fn below_preamble(text: &str) -> &str {
+    if !text.starts_with("Notes:") {
+        return text;
+    }
+    text.find("\nFirst Name,")
+        .map_or(text, |at| &text[at + 1..])
+}
+
 fn csv_entry(headers: &[String], cells: &BTreeMap<&str, &str>) -> Option<Entry> {
     let any = |names: &[&str]| names.iter().find_map(|n| cells.get(n).copied());
     let joined = [
@@ -319,17 +367,37 @@ fn csv_entry(headers: &[String], cells: &BTreeMap<&str, &str>) -> Option<Entry> 
     };
     let name = person.or_else(|| company.map(str::to_string))?;
     let columns: BTreeSet<&str> = cells.keys().map(|header| main_column(header)).collect();
-    let facts = columns
-        .into_iter()
-        .filter_map(|header| Some(column_facts(&column_field(kind, header)?, header, cells)))
-        .flatten()
-        .collect();
+    let mut facts = Vec::new();
+    let mut unknown = BTreeMap::new();
+    for header in columns {
+        match column_field(kind, header) {
+            Some(field) => facts.extend(column_facts(&field, header, cells)),
+            None => unknown.extend(cells.get_key_value(header)),
+        }
+    }
+    facts.extend(accounts::from_columns(&unknown));
     Some(Entry { kind, name, facts })
 }
 
 /// What a fact says besides its value, each in a column of its own next to the field's:
-/// "employment.org (start)".
-const DETAILS: [&str; 6] = ["start", "end", "place", "number", "issuer", "note"];
+/// "employment.org (start)", "messaging (service)".
+const DETAILS: [&str; 15] = [
+    "start",
+    "end",
+    "place",
+    "number",
+    "issuer",
+    "note",
+    "service",
+    "holder",
+    "display_name",
+    "link",
+    "state",
+    "two_factor",
+    "recovery_hint",
+    "vault_ref",
+    "after_death",
+];
 
 fn detail_column(field: &str, detail: &str) -> String {
     format!("{field} ({detail})")
@@ -358,12 +426,17 @@ fn column_facts(field: &str, header: &str, cells: &BTreeMap<&str, &str>) -> Vec<
     (0..count.unwrap_or_default())
         .filter_map(|i| {
             let nth = |cells: &Vec<Option<String>>| cells.get(i).cloned().flatten();
-            let [start, end, place, number, issuer, note] = details.each_ref().map(nth);
+            let [start, end, place, number, issuer, note, service, more @ ..] =
+                details.each_ref().map(nth);
+            let (details, note) = account_details(more, note);
             // The column shows the date, number or note of a fact that has no value.
             let shown = nth(&values);
             let value = shown.filter(|v| ![&start, &number, &note].contains(&&Some(v.clone())));
-            let said = [&value, &start, &end, &place, &number, &issuer, &note];
-            said.iter().any(|v| v.is_some()).then(|| FactInput {
+            let said = [
+                &value, &start, &end, &place, &number, &issuer, &note, &service,
+            ];
+            let says = said.iter().any(|v| v.is_some()) || details.is_some();
+            says.then(|| FactInput {
                 field: field.into(),
                 value,
                 start,
@@ -372,10 +445,49 @@ fn column_facts(field: &str, header: &str, cells: &BTreeMap<&str, &str>) -> Vec<
                 number,
                 issuer,
                 note,
+                service,
+                details,
                 ..FactInput::default()
             })
         })
         .collect()
+}
+
+/// The details of an account from the last columns of [`DETAILS`]. What is not one of the known
+/// states or kinds goes into the note.
+fn account_details(
+    [holder, display_name, link, state, two_factor, recovery_hint, vault_ref, after_death]: [Option<String>;
+        8],
+    note: Option<String>,
+) -> (Option<AccountDetails>, Option<String>) {
+    fn known<T: serde::de::DeserializeOwned>(
+        name: &str,
+        said: Option<String>,
+        notes: &mut Vec<String>,
+    ) -> Option<T> {
+        let said = said?;
+        let known = serde_json::from_value(said.to_lowercase().into()).ok();
+        if known.is_none() {
+            notes.push(format!("{name}: {said}"));
+        }
+        known
+    }
+    let mut notes: Vec<String> = note.into_iter().collect();
+    let details = AccountDetails {
+        display_name,
+        holder,
+        link,
+        state: known("state", state, &mut notes),
+        two_factor: known("two_factor", two_factor, &mut notes),
+        recovery_hint,
+        vault_ref,
+        after_death: known("after_death", after_death, &mut notes),
+    };
+    let note = Some(notes.join("; ")).filter(|n| !n.is_empty());
+    (
+        Some(details).filter(|d| *d != AccountDetails::default()),
+        note,
+    )
 }
 
 fn column_field(kind: PartyKind, header: &str) -> Option<String> {
@@ -394,6 +506,8 @@ fn column_field(kind: PartyKind, header: &str) -> Option<String> {
         h if h.starts_with("phone ") && h.ends_with("value") => "phone",
         h if h.starts_with("e-mail ") && h.ends_with("value") => "email",
         h if h.starts_with("website ") && h.ends_with("value") => "website",
+        "email address" => "email",
+        "position" if person => "employment.title",
         h if h.starts_with("address ") && h.ends_with("formatted") => {
             return Some(
                 if person {
@@ -438,8 +552,9 @@ pub struct Exported<'a> {
 
 /// What a fact says, in one line.
 fn shown(f: &StoredFact) -> String {
-    f.related_name
-        .clone()
+    // The other party of an account only looks after it.
+    let related = f.related_name.clone().filter(|_| f.details.is_none());
+    related
         .or_else(|| Some(f.value.clone()).filter(|v| !v.is_empty()))
         .or_else(|| f.start_text.clone())
         .or_else(|| f.number.clone())
@@ -496,7 +611,12 @@ pub fn write_vcards(records: &[Exported]) -> String {
                     Some(day) => format!("DEATHDATE:{day}"),
                     None => format!("DEATHDATE;VALUE=text:{}", escape(&value)),
                 },
-                _ => continue,
+                _ => {
+                    accounts::to_vcard(party.kind, f)
+                        .into_iter()
+                        .for_each(&mut line);
+                    continue;
+                }
             };
             line(property);
         }
@@ -537,7 +657,7 @@ pub fn write_csv(records: &[Exported]) -> Result<String, String> {
     }
     let has = |key: &str, detail| {
         let mut facts = records.iter().flat_map(|r| r.facts);
-        facts.any(|f| f.field == key && detail_of(f, detail).is_some_and(|d| *d != shown(f)))
+        facts.any(|f| f.field == key && detail_of(f, detail).is_some_and(|d| d != shown(f)))
     };
     let columns: Vec<(&str, Option<&str>)> = order
         .into_iter()
@@ -560,7 +680,7 @@ pub fn write_csv(records: &[Exported]) -> Result<String, String> {
             let facts = facts.iter().filter(|f| f.field == *key);
             let cells: Vec<String> = facts
                 .map(|f| match (detail, &f.label) {
-                    (Some(detail), _) => detail_of(f, detail).cloned().unwrap_or_default(),
+                    (Some(detail), _) => detail_of(f, detail).unwrap_or_default(),
                     (None, Some(label)) => format!("{label}: {}", shown(f)),
                     (None, None) => shown(f),
                 })
@@ -578,15 +698,21 @@ pub fn write_csv(records: &[Exported]) -> Result<String, String> {
     String::from_utf8(bytes).map_err(|e| e.to_string())
 }
 
-fn detail_of<'f>(f: &'f StoredFact, detail: &str) -> Option<&'f String> {
-    match detail {
-        "start" => f.start_text.as_ref(),
-        "end" => f.end_text.as_ref(),
-        "place" => f.place.as_ref(),
-        "number" => f.number.as_ref(),
-        "issuer" => f.issuer.as_ref(),
-        _ => f.note.as_ref(),
-    }
+fn detail_of(f: &StoredFact, detail: &str) -> Option<String> {
+    let own = match detail {
+        "start" => &f.start_text,
+        "end" => &f.end_text,
+        "place" => &f.place,
+        "number" => &f.number,
+        "issuer" => &f.issuer,
+        "note" => &f.note,
+        "service" => &f.service,
+        _ => {
+            let details = serde_json::to_value(&f.details.as_ref()?.0).ok()?;
+            return details.get(detail)?.as_str().map(Into::into);
+        }
+    };
+    own.clone()
 }
 
 /// Spreadsheets run a cell starting with one of these as a formula. Phone numbers keep their "+".
@@ -786,6 +912,8 @@ mod tests {
             document_id: None,
             document_name: None,
             quote: None,
+            service: f.service,
+            details: f.details.map(sqlx::types::Json),
             origin: "user".into(),
             status: "accepted".into(),
             created_at: now,

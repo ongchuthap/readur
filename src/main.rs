@@ -399,6 +399,12 @@ async fn main() -> anyhow::Result<()> {
     // Seed admin user
     seed::seed_admin_user(&background_db, &config.upload_path).await?;
 
+    match background_db.read_recorded_accounts().await {
+        Ok(0) => {}
+        Ok(count) => info!("Read the service of {count} recorded accounts"),
+        Err(e) => warn!("Failed to read the service of recorded accounts: {e:#}"),
+    }
+
     // Reset any running WebDAV syncs from previous server instance using background DB
     match background_db.reset_running_webdav_syncs().await {
         Ok(count) => {

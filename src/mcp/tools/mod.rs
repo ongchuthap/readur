@@ -1,6 +1,7 @@
 //! MCP tools, one module per area. Each module contributes a named
 //! `#[tool_router]` that `ReadurMcp::new` combines.
 
+pub mod accounts;
 pub mod documents;
 pub mod groups;
 pub mod knowledge;

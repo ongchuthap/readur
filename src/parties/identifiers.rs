@@ -23,7 +23,7 @@ pub fn normalize(field: &Field, value: &str) -> Option<String> {
             .collect()
     };
     match (field.shape, field.key.as_str()) {
-        (FieldShape::Id, _) => Some(alphanumeric(value)),
+        (FieldShape::Id, _) | (_, "bank_account") => Some(alphanumeric(value)),
         (_, "phone" | "fax") => Some(phone(value)),
         (_, "email") => Some(value.trim().to_lowercase()),
         _ => None,

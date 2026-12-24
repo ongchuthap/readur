@@ -16,6 +16,7 @@ use crate::models::parties::FactInput;
 use crate::parties::catalogue::{self, FieldShape, PartyKind};
 use crate::parties::facts::{NewFact, Proposal};
 use crate::parties::identifiers::is_tax_code;
+use crate::parties::secrets;
 
 /// Names asked about, and statements kept, per document.
 const MAX_NAMES: usize = 12;
@@ -28,7 +29,9 @@ Each fact holds:
 - name: who it is about, copied from the list.
 - field: one of the field keys given for that kind.
 - value: the fact itself. For a [relation] field, the full name of the other person or organisation. \
-For a [date] field, the date. For an [id] field, the number copied exactly.
+For a [date] field, the date. For an [id] field, the number copied exactly. For an [account] field, \
+the number, user name, email or link copied exactly, with the bank or service as issuer; never a \
+password, PIN or code.
 - start: when it happened, began or was issued, as written, day first, such as 12/3/1948 or 1948; or \"\".
 - end: when it ended or expires, or \"\".
 - place, number (of the decision or certificate), issuer, note: when stated, or \"\". For a [relation], \
@@ -107,6 +110,7 @@ pub fn prompt(text: &str, subjects: &[(PartyKind, &str)]) -> Prompt {
                     FieldShape::Date => " [date]",
                     FieldShape::Id => " [id]",
                     FieldShape::Relation => " [relation]",
+                    FieldShape::Account => " [account]",
                     _ => "",
                 };
                 format!("{}{shape}: {}", f.key, f.en)
@@ -198,7 +202,7 @@ fn check(kind: PartyKind, s: Statement, text: &str) -> Option<NewFact> {
         },
     )
     .ok()?;
-    if field.shape == FieldShape::Id {
+    if matches!(field.shape, FieldShape::Id | FieldShape::Account) {
         let number = letters(&fact.value);
         // The quote may be about the number without holding it; the text must.
         if number.is_empty() || !text.contains(&number) {
@@ -208,14 +212,13 @@ fn check(kind: PartyKind, s: Statement, text: &str) -> Option<NewFact> {
             return None;
         }
     }
-    fact.quote = Some(
-        s.quote
-            .replace('\0', "")
-            .trim()
-            .chars()
-            .take(MAX_QUOTE_CHARS)
-            .collect(),
-    );
+    // A letter that opens an account may give its first password in the same line.
+    fact.quote = Some(s.quote)
+        .filter(|q| secrets::find(q).is_none())
+        .map(|q| {
+            let quote = q.replace('\0', "");
+            quote.trim().chars().take(MAX_QUOTE_CHARS).collect()
+        });
     Some(fact)
 }
 
@@ -265,6 +268,40 @@ mod tests {
                 ("birth.date".into(), String::new(), Some("12/3/1948".into())),
                 ("id.national".into(), "001048000123".into(), None),
                 ("rel.father".into(), "Nguyễn Văn Bình".into(), None),
+            ]
+        );
+    }
+
+    #[test]
+    fn accounts_keep_their_service_and_no_password() {
+        let text = "Bên A: Nguyễn Văn An\nSố tài khoản: 0011000012345 tại Vietcombank\n\
+                    Zalo: 0900 000 001\nTên đăng nhập: an85, mật khẩu: Abc@12345";
+        let subjects = [(PartyKind::Person, "Nguyễn Văn An")];
+        let says = |field: &str, value: &str, issuer: &str, quote: &str| json!({ "name": "Nguyễn Văn An", "field": field, "value": value, "issuer": issuer, "quote": quote });
+        let answer = json!({ "facts": [
+            says("bank_account", "0011000012345", "Vietcombank", "Số tài khoản: 0011000012345 tại Vietcombank"),
+            says("messaging", "0900 000 001", "Zalo", "Zalo: 0900 000 001"),
+            says("messaging", "0900 000 002", "Zalo", "Zalo: 0900 000 001"),
+            says("account", "an85", "", "Tên đăng nhập: an85, mật khẩu: Abc@12345"),
+            says("account", "an85, mật khẩu: Abc@12345", "", "Tên đăng nhập: an85, mật khẩu: Abc@12345"),
+        ] });
+        let read = read_answer(&answer, text, &subjects).unwrap();
+        let told: Vec<_> = read
+            .iter()
+            .map(|p| {
+                (
+                    &*p.fact.value,
+                    p.fact.service.as_deref(),
+                    p.fact.quote.is_some(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            told,
+            [
+                ("0011000012345", Some("vietcombank"), true),
+                ("0900 000 001", Some("zalo"), true),
+                ("an85", None, false),
             ]
         );
     }

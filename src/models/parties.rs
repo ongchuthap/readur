@@ -7,6 +7,7 @@ use ts_rs::TS;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
+use super::party_accounts::{AccountDetails, AccountLogin, Login};
 use crate::parties::catalogue::{FieldLabel, PartyKind};
 
 /// Enough of a record to name it and open it.
@@ -59,9 +60,10 @@ pub struct FactInput {
     /// Name of a custom field ("record.custom" only).
     pub label: Option<String>,
     /// The value itself: text, a number, an address, a date as written. For a relation, the
-    /// position or capacity.
+    /// position or capacity. For an account, its number or user name, a link to it, or the text of
+    /// a payment code.
     pub value: Option<String>,
-    /// The other person or organisation of a relation.
+    /// The other person or organisation of a relation; who looks after an account.
     pub related_party_id: Option<Uuid>,
     /// When it began, happened or was issued, as precisely as known: "12/3/1948", "3/1948",
     /// "khoảng 1948", "29/1/2021 âm lịch".
@@ -76,6 +78,14 @@ pub struct FactInput {
     pub note: Option<String>,
     /// The document that says so.
     pub document_id: Option<Uuid>,
+    /// Accounts only: the service, by its key or a name. It decides the field the account goes in.
+    /// Read from the value when absent.
+    pub service: Option<String>,
+    /// Accounts only.
+    pub details: Option<AccountDetails>,
+    /// Accounts only: the recorded phone numbers and emails it is opened with. They replace those
+    /// it had.
+    pub logins: Option<Vec<Login>>,
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema, TS)]
@@ -109,14 +119,23 @@ pub struct PartyFact {
     pub document: Option<FactDocument>,
     /// The document's own words.
     pub quote: Option<String>,
+    /// Accounts only: key of the service.
+    pub service: Option<String>,
+    /// Accounts only: the value without a link or words around it.
+    pub identifier: Option<String>,
+    /// Accounts only: a web address that opens the account.
+    pub url: Option<String>,
+    pub details: Option<AccountDetails>,
+    /// The phone numbers and emails the account is opened with.
+    pub logins: Vec<AccountLogin>,
     /// user, ai or import
     pub origin: String,
     /// accepted, proposed or rejected
     pub status: String,
     /// The value is secret and only its last characters are shown; ask with `reveal=true`.
     pub masked: bool,
-    /// Something about the value that does not add up: id_length, id_birth_year, id_sex or
-    /// tax_code (the check digit is wrong).
+    /// Something about the value that does not add up: id_length, id_birth_year, id_sex,
+    /// tax_code (the check digit is wrong) or account_format (not what the service gives out).
     pub warning: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -161,6 +180,8 @@ pub struct PartyRecord {
     pub facts: Vec<PartyFact>,
     /// Relations recorded on other parties that point here.
     pub incoming: Vec<IncomingRelation>,
+    /// How many more there are that the other party keeps hidden; `reveal=true` shows them.
+    pub hidden_incoming: u32,
     /// Records merged into this one, which can be separated again.
     pub merged: Vec<PartyRef>,
     #[ts(type = "number")]
@@ -235,6 +256,9 @@ pub struct DocumentParty {
 #[ts(export)]
 pub struct DocumentParties {
     pub parties: Vec<DocumentParty>,
+    /// Records it mentions something of that is not theirs alone: a phone number without the name,
+    /// an account two people share, a customer number of a home.
+    pub suggested: Vec<DocumentParty>,
     pub unsettled: Vec<Mention>,
 }
 
@@ -271,10 +295,6 @@ pub struct DuplicatePair {
     pub second: PartyRef,
     /// The name, phone, email or number they share.
     pub reason: String,
-    /// The reason is an identifying number or an account.
-    #[serde(skip)]
-    #[ts(skip)]
-    pub is_number: bool,
 }
 
 /// Everything waiting for a decision.

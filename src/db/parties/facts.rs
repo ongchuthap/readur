@@ -2,12 +2,13 @@
 
 use anyhow::Result;
 use chrono::{DateTime, NaiveDate, Utc};
-use sqlx::{FromRow, Postgres, Transaction};
+use sqlx::{types::Json, FromRow, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::super::Database;
-use super::{kind, MEMBERS};
+use super::{accounts, kind, MEMBERS};
 use crate::models::parties::PartyRef;
+use crate::models::party_accounts::AccountDetails;
 use crate::parties::catalogue::PartyKind;
 use crate::parties::dates::{self, Span};
 use crate::parties::facts::{NewFact, Origin, Proposal};
@@ -39,6 +40,8 @@ pub struct StoredFact {
     pub document_id: Option<Uuid>,
     pub document_name: Option<String>,
     pub quote: Option<String>,
+    pub service: Option<String>,
+    pub details: Option<Json<AccountDetails>>,
     pub origin: String,
     pub status: String,
     pub created_at: DateTime<Utc>,
@@ -64,11 +67,11 @@ impl StoredFact {
 }
 
 /// Facts `f` of records `p`, both read through the record they were merged into.
-const SELECT: &str = "SELECT f.id, p.id AS party_id, p.kind AS party_kind, p.name AS party_name, f.field,
+pub(super) const SELECT: &str = "SELECT f.id, p.id AS party_id, p.kind AS party_kind, p.name AS party_name, f.field,
         f.label, f.value, f.norm, r.id AS related_id, r.kind AS related_kind, r.name AS related_name,
         f.start_text, f.start_min, f.start_max, f.end_text, f.end_min, f.end_max, f.place, f.number,
-        f.issuer, f.note, f.document_id, d.original_filename AS document_name, f.quote, f.origin,
-        f.status, f.created_at, f.updated_at
+        f.issuer, f.note, f.document_id, d.original_filename AS document_name, f.quote,
+        f.service, f.details, f.origin, f.status, f.created_at, f.updated_at
      FROM party_facts f
      JOIN parties own ON own.id = f.party_id
      JOIN parties p ON p.id = COALESCE(own.merged_into, own.id)
@@ -79,19 +82,23 @@ const SELECT: &str = "SELECT f.id, p.id AS party_id, p.kind AS party_kind, p.nam
 
 const INSERT: &str = "INSERT INTO party_facts (user_id, party_id, subject_kind, subject_name, subject_norm,
         field, label, value, norm, related_party_id, start_text, start_min, start_max, end_text, end_min,
-        end_max, place, number, issuer, note, document_id, quote, origin, status)
+        end_max, place, number, issuer, note, document_id, quote, origin, status, service, details)
      SELECT $1, $2, $3, $4, LOWER(unaccent($4)), $5, $6, $7, COALESCE($8, LOWER(unaccent($7))), $9,
-        $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23";
+        $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25";
 
 /// The record already says this, or once rejected it. Statements without a value (an event known
-/// only by its day) are told apart by their day, a vaguer one adding nothing; a relation is also known by the other's name.
+/// only by its day) are told apart by their day, a vaguer one adding nothing; a relation is also
+/// known by the other's name. An account is the same number or name at the same service, whoever
+/// looks after it.
 const UNLESS_KNOWN: &str = " WHERE NOT EXISTS (
         SELECT 1 FROM party_facts k WHERE k.user_id = $1 AND k.field = $5
           AND k.party_id IN (SELECT m.id FROM parties m WHERE m.id = $2 OR m.merged_into = $2)
-          AND ((k.norm = COALESCE($8, LOWER(unaccent($7))) AND ($9 IS NULL OR k.related_party_id = $9)
+          AND ($24::text IS NULL OR k.service = $24)
+          AND ((k.norm = COALESCE($8, LOWER(unaccent($7)))
+                AND ($9 IS NULL OR $25::jsonb IS NOT NULL OR k.related_party_id = $9)
                 AND (k.norm <> '' OR k.start_min IS NOT DISTINCT FROM $11
                      OR (k.start_min >= $11 AND k.start_max <= $12)))
-               OR ($9 IS NULL AND $7 <> '' AND k.related_party_id IN (
+               OR ($9 IS NULL AND $25::jsonb IS NULL AND $7 <> '' AND k.related_party_id IN (
                        SELECT n.party_id FROM party_known_names n
                        WHERE n.user_id = $1 AND n.norm = LOWER(unaccent($7))))))";
 
@@ -119,7 +126,7 @@ async fn run_insert(
         Subject::Party(id) => (Some(id), None),
         Subject::Name(kind, name) => (None, Some((kind, name))),
     };
-    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+    let id: Option<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .bind(user_id)
         .bind(party_id)
         .bind(name.map(|n| n.0.as_str()))
@@ -147,8 +154,14 @@ async fn run_insert(
         } else {
             "accepted"
         })
+        .bind(&fact.service)
+        .bind(fact.details.as_ref().map(Json))
         .fetch_optional(&mut **tx)
-        .await?)
+        .await?;
+    if let Some(id) = id {
+        accounts::set_logins(tx, id, &fact.logins).await?;
+    }
+    Ok(id)
 }
 
 pub(super) async fn insert(
@@ -291,11 +304,13 @@ impl Database {
     pub async fn update_party_fact(&self, user_id: Uuid, id: Uuid, fact: &NewFact) -> Result<bool> {
         let span = |text: &Option<String>| text.as_deref().map(dates::span).unwrap_or_default();
         let (start, end) = (span(&fact.start), span(&fact.end));
+        let mut tx = self.pool.begin().await?;
         let updated = sqlx::query(
             "UPDATE party_facts SET field = $3, label = $4, value = $5,
                  norm = COALESCE($6, LOWER(unaccent($5))), related_party_id = $7, start_text = $8,
                  start_min = $9, start_max = $10, end_text = $11, end_min = $12, end_max = $13,
                  place = $14, number = $15, issuer = $16, note = $17, document_id = $18,
+                 service = $19, details = $20,
                  status = 'accepted', updated_at = NOW()
              WHERE id = $1 AND user_id = $2 AND party_id IS NOT NULL",
         )
@@ -317,9 +332,16 @@ impl Database {
         .bind(&fact.issuer)
         .bind(&fact.note)
         .bind(fact.document_id)
-        .execute(&self.pool)
+        .bind(&fact.service)
+        .bind(fact.details.as_ref().map(Json))
+        .execute(&mut *tx)
         .await?;
-        Ok(updated.rows_affected() > 0)
+        if updated.rows_affected() == 0 {
+            return Ok(false);
+        }
+        accounts::set_logins(&mut tx, id, &fact.logins).await?;
+        tx.commit().await?;
+        Ok(true)
     }
 
     pub async fn delete_party_fact(&self, user_id: Uuid, id: Uuid) -> Result<bool> {

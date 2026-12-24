@@ -8,6 +8,7 @@ pub mod knowledge;
 pub mod label;
 pub mod ocr;
 pub mod parties;
+pub mod party_accounts;
 pub mod photos;
 pub mod queue;
 pub mod responses;

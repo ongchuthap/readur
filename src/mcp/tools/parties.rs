@@ -10,12 +10,15 @@ use rmcp::{
 use serde::Deserialize;
 use uuid::Uuid;
 
-use super::knowledge::failure;
+use super::{accounts::account_parts, knowledge::failure};
 use crate::{
     mcp::{format, ReadurMcp},
-    models::parties::{
-        DocumentParties, FactInput, MentionAction, PartyFact, PartyListQuery, PartyRecord,
-        PartyRef, PartyReview, SettleMention,
+    models::{
+        parties::{
+            DocumentParties, FactInput, MentionAction, PartyFact, PartyListQuery, PartyRecord,
+            PartyRef, PartyReview, SettleMention,
+        },
+        party_accounts::{AccountDetails, Login},
     },
     parties::catalogue::{self, PartyKind},
     services::parties as service,
@@ -78,10 +81,11 @@ pub struct AddFactParams {
     pub field: String,
     /// Name of a custom field ("record.custom" only).
     pub label: Option<String>,
-    /// The value: text, number or address. For a relation, the position or capacity. Leave out
-    /// for a date field and use start.
+    /// The value: text, number or address. For a relation, the position or capacity. For an
+    /// account, its number or user name, a link to it, or the text of a payment code. Leave out for
+    /// a date field and use start.
     pub value: Option<String>,
-    /// ID of the other person or organisation, for a relation.
+    /// ID of the other person or organisation of a relation, or of who looks after an account.
     pub related_party_id: Option<Uuid>,
     /// When it began, happened or was issued, as precisely as known, day first: "12/3/1948",
     /// "3/1948", "khoảng 1948", "29/1/2021 âm lịch".
@@ -96,6 +100,13 @@ pub struct AddFactParams {
     pub note: Option<String>,
     /// ID of the document that says so. Give it whenever there is one.
     pub document_id: Option<Uuid>,
+    /// Accounts only: the service, by a key from find_account_services or a name. Read from the
+    /// value when left out.
+    pub service: Option<String>,
+    /// Accounts only: more about it. Never a password, PIN, code or key.
+    pub details: Option<AccountDetails>,
+    /// Accounts only: the phone and email facts it is opened with.
+    pub logins: Option<Vec<Login>>,
 }
 
 impl From<AddFactParams> for FactInput {
@@ -112,6 +123,9 @@ impl From<AddFactParams> for FactInput {
             issuer: f.issuer,
             note: f.note,
             document_id: f.document_id,
+            service: f.service,
+            details: f.details,
+            logins: f.logins,
         }
     }
 }
@@ -210,13 +224,14 @@ fn named(p: &PartyRef) -> String {
     format!("{} (ID: {})", p.name, p.id)
 }
 
-fn describe_fact(f: &PartyFact) -> String {
+pub(super) fn describe_fact(f: &PartyFact) -> String {
     let field =
         catalogue::field(f.party.kind, &f.field).map_or(f.field.as_str(), |x| x.en.as_str());
     let mut out = f.label.clone().unwrap_or_else(|| field.to_string());
     let mut parts = Vec::new();
     parts.extend(f.related.as_ref().map(named));
     parts.extend(Some(f.value.clone()).filter(|v| !v.is_empty()));
+    parts.extend(account_parts(f));
     let span = [("", &f.start), ("until ", &f.end)];
     parts.extend(
         span.iter()
@@ -265,11 +280,14 @@ fn describe(r: &PartyRecord) -> String {
             out.push_str(&format!("\n- {}", describe_fact(f)));
         }
     }
-    if !r.incoming.is_empty() {
+    if !r.incoming.is_empty() || r.hidden_incoming > 0 {
         out.push_str("\n\nRecorded on others:");
     }
     for i in &r.incoming {
         out.push_str(&format!("\n- {}: {}", i.label.en, named(&i.party)));
+    }
+    if r.hidden_incoming > 0 {
+        out.push_str(&format!("\n- {} more are hidden", r.hidden_incoming));
     }
     for m in &r.merged {
         out.push_str(&format!("\nIncludes the merged record {}", named(m)));
@@ -289,6 +307,13 @@ fn describe_document(d: &DocumentParties) -> String {
             "\n- {}, {}: {roles}",
             named(&p.party),
             p.party.kind.as_str()
+        ));
+    }
+    for p in &d.suggested {
+        let reason = p.reason.as_deref().unwrap_or_default();
+        out.push_str(&format!(
+            "\nPerhaps {}: it mentions {reason}",
+            named(&p.party)
         ));
     }
     if !d.unsettled.is_empty() {

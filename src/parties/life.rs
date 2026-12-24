@@ -137,15 +137,18 @@ fn yearly(field: &str, deceased: bool) -> Option<DateKind> {
     }
 }
 
-/// A phone number or address that ends is merely replaced; papers, cards, policies and contracts
-/// run out.
+/// A phone number, address or profile that ends is merely replaced; papers, cards, policies and
+/// contracts run out.
 fn can_expire(fact: &StoredFact) -> bool {
     use super::catalogue::PartyKind::{Organization, Person};
     [Person, Organization]
         .into_iter()
         .filter(|k| k.as_str() == fact.party_kind)
         .filter_map(|k| catalogue::field(k, &fact.field))
-        .any(|f| f.shape != FieldShape::Contact)
+        .any(|f| {
+            f.shape != FieldShape::Contact
+                && !matches!(f.key.as_str(), "messaging" | "social_profile")
+        })
 }
 
 /// The next anniversary of the day a fact starts, and which one it is when the year is known.
@@ -207,6 +210,8 @@ mod tests {
             document_id: None,
             document_name: None,
             quote: None,
+            service: None,
+            details: None,
             origin: "user".into(),
             status: "accepted".into(),
             created_at: Utc::now(),

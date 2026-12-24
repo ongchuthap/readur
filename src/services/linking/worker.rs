@@ -4,6 +4,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use anyhow::Context;
 use tracing::{error, info, warn};
 
 use crate::db::linking::Batch;
@@ -24,17 +25,23 @@ pub async fn run(db: Database) {
         Err(e) => error!("Reading of names: {e:#}"),
     }
     loop {
-        let pause = look(&db).await.unwrap_or_else(|e| {
+        let pause = turn(&db).await.unwrap_or_else(|e| {
             error!("Reading of names: {e:#}");
-            None
+            IDLE
         });
-        if pause.is_none() {
-            if let Err(e) = db.renew_networks().await {
-                error!("Who is linked with whom: {e:#}");
-            }
-        }
-        tokio::time::sleep(pause.unwrap_or(IDLE)).await;
+        tokio::time::sleep(pause).await;
     }
+}
+
+/// Reads what is due or, when nothing is, renews what the diagrams are drawn from.
+async fn turn(db: &Database) -> anyhow::Result<Duration> {
+    if let Some(pause) = look(db).await? {
+        return Ok(pause);
+    }
+    db.renew_networks()
+        .await
+        .context("Who is linked with whom")?;
+    Ok(IDLE)
 }
 
 /// Reads the documents that are due, a batch at most. Returns how long to rest before the next,

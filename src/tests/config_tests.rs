@@ -1,8 +1,14 @@
 use crate::config::Config;
 use std::env;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
-// Helper function to clear environment variables
-fn clear_db_env_vars() {
+static ENVIRONMENT: Mutex<()> = Mutex::new(());
+
+// Clears the variables of the database. They belong to the whole process, so a test keeps the
+// answer until it ends, and the others wait.
+#[must_use]
+fn clear_db_env_vars() -> MutexGuard<'static, ()> {
+    let alone = ENVIRONMENT.lock().unwrap_or_else(PoisonError::into_inner);
     env::remove_var("DATABASE_URL");
     env::remove_var("POSTGRES_HOST");
     env::remove_var("POSTGRES_PORT");
@@ -10,6 +16,7 @@ fn clear_db_env_vars() {
     env::remove_var("POSTGRES_USER");
     env::remove_var("POSTGRES_PASSWORD");
     env::remove_var("ENABLE_PER_USER_WATCH");
+    alone
 }
 
 // Helper function to set minimum required environment variables
@@ -22,7 +29,7 @@ fn set_minimum_env_vars() {
 
 #[test]
 fn test_database_url_takes_priority() {
-    clear_db_env_vars();
+    let _alone = clear_db_env_vars();
     set_minimum_env_vars();
 
     // Set both DATABASE_URL and individual vars
@@ -44,7 +51,7 @@ fn test_database_url_takes_priority() {
 
 #[test]
 fn test_individual_postgres_vars_used_when_database_url_not_set() {
-    clear_db_env_vars();
+    let _alone = clear_db_env_vars();
     set_minimum_env_vars();
 
     // Set only individual vars, no DATABASE_URL
@@ -65,7 +72,7 @@ fn test_individual_postgres_vars_used_when_database_url_not_set() {
 
 #[test]
 fn test_partial_individual_vars_with_defaults() {
-    clear_db_env_vars();
+    let _alone = clear_db_env_vars();
     set_minimum_env_vars();
 
     // Set only some individual vars
@@ -84,7 +91,7 @@ fn test_partial_individual_vars_with_defaults() {
 
 #[test]
 fn test_all_database_defaults_used() {
-    clear_db_env_vars();
+    let _alone = clear_db_env_vars();
     set_minimum_env_vars();
 
     // Don't set any database environment variables
@@ -100,7 +107,7 @@ fn test_all_database_defaults_used() {
 
 #[test]
 fn test_postgres_port_parsing() {
-    clear_db_env_vars();
+    let _alone = clear_db_env_vars();
     set_minimum_env_vars();
 
     // Test with custom port
@@ -114,7 +121,7 @@ fn test_postgres_port_parsing() {
 
 #[test]
 fn test_special_characters_in_password() {
-    clear_db_env_vars();
+    let _alone = clear_db_env_vars();
     set_minimum_env_vars();
 
     // Test with special characters in password
@@ -130,7 +137,7 @@ fn test_special_characters_in_password() {
 
 #[test]
 fn test_database_url_format_validation() {
-    clear_db_env_vars();
+    let _alone = clear_db_env_vars();
     set_minimum_env_vars();
 
     // Test with invalid DATABASE_URL format
@@ -147,7 +154,7 @@ fn test_database_url_format_validation() {
 
 #[test]
 fn test_postgres_url_accepts_postgres_prefix() {
-    clear_db_env_vars();
+    let _alone = clear_db_env_vars();
     set_minimum_env_vars();
 
     // Test with postgres:// prefix (common alternative to postgresql://)
@@ -161,7 +168,7 @@ fn test_postgres_url_accepts_postgres_prefix() {
 
 #[test]
 fn test_empty_individual_vars_use_defaults() {
-    clear_db_env_vars();
+    let _alone = clear_db_env_vars();
     set_minimum_env_vars();
 
     // Set empty strings for individual vars
@@ -179,7 +186,7 @@ fn test_empty_individual_vars_use_defaults() {
 
 #[test]
 fn test_database_url_with_special_db_names() {
-    clear_db_env_vars();
+    let _alone = clear_db_env_vars();
     set_minimum_env_vars();
 
     // Test with database name containing hyphens and underscores
@@ -193,7 +200,7 @@ fn test_database_url_with_special_db_names() {
 
 #[test]
 fn test_ipv6_host_format() {
-    clear_db_env_vars();
+    let _alone = clear_db_env_vars();
     set_minimum_env_vars();
 
     // Test with IPv6 address
@@ -208,7 +215,7 @@ fn test_ipv6_host_format() {
 
 #[test]
 fn test_server_address_configuration() {
-    clear_db_env_vars();
+    let _alone = clear_db_env_vars();
     set_minimum_env_vars();
 
     // Test that other config options still work alongside database config
@@ -223,7 +230,7 @@ fn test_server_address_configuration() {
 
 #[test]
 fn test_mixed_case_environment_variables() {
-    clear_db_env_vars();
+    let _alone = clear_db_env_vars();
     set_minimum_env_vars();
 
     // Environment variable names are case-sensitive on Unix-like systems
@@ -241,7 +248,7 @@ fn test_mixed_case_environment_variables() {
 
 #[test]
 fn test_enable_per_user_watch_defaults_to_false() {
-    clear_db_env_vars();
+    let _alone = clear_db_env_vars();
     set_minimum_env_vars();
 
     let config = Config::from_env().expect("Config should load successfully");
@@ -252,7 +259,7 @@ fn test_enable_per_user_watch_defaults_to_false() {
 
 #[test]
 fn test_enable_per_user_watch_set_to_true() {
-    clear_db_env_vars();
+    let _alone = clear_db_env_vars();
     set_minimum_env_vars();
 
     env::set_var("ENABLE_PER_USER_WATCH", "true");
@@ -265,7 +272,7 @@ fn test_enable_per_user_watch_set_to_true() {
 
 #[test]
 fn test_enable_per_user_watch_set_to_false() {
-    clear_db_env_vars();
+    let _alone = clear_db_env_vars();
     set_minimum_env_vars();
 
     env::set_var("ENABLE_PER_USER_WATCH", "false");

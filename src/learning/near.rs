@@ -94,6 +94,18 @@ fn number(plain: &str) -> String {
     }
 }
 
+/// The number a paper has of its own, as offices write it at the head: "125/QĐ-UBND".
+fn own_number(words: &[Word]) -> Option<&str> {
+    const HEAD: usize = 80;
+    let of_office = |w: &&Word| {
+        w.plain.split_once('/').is_some_and(|(digits, office)| {
+            digits.chars().all(char::is_numeric) && office.chars().any(char::is_alphabetic)
+        })
+    };
+    let found = words.iter().take(HEAD).find(of_office)?;
+    Some(&found.plain)
+}
+
 /// Digits and letters recognition takes for each other.
 const ALIKE: [&str; 16] = [
     "0689", "17l4", "27", "38", "35", "56", "il1t", "o0ac", "ce", "eo", "nhr", "hb", "uv", "mn",
@@ -203,6 +215,9 @@ fn compare(a: &[String], b: &[String]) -> Compared {
     }
 }
 
+/// With more mistakes than this the words are more likely others that happen to look alike.
+const MOST_NOISE: f32 = 0.25;
+
 /// The most mistakes to put down to chance where `expected` are usual. None where there is no
 /// noise at all.
 fn chance(expected: f32) -> usize {
@@ -236,6 +251,9 @@ pub fn same_paper(a: &[Word], b: &[Word], numbers: [Option<&str>; 2]) -> Option<
     }
     // How often recognition went wrong, seen where the words are known to be the same.
     let noise = words.slips as f32 / found;
+    if noise > MOST_NOISE {
+        return None;
+    }
     let other = words.left[0].min(words.left[1]);
     if other > chance(0.3 * noise * found).max(1) {
         return None;
@@ -245,13 +263,15 @@ pub fn same_paper(a: &[Word], b: &[Word], numbers: [Option<&str>; 2]) -> Option<
     let all = marks_a.len().min(marks_b.len()) as f32;
     // A number has more letters than most words, and one misread digit is enough.
     if marks.slips > chance(3.0 * noise * all)
-        || marks.left[0].min(marks.left[1]) > chance(0.75 * noise * all)
+        || marks.left[0].min(marks.left[1]) > chance(0.75 * noise.min(0.1) * all)
     {
         return None;
     }
-    if let [Some(a), Some(b)] =
-        numbers.map(|n| n.map(|n| number(&crate::utils::accents::plain_words(n))))
-    {
+    let own = |read: Option<&str>, words| {
+        let printed = read.or_else(|| own_number(words))?;
+        Some(number(&crate::utils::accents::plain_words(printed)))
+    };
+    if let (Some(a), Some(b)) = (own(numbers[0], a), own(numbers[1], b)) {
         // Not even for a slip: decisions 125 and 126 are often two of one day and one text.
         if a != b {
             return None;

@@ -15,8 +15,8 @@ use super::text_formats;
 #[cfg(feature = "ocr")]
 use super::tesseract_params::{configure_tesseract, mean_confidence};
 #[cfg(feature = "ocr")]
-use super::tesseract_params::{ocrmypdf_strategy_with_params, write_tesseract_config, TesseractParams};
-use super::user_settings::{ocr_timeout, with_ocr_timeout};
+use super::{orientation, pdf_pages::PAGE_BREAK, tesseract_params::TesseractParams, tiff_pages};
+use super::user_settings::{ocr_time_limit, with_ocr_timeout};
 
 use std::sync::Arc;
 use crate::models::Settings;
@@ -25,8 +25,6 @@ use crate::photos::decode::readable_copy;
 use crate::services::file_service::FileService;
 use super::xml_extractor::XmlOfficeExtractor;
 use crate::utils::temp_files::TempPath;
-#[cfg(feature = "ocr")]
-use crate::utils::temp_files::{remove_quietly, TempPageImages};
 
 /// Callback for reporting OCR progress (current_page, total_pages).
 /// Called synchronously; implementations should use tokio::spawn for async work.
@@ -103,11 +101,37 @@ pub struct EnhancedOcrService {
     pub ocr_timeout_seconds: u64,
 }
 
+/// A file the extractors can read; a downloaded one is removed when dropped.
+enum LocalFile {
+    Stored(String),
+    Downloaded(TempPath),
+}
+
+impl LocalFile {
+    fn path(&self) -> &str {
+        match self {
+            Self::Stored(path) => path,
+            Self::Downloaded(copy) => copy.as_str(),
+        }
+    }
+}
+
+/// Reads the text of an image, and Tesseract's confidence in it, with every Tesseract option the
+/// owner's settings select (language, engine and segmentation modes, DPI, character lists).
+#[cfg(feature = "ocr")]
+async fn read_image(image_path: &str, settings: &Settings) -> Result<(String, f32)> {
+    let params = TesseractParams::from_settings(settings);
+    let image_path = image_path.to_string();
+    // CPU-intensive, so on the blocking thread pool
+    tokio::task::spawn_blocking(move || {
+        let mut tesseract = configure_tesseract(&image_path, &params)?;
+        let text = tesseract.get_text()?.trim().to_string();
+        Ok((text, mean_confidence(&mut tesseract)))
+    })
+    .await?
+}
+
 impl EnhancedOcrService {
-    // Security limits for Office document processing
-    const MAX_ENTRY_NAME_LENGTH: usize = 255; // Maximum length of entry names
-
-
     pub fn new(temp_dir: String, file_service: FileService, max_pdf_size_mb: u64, max_office_document_size_mb: u64, ocr_timeout_seconds: u64) -> Self {
         // Every extractor writes its scratch files here (TEMP_DIR may name a
         // directory that does not exist yet); a failure surfaces on first write.
@@ -142,18 +166,14 @@ impl EnhancedOcrService {
         };
         let processed_image_path = processed_image.as_ref().map_or(file_path, TempPath::as_str).to_string();
         
-        // Move CPU-intensive OCR operations to blocking thread pool
-        let processed_image_path_clone = processed_image_path.clone();
-        let settings_clone = settings.clone();
-        
-        let (text, confidence) = tokio::task::spawn_blocking(move || -> Result<(String, f32)> {
-            // Every Tesseract option the owner's settings select (language,
-            // engine and segmentation modes, DPI, character lists)
-            let params = TesseractParams::from_settings(&settings_clone);
-            let mut tesseract = configure_tesseract(&processed_image_path_clone, &params)?;
-            let text = tesseract.get_text()?.trim().to_string();
-            Ok((text, mean_confidence(&mut tesseract)))
-        }).await??;
+        let (text, confidence) = read_image(&processed_image_path, settings).await?;
+        let (text, confidence) = if settings.ocr_detect_orientation && confidence < orientation::UNSURE {
+            self.read_turned(&processed_image_path, settings).await
+                .filter(|(_, turned)| *turned > confidence)
+                .unwrap_or((text, confidence))
+        } else {
+            (text, confidence)
+        };
 
         let processing_time = start_time.elapsed().as_millis() as u64;
         let word_count = text.split_whitespace().count();
@@ -180,6 +200,62 @@ impl EnhancedOcrService {
         })
     }
 
+    /// What is read from the picture after turning it the way its letters stand, with the
+    /// confidence; `None` when it is upright as far as can be told.
+    #[cfg(feature = "ocr")]
+    async fn read_turned(&self, image_path: &str, settings: &Settings) -> Option<(String, f32)> {
+        let turned = async {
+            let Some(copy) = orientation::turned_copy(image_path, &self.temp_dir).await? else {
+                return Ok(None);
+            };
+            read_image(copy.as_str(), settings).await.map(Some)
+        };
+        turned.await.unwrap_or_else(|e: anyhow::Error| {
+            debug!("Orientation of {} not corrected: {}", image_path, e);
+            None
+        })
+    }
+
+    /// Extract the text of every page of a TIFF file.
+    #[cfg(feature = "ocr")]
+    async fn extract_text_from_tiff(&self, file_path: &str, settings: &Settings, progress_callback: Option<ProgressCallback>) -> Result<OcrResult> {
+        let mut data = tokio::fs::read(file_path).await?;
+        let pages = tiff_pages::page_offsets(&data);
+        if pages.len() < 2 {
+            return self.extract_text_from_image(file_path, settings).await;
+        }
+        // One preprocessed image cannot stand for all the pages, so none is kept for review
+        let settings = &Settings { save_processed_images: false, ..settings.clone() };
+        let copy = TempPath::unique(&self.temp_dir, "tiff_page", "tiff");
+        let mut read = Vec::new();
+        for (number, offset) in (1..).zip(&pages) {
+            if let Some(ref callback) = progress_callback {
+                callback(number, pages.len() as i32);
+            }
+            tiff_pages::show_page(&mut data, *offset);
+            tokio::fs::write(copy.as_str(), &data).await?;
+            match self.extract_text_from_image(copy.as_str(), settings).await {
+                Ok(page) => read.push(page),
+                Err(e) => warn!("Failed to OCR page {} of {}: {}", number, file_path, e),
+            }
+        }
+        if read.is_empty() {
+            return Err(anyhow!("Failed to OCR any pages of the TIFF file"));
+        }
+        let processing_time_ms = read.iter().map(|page| page.processing_time_ms).sum();
+        // Blank pages count for nothing: there was nothing to be sure of
+        read.retain(|page| !page.text.is_empty());
+        let texts: Vec<&str> = read.iter().map(|page| page.text.as_str()).collect();
+        Ok(OcrResult {
+            text: texts.join(PAGE_BREAK),
+            confidence: read.iter().map(|page| page.confidence).sum::<f32>() / read.len().max(1) as f32,
+            processing_time_ms,
+            word_count: read.iter().map(|page| page.word_count).sum(),
+            preprocessing_applied: vec![format!("TIFF pages by OCR ({})", read.len())],
+            processed_image_path: None,
+        })
+    }
+
     /// Preprocess image for optimal OCR quality, especially for challenging conditions
     #[cfg(feature = "ocr")]
     async fn preprocess_image(&self, input_path: &str, settings: &Settings) -> Result<(String, Vec<String>)> {
@@ -190,11 +266,6 @@ impl EnhancedOcrService {
         let mut preprocessing_applied = Vec::new();
         
         info!("Original image dimensions: {}x{}", processed_img.width(), processed_img.height());
-        
-        // Apply orientation detection and correction
-        if settings.ocr_detect_orientation {
-            processed_img = self.detect_and_correct_orientation(processed_img)?;
-        }
         
         // Aggressively upscale low-resolution images for better OCR
         processed_img = self.smart_resize_for_ocr(processed_img, settings)?;
@@ -305,21 +376,6 @@ impl EnhancedOcrService {
               !needs_brightness_fix, !needs_contrast_fix, !needs_noise_fix, !needs_sharpening, user_wants_enhancement, needs_enhancement);
         
         needs_enhancement
-    }
-    
-    /// Detect and correct image orientation
-    #[cfg(feature = "ocr")]
-    fn detect_and_correct_orientation(&self, img: DynamicImage) -> Result<DynamicImage> {
-        // For now, we'll implement basic rotation detection
-        // In a production system, you might want to use Tesseract's OSD or advanced algorithms
-        let (width, height) = img.dimensions();
-        
-        // If image is wider than tall by significant margin, it might need rotation
-        if width as f32 / height as f32 > 2.0 {
-            Ok(img.rotate90())
-        } else {
-            Ok(img)
-        }
     }
     
     /// Resize for OCR: small images up, large ones down, within the owner's
@@ -759,575 +815,6 @@ impl EnhancedOcrService {
         Ok(closed)
     }
     
-    /// Extract text from PDF using ocrmypdf
-    #[cfg(feature = "ocr")]
-    pub async fn extract_text_from_pdf(&self, file_path: &str, settings: &Settings, progress_callback: Option<ProgressCallback>) -> Result<OcrResult> {
-        let start_time = std::time::Instant::now();
-        info!("Extracting text from PDF: {}", file_path);
-        
-        // Check file size before processing
-        let metadata = tokio::fs::metadata(file_path).await?;
-        let file_size = metadata.len();
-        
-        // Check PDF size against configured limit
-        if file_size > self.max_pdf_size {
-            return Err(anyhow!(
-                "PDF file too large: {:.1} MB (max: {:.1} MB). Consider splitting the PDF.",
-                file_size as f64 / (1024.0 * 1024.0),
-                self.max_pdf_size as f64 / (1024.0 * 1024.0)
-            ));
-        }
-        
-        // Check if it's a valid PDF by reading first 1KB
-        let mut header_bytes = vec![0u8; 1024.min(file_size as usize)];
-        let mut file = tokio::fs::File::open(file_path).await?;
-        use tokio::io::AsyncReadExt;
-        file.read_exact(&mut header_bytes).await?;
-        drop(file);
-        
-        if !is_valid_pdf(&header_bytes) {
-            return Err(anyhow!(
-                "Invalid PDF file: Missing or corrupted PDF header. File size: {} bytes, Header: {:?}", 
-                file_size,
-                header_bytes.get(0..50).unwrap_or(&[]).iter().map(|&b| {
-                    if b >= 32 && b <= 126 { b as char } else { '.' }
-                }).collect::<String>()
-            ));
-        }
-        
-        // Check if ocrmypdf is available
-        if !self.is_ocrmypdf_available().await {
-            return Err(anyhow!(
-                "ocrmypdf is not available on this system. To extract text from PDFs, please install ocrmypdf. \
-                On Ubuntu/Debian: 'apt-get install ocrmypdf'. \
-                On macOS: 'brew install ocrmypdf'."
-            ));
-        }
-
-        // Check if PDF contains ANY embedded images
-        // If it does, we MUST use image-based OCR to capture content from both text layers AND images
-        let has_images = self.pdf_has_images(file_path).await;
-
-        if has_images {
-            // PDF has images - use image-based OCR to capture EVERYTHING (text + images)
-            info!("PDF '{}' has embedded images, using image-based OCR for comprehensive extraction", file_path);
-
-            if self.is_pdftoppm_available().await {
-                match self.extract_text_from_pdf_via_images(file_path, settings, start_time, progress_callback.clone()).await {
-                    Ok(result) if result.word_count > 0 => {
-                        info!("PDF image-based OCR successful for '{}': {} words", file_path, result.word_count);
-                        return Ok(result);
-                    }
-                    Ok(_) => {
-                        warn!("Image-based OCR returned no words for '{}', falling back to ocrmypdf", file_path);
-                    }
-                    Err(e) => {
-                        warn!("Image-based OCR failed for '{}': {}, falling back to ocrmypdf", file_path, e);
-                    }
-                }
-            }
-
-            // Fallback to ocrmypdf for PDFs with images
-            return self.extract_text_from_pdf_with_ocr(file_path, settings, start_time).await;
-        }
-
-        // No images detected - use fast pdftotext extraction
-        let quick_extraction_result = self.extract_pdf_text_quick(file_path).await;
-
-        match quick_extraction_result {
-            Ok((text, extraction_time)) => {
-                let word_count = self.count_words_safely(&text);
-
-                // Check if quick extraction got good results
-                if self.is_text_extraction_quality_sufficient(&text, word_count, file_size) {
-                    info!("PDF text extraction successful for '{}' using quick method", file_path);
-
-                    return Ok(OcrResult {
-                        text,
-                        confidence: 95.0,
-                        processing_time_ms: extraction_time,
-                        word_count,
-                        preprocessing_applied: vec!["PDF text extraction (pdftotext)".to_string()],
-                        processed_image_path: None,
-                    });
-                } else {
-                    info!("Quick PDF extraction insufficient for '{}' ({} words), using full OCR", file_path, word_count);
-                }
-            }
-            Err(e) => {
-                warn!("Quick PDF extraction failed for '{}': {}, using full OCR", file_path, e);
-            }
-        }
-
-        // pdftotext failed/insufficient - try image-based OCR then ocrmypdf
-        if self.is_pdftoppm_available().await {
-            match self.extract_text_from_pdf_via_images(file_path, settings, start_time, progress_callback).await {
-                Ok(result) if result.word_count > 0 => {
-                    info!("PDF image-based OCR successful for '{}': {} words", file_path, result.word_count);
-                    return Ok(result);
-                }
-                Ok(_) => {
-                    warn!("Image-based OCR returned no words for '{}', trying ocrmypdf", file_path);
-                }
-                Err(e) => {
-                    warn!("Image-based OCR failed for '{}': {}, trying ocrmypdf", file_path, e);
-                }
-            }
-        }
-
-        // Fall back to ocrmypdf
-        self.extract_text_from_pdf_with_ocr(file_path, settings, start_time).await
-    }
-    
-    /// Assess if text extraction quality is sufficient or if OCR fallback is needed
-    #[cfg(feature = "ocr")]
-    fn is_text_extraction_quality_sufficient(&self, text: &str, word_count: usize, file_size: u64) -> bool {
-        // If we got no words at all, definitely need OCR
-        if word_count == 0 {
-            return false;
-        }
-
-        // ALWAYS check alphanumeric ratio first - this catches garbage text regardless of word count
-        // This prevents the issue where raw PDF byte extraction produces high word counts but garbage text
-        let alphanumeric_chars = text.chars().filter(|c| c.is_alphanumeric()).count();
-        let alphanumeric_ratio = if !text.is_empty() {
-            (alphanumeric_chars as f64) / (text.len() as f64)
-        } else {
-            0.0
-        };
-
-        // If less than 30% alphanumeric content, likely poor extraction (PDF metadata, binary garbage, etc.)
-        if alphanumeric_ratio < 0.3 {
-            debug!("PDF text has low alphanumeric content: {:.1}% ({} of {} chars) - needs OCR",
-                   alphanumeric_ratio * 100.0, alphanumeric_chars, text.len());
-            return false;
-        }
-
-        // For very small files, low word count might be normal
-        if file_size < 50_000 && word_count >= 1 {
-            debug!("Small PDF with {} words and {:.1}% alphanumeric - accepting", word_count, alphanumeric_ratio * 100.0);
-            return true;
-        }
-
-        // Calculate word density (words per KB)
-        let file_size_kb = (file_size as f64) / 1024.0;
-        let word_density = (word_count as f64) / file_size_kb;
-
-        // Reasonable thresholds based on typical PDF content:
-        // - Text-based PDFs typically have 50-200 words per KB
-        // - Below 5 words per KB suggests mostly images/scanned content
-        const MIN_WORD_DENSITY: f64 = 5.0;
-        const MIN_WORDS_FOR_LARGE_FILES: usize = 10;
-        const SUBSTANTIAL_WORD_COUNT: usize = 50;
-
-        // If we have substantial text with good alphanumeric ratio, accept it
-        if word_count >= SUBSTANTIAL_WORD_COUNT {
-            debug!("PDF has substantial text content: {} words, {:.1}% alphanumeric - accepting", word_count, alphanumeric_ratio * 100.0);
-            return true;
-        }
-
-        if word_density < MIN_WORD_DENSITY && word_count < MIN_WORDS_FOR_LARGE_FILES {
-            debug!("PDF appears to be image-based: {} words in {:.1} KB (density: {:.2} words/KB)",
-                   word_count, file_size_kb, word_density);
-            return false;
-        }
-
-        debug!("PDF text extraction quality sufficient: {} words, {:.2} words/KB, {:.1}% alphanumeric",
-               word_count, word_density, alphanumeric_ratio * 100.0);
-        true
-    }
-    
-    /// Extract text from PDF using OCR (ocrmypdf) for image-based or poor-quality PDFs
-    #[cfg(feature = "ocr")]
-    async fn extract_text_from_pdf_with_ocr(&self, file_path: &str, settings: &Settings, start_time: std::time::Instant) -> Result<OcrResult> {
-        info!("Starting OCR extraction for PDF: {}", file_path);
-        
-        // Check if ocrmypdf is available
-        if !self.is_ocrmypdf_available().await {
-            return Err(anyhow!(
-                "ocrmypdf is not available on this system. To extract text from image-based PDFs like '{}', please install ocrmypdf. \
-                On Ubuntu/Debian: 'apt-get install ocrmypdf'. \
-                On macOS: 'brew install ocrmypdf'. \
-                Alternatively, convert the PDF to images and upload those instead.",
-                file_path
-            ));
-        }
-        
-        // Temporary output PDF and sidecar text for this run
-        let temp_ocr = TempPath::unique(&self.temp_dir, "ocr", "pdf");
-        let temp_text = TempPath::new(format!("{}.txt", temp_ocr.as_str()));
-        let (temp_ocr_path, temp_text_path) = (temp_ocr.as_str(), temp_text.as_str());
-
-        // The owner's language, engine and segmentation modes and character
-        // lists replace the strategies' defaults
-        let params = TesseractParams::from_settings(settings);
-        let config_file = write_tesseract_config(&params, &self.temp_dir).await?.map(TempPath::new);
-        let timeout = ocr_timeout(settings);
-
-        // Run ocrmypdf with progressive fallback strategies. A timeout drops the
-        // run, and kill_on_drop stops the ocrmypdf process with it.
-        let run = async {
-            let mut last = None;
-            for (name, strategy) in [("standard", ocrmypdf_strategy1_args()), ("recovery", ocrmypdf_strategy2_args())] {
-                let args = ocrmypdf_ocr_command_args(
-                    &ocrmypdf_strategy_with_params(&strategy, &params, config_file.as_ref().map(TempPath::as_str)),
-                    temp_text_path,
-                    file_path,
-                    temp_ocr_path,
-                );
-                let output = tokio::process::Command::new("ocrmypdf")
-                    .args(&args)
-                    .kill_on_drop(true)
-                    .output()
-                    .await?;
-                if output.status.success() {
-                    return Ok::<_, anyhow::Error>(output);
-                }
-                warn!("ocrmypdf {} strategy failed for '{}'", name, file_path);
-                last = Some(output);
-            }
-            Ok(last.expect("at least one strategy ran"))
-        };
-        let ocrmypdf_output = match tokio::time::timeout(timeout, run).await {
-            Ok(output) => output?,
-            Err(_) => {
-                return Err(anyhow!("ocrmypdf timed out after {:?} for file '{}'", timeout, file_path));
-            }
-        };
-
-        if !ocrmypdf_output.status.success() {
-            let stderr = String::from_utf8_lossy(&ocrmypdf_output.stderr);
-            let stdout = String::from_utf8_lossy(&ocrmypdf_output.stdout);
-            return Err(anyhow!(
-                "OCR failed for '{}' after trying multiple strategies.\n\
-                \n\
-                Exit code: {}\n\
-                Error output:\n{}\n{}\n\
-                \n\
-                Possible causes and solutions:\n\
-                1. PDF contains very large images (high DPI scans) - try reducing image resolution before upload\n\
-                2. Insufficient memory - increase container memory limits (recommended: 2GB+ for large PDFs)\n\
-                3. Corrupted or malformed PDF - try re-scanning or re-creating the PDF\n\
-                4. Unsupported PDF features - ensure the PDF is not password-protected\n\
-                \n\
-                For large documents, consider splitting into smaller files before uploading.",
-                file_path, ocrmypdf_output.status.code().unwrap_or(-1), stderr, stdout
-            ));
-        }
-        
-        // Read the text ocrmypdf wrote to the sidecar during the OCR run
-        let sidecar_text = tokio::fs::read_to_string(temp_text_path).await;
-        let ocr_text_result = sidecar_text
-            .map_err(|e| anyhow!("Failed to read ocrmypdf sidecar text for '{}': {}", file_path, e))?
-            .trim()
-            .to_string();
-
-        let processing_time = start_time.elapsed().as_millis() as u64;
-        let word_count = self.count_words_safely(&ocr_text_result);
-        
-        info!("OCR extraction completed for '{}': {} words in {}ms",
-              file_path, word_count, processing_time);
-
-        Ok(OcrResult {
-            text: ocr_text_result,
-            confidence: 85.0, // OCR is generally lower confidence than direct text extraction
-            processing_time_ms: processing_time,
-            word_count,
-            preprocessing_applied: vec!["OCR via ocrmypdf".to_string()],
-            processed_image_path: None,
-        })
-    }
-    
-    /// Quick PDF text extraction using pdftotext (for text-based PDFs)
-    #[cfg(feature = "ocr")]
-    async fn extract_pdf_text_quick(&self, file_path: &str) -> Result<(String, u64)> {
-        let start_time = std::time::Instant::now();
-
-        // A per-call sidecar: concurrent jobs must not read or delete each other's
-        let temp_text = TempPath::unique(&self.temp_dir, "quick_text", "txt");
-        let temp_text_path = temp_text.as_str();
-
-        // Strategy 1: Fast text extraction using pdftotext (for existing text)
-        debug!("Trying pdftotext for existing text extraction: {}", file_path);
-        debug!("Using temp file path: {}", temp_text_path);
-        let pdftotext_result = tokio::process::Command::new("pdftotext")
-            .arg("-layout")  // Preserve layout
-            .arg(file_path)
-            .arg(temp_text_path)
-            .kill_on_drop(true)
-            .output()
-            .await;
-
-        if let Ok(output) = pdftotext_result {
-            debug!("pdftotext exit status: {}", output.status);
-            if !output.stderr.is_empty() {
-                debug!("pdftotext stderr: {}", String::from_utf8_lossy(&output.stderr));
-            }
-            if output.status.success() {
-                if let Ok(text) = tokio::fs::read_to_string(temp_text_path).await {
-                    let word_count = text.split_whitespace().count();
-                    debug!("pdftotext extracted {} words from temp file", word_count);
-
-                    // If we got substantial text (more than a few words), use it
-                    if word_count > 5 {
-                        let processing_time = start_time.elapsed().as_millis() as u64;
-                        info!("pdftotext extracted {} words from: {}", word_count, file_path);
-                        return Ok((text.trim().to_string(), processing_time));
-                    } else {
-                        debug!("pdftotext only extracted {} words, will need OCR", word_count);
-                    }
-                } else {
-                    debug!("Failed to read pdftotext output file: {}", temp_text_path);
-                }
-            } else {
-                let stderr = String::from_utf8_lossy(&output.stderr);
-                debug!("pdftotext failed with status {}: {}", output.status, stderr);
-            }
-        } else {
-            debug!("Failed to execute pdftotext command");
-        }
-
-        info!("pdftotext extraction insufficient for '{}', will use OCR", file_path);
-
-        // Strategy 2: Use ocrmypdf --sidecar to extract existing OCR text layer (if PDF already has one)
-        let ocrmypdf_result = tokio::process::Command::new("ocrmypdf")
-            .arg("--skip-text") // Don't re-OCR — just extract existing text layer
-            .arg("--sidecar")
-            .arg(temp_text_path)
-            .arg(file_path)
-            .arg("-")  // Dummy output (we only want sidecar)
-            .kill_on_drop(true)
-            .output()
-            .await;
-
-        if let Ok(output) = &ocrmypdf_result {
-            if output.status.success() {
-                if let Ok(text) = tokio::fs::read_to_string(temp_text_path).await {
-                    let word_count = text.split_whitespace().count();
-                    if word_count > 5 {
-                        let processing_time = start_time.elapsed().as_millis() as u64;
-                        info!("ocrmypdf --sidecar extracted {} words from: {}", word_count, file_path);
-                        return Ok((text.trim().to_string(), processing_time));
-                    }
-                }
-            } else {
-                let stderr = String::from_utf8_lossy(&output.stderr);
-                debug!("ocrmypdf --sidecar failed: {}", stderr);
-            }
-        }
-
-        // Quick extraction strategies exhausted - return error to trigger full OCR
-        Err(anyhow!("Quick PDF text extraction failed - PDF may contain only images"))
-    }
-
-    /// Check if ocrmypdf is available on the system
-    #[cfg(feature = "ocr")]
-    async fn is_ocrmypdf_available(&self) -> bool {
-        match tokio::process::Command::new("ocrmypdf")
-            .arg("--version")
-            .output()
-            .await
-        {
-            Ok(output) => output.status.success(),
-            Err(_) => false,
-        }
-    }
-
-    /// Check if pdftoppm (from poppler-utils) is available on the system
-    #[cfg(feature = "ocr")]
-    pub async fn is_pdftoppm_available(&self) -> bool {
-        match tokio::process::Command::new("pdftoppm")
-            .arg("-v")
-            .output()
-            .await
-        {
-            Ok(output) => output.status.success(),
-            Err(_) => false,
-        }
-    }
-
-    /// Check if PDF contains ANY embedded images using pdfimages -list
-    /// If images are detected, we should use image-based OCR to capture content from both
-    /// the text layer AND any embedded images (hybrid PDFs)
-    #[cfg(feature = "ocr")]
-    pub async fn pdf_has_images(&self, file_path: &str) -> bool {
-        let output = match tokio::process::Command::new("pdfimages")
-            .arg("-list")
-            .arg(file_path)
-            .output()
-            .await
-        {
-            Ok(o) => o,
-            Err(_) => return false, // If pdfimages unavailable, assume no images
-        };
-
-        if !output.status.success() {
-            return false;
-        }
-
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        // Count image lines (skip header and separator lines)
-        let image_count = stdout.lines()
-            .skip(2)
-            .filter(|line| line.contains("image"))
-            .count();
-
-        // ANY images detected means we should use image-based OCR
-        if image_count > 0 {
-            info!("PDF '{}' contains {} embedded images", file_path, image_count);
-            true
-        } else {
-            debug!("PDF '{}' has no embedded images", file_path);
-            false
-        }
-    }
-
-    /// Get the number of pages in a PDF using pdfinfo
-    #[cfg(feature = "ocr")]
-    pub async fn get_pdf_page_count(&self, file_path: &str) -> Result<usize> {
-        let output = tokio::process::Command::new("pdfinfo")
-            .arg(file_path)
-            .output()
-            .await?;
-
-        if !output.status.success() {
-            return Err(anyhow!("pdfinfo failed: {}", String::from_utf8_lossy(&output.stderr)));
-        }
-
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        for line in stdout.lines() {
-            if line.starts_with("Pages:") {
-                if let Some(count_str) = line.split_whitespace().last() {
-                    return count_str.parse().map_err(|e| anyhow!("Failed to parse page count: {}", e));
-                }
-            }
-        }
-        Err(anyhow!("Could not find page count in pdfinfo output"))
-    }
-
-    /// Convert PDF pages to PNG images using pdftoppm
-    #[cfg(feature = "ocr")]
-    pub(crate) async fn extract_pdf_pages_as_images(&self, file_path: &str, params: &TesseractParams) -> Result<TempPageImages> {
-        // A directory of this render's own: its guard removes every page pdftoppm
-        // writes, even if this future is dropped mid-render, without scanning the
-        // shared temp dir
-        let mut pages = TempPageImages::create(&self.temp_dir, "pdf_pages").await?;
-        let temp_prefix = pages.prefix().to_string_lossy().into_owned();
-
-        // Render every page as PNG at the owner's OCR DPI (killed on timeout)
-        let output = tokio::process::Command::new("pdftoppm")
-            .args(params.pdftoppm_args())
-            .arg(file_path)
-            .arg(&temp_prefix)
-            .kill_on_drop(true)
-            .output()
-            .await?;
-
-        if !output.status.success() {
-            return Err(anyhow!("pdftoppm failed: {}", String::from_utf8_lossy(&output.stderr)));
-        }
-
-        // pdftoppm zero-pads page numbers to the page count's width, so list what it wrote
-        let image_paths: Vec<String> = crate::utils::pdftoppm::list_page_images(&temp_prefix, "png").await?
-            .into_iter().map(|p| p.to_string_lossy().into_owned()).collect();
-
-        if image_paths.is_empty() {
-            return Err(anyhow!("pdftoppm did not produce any image files"));
-        }
-
-        pages.set_paths(image_paths);
-        Ok(pages)
-    }
-
-    /// Extract text from PDF by converting pages to images and OCRing each page
-    #[cfg(feature = "ocr")]
-    async fn extract_text_from_pdf_via_images(&self, file_path: &str, settings: &Settings, start_time: std::time::Instant, progress_callback: Option<ProgressCallback>) -> Result<OcrResult> {
-        info!("Extracting PDF text via image conversion: {}", file_path);
-
-        // Get page count
-        let page_count = self.get_pdf_page_count(file_path).await?;
-        info!("PDF has {} pages", page_count);
-
-        // Report total pages via progress callback
-        if let Some(ref cb) = progress_callback {
-            cb(0, page_count as i32);
-        }
-
-        // Convert pages to images
-        let image_paths = self.extract_pdf_pages_as_images(file_path, &TesseractParams::from_settings(settings)).await?;
-        // A page's preprocessed image is never saved for review, so each page's
-        // extraction removes its own
-        let page_settings = Settings { save_processed_images: false, ..settings.clone() };
-
-        // OCR each page
-        let mut all_text = String::new();
-        let mut total_confidence = 0.0f32;
-        let mut total_words = 0usize;
-        let mut successful_pages = 0usize;
-
-        for (i, image_path) in image_paths.iter().enumerate() {
-            info!("OCR processing page {}/{}", i + 1, page_count);
-
-            // Report per-page progress
-            if let Some(ref cb) = progress_callback {
-                cb((i + 1) as i32, page_count as i32);
-            }
-
-            match self.extract_text_from_image(image_path, &page_settings).await {
-                Ok(result) => {
-                    if !all_text.is_empty() && !result.text.is_empty() {
-                        all_text.push_str("\n\n--- Page Break ---\n\n");
-                    }
-                    all_text.push_str(&result.text);
-                    total_confidence += result.confidence;
-                    total_words += result.word_count;
-                    successful_pages += 1;
-                }
-                Err(e) => {
-                    warn!("Failed to OCR page {}: {}", i + 1, e);
-                }
-            }
-
-            // Clean up page image immediately after processing
-            remove_quietly(std::path::Path::new(image_path));
-        }
-
-        if successful_pages == 0 {
-            return Err(anyhow!("Failed to OCR any pages from PDF"));
-        }
-
-        let avg_confidence = total_confidence / successful_pages as f32;
-        let processing_time = start_time.elapsed().as_millis() as u64;
-
-        info!("PDF image OCR completed: {} pages, {} words, {:.1}% avg confidence",
-              successful_pages, total_words, avg_confidence);
-
-        Ok(OcrResult {
-            text: all_text,
-            confidence: avg_confidence,
-            processing_time_ms: processing_time,
-            word_count: total_words,
-            preprocessing_applied: vec![format!("PDF page-to-image OCR ({} pages)", successful_pages)],
-            processed_image_path: None,
-        })
-    }
-    
-    #[cfg(not(feature = "ocr"))]
-    fn is_text_extraction_quality_sufficient(&self, _text: &str, _word_count: usize, _file_size: u64) -> bool {
-        // When OCR is disabled, always accept text extraction results
-        true
-    }
-    
-    #[cfg(not(feature = "ocr"))]
-    async fn is_ocrmypdf_available(&self) -> bool {
-        false // OCR feature not enabled
-    }
-    
-    #[cfg(not(feature = "ocr"))]
-    async fn extract_text_from_pdf_with_ocr(&self, file_path: &str, _settings: &Settings, _start_time: std::time::Instant) -> Result<OcrResult> {
-        Err(anyhow::anyhow!("OCR feature not enabled - cannot process image-based PDF: {}", file_path))
-    }
-    
     /// Resolve file path to actual location, handling both old and new directory structures
     async fn resolve_file_path(&self, file_path: &str) -> Result<String> {
         // Use the FileService's resolve_file_path method
@@ -1344,12 +831,47 @@ impl EnhancedOcrService {
             filename, mime_type, file_size_mb, file_path
         );
 
-        // The owner's OCR timeout bounds the whole extraction, whichever engine runs
+        // The owner's OCR timeout bounds the whole extraction, whichever engine runs; a document
+        // of many pages gets it once for every so many of them
+        let local = with_ocr_timeout(ocr_time_limit(settings, 1), self.local_copy(file_path)).await?;
+        let pages = self.page_count(local.path(), mime_type).await;
         with_ocr_timeout(
-            ocr_timeout(settings),
-            self.extract_text(file_path, mime_type, settings, progress_callback),
+            ocr_time_limit(settings, pages),
+            self.extract_text_from_local_path(local.path(), mime_type, settings, progress_callback),
         )
         .await
+    }
+
+    /// How many pages will have to be read; 1 for files without any.
+    #[cfg(feature = "ocr")]
+    async fn page_count(&self, local_path: &str, mime_type: &str) -> usize {
+        match mime_type {
+            "application/pdf" => self.get_pdf_page_count(local_path).await.unwrap_or(1),
+            "image/tiff" => tokio::fs::read(local_path).await.map_or(1, |data| tiff_pages::page_offsets(&data).len()),
+            _ => 1,
+        }
+    }
+
+    #[cfg(not(feature = "ocr"))]
+    async fn page_count(&self, _local_path: &str, _mime_type: &str) -> usize {
+        1
+    }
+
+    /// Where the extractors, which read the local file system, find the file: files in a remote
+    /// storage backend (s3://...) are downloaded to a temp file first.
+    async fn local_copy(&self, file_path: &str) -> Result<LocalFile> {
+        if !file_path.starts_with("s3://") {
+            return Ok(LocalFile::Stored(self.resolve_file_path(file_path).await?));
+        }
+        let data = self.file_service.read_file(file_path).await?;
+        let extension = std::path::Path::new(file_path)
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("bin");
+        tokio::fs::create_dir_all(&self.temp_dir).await?;
+        let copy = TempPath::unique(&self.temp_dir, "ocr_download", extension);
+        tokio::fs::write(copy.as_str(), &data).await?;
+        Ok(LocalFile::Downloaded(copy))
     }
 
     /// Extract text from Office documents (DOCX, DOC, Excel) using XML extraction
@@ -1397,24 +919,8 @@ impl EnhancedOcrService {
 
     /// Extract text from any supported file type
     pub async fn extract_text(&self, file_path: &str, mime_type: &str, settings: &Settings, progress_callback: Option<ProgressCallback>) -> Result<OcrResult> {
-        // Files in a remote storage backend (s3://...) must be downloaded to a
-        // local temp file before the extractors (which read the local FS) run.
-        if file_path.starts_with("s3://") {
-            let data = self.file_service.read_file(file_path).await?;
-            let extension = std::path::Path::new(file_path)
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("bin");
-            tokio::fs::create_dir_all(&self.temp_dir).await?;
-            let temp_path = TempPath::unique(&self.temp_dir, "ocr_download", extension);
-            tokio::fs::write(temp_path.as_str(), &data).await?;
-            return self
-                .extract_text_from_local_path(temp_path.as_str(), mime_type, settings, progress_callback)
-                .await;
-        }
-
-        let resolved_path = self.resolve_file_path(file_path).await?;
-        self.extract_text_from_local_path(&resolved_path, mime_type, settings, progress_callback)
+        let local = self.local_copy(file_path).await?;
+        self.extract_text_from_local_path(local.path(), mime_type, settings, progress_callback)
             .await
     }
 
@@ -1441,6 +947,9 @@ impl EnhancedOcrService {
             mime if mime.starts_with("image/") => {
                 #[cfg(feature = "ocr")]
                 {
+                    if mime == "image/tiff" {
+                        return self.extract_text_from_tiff(resolved_path, settings, progress_callback).await;
+                    }
                     self.extract_text_from_image(&resolved_path, settings).await
                 }
                 #[cfg(not(feature = "ocr"))]
@@ -1476,26 +985,9 @@ impl EnhancedOcrService {
         }
     }
     
-    /// Safely count words to prevent overflow on very large texts
+    /// Count the words of a text, estimating them in one long string without spaces
     #[cfg(feature = "ocr")]
     pub fn count_words_safely(&self, text: &str) -> usize {
-        // For very large texts, sample to estimate word count to prevent overflow
-        if text.len() > 1_000_000 { // > 1MB of text
-            // Sample first 100KB and extrapolate
-            let sample_size = 100_000;
-            let sample_text = &text[..sample_size.min(text.len())];
-            let sample_words = self.count_words_in_text(sample_text);
-            let estimated_total = (sample_words as f64 * (text.len() as f64 / sample_size as f64)) as usize;
-            
-            // Cap at reasonable maximum to prevent display issues
-            estimated_total.min(10_000_000) // Max 10M words
-        } else {
-            self.count_words_in_text(text)
-        }
-    }
-
-    #[cfg(feature = "ocr")]
-    fn count_words_in_text(&self, text: &str) -> usize {
         let whitespace_words = text.split_whitespace().count();
         
         // If we have exactly 1 "word" but it's very long (likely continuous text), try enhanced detection
@@ -1636,7 +1128,7 @@ impl EnhancedOcrService {
 
 /// Check if the given bytes represent a valid PDF file
 /// Handles PDFs with leading null bytes or whitespace
-fn is_valid_pdf(data: &[u8]) -> bool {
+pub(super) fn is_valid_pdf(data: &[u8]) -> bool {
     if data.len() < 5 {
         return false;
     }
@@ -1658,3 +1150,7 @@ fn is_valid_pdf(data: &[u8]) -> bool {
 #[cfg(all(test, feature = "ocr"))]
 #[path = "enhanced_temp_files_tests.rs"]
 mod temp_files_tests;
+
+#[cfg(all(test, feature = "ocr"))]
+#[path = "pages_tests.rs"]
+mod pages_tests;

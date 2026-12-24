@@ -4,11 +4,19 @@ pub mod error;
 pub mod failure_reason;
 pub mod health;
 pub mod image_ocr;
+#[cfg(feature = "ocr")]
+mod orientation;
+#[cfg(feature = "ocr")]
+mod pdf;
+#[cfg(feature = "ocr")]
+pub mod pdf_pages;
 pub mod priority;
 pub mod queue;
 pub mod tesseract_params;
 pub mod tests;
 pub mod text_formats;
+#[cfg(feature = "ocr")]
+mod tiff_pages;
 pub mod user_settings;
 pub mod xml_extractor;
 

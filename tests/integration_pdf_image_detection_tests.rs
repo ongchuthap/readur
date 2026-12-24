@@ -1,7 +1,7 @@
 //! Integration tests for PDF image detection and OCR routing
 //!
 //! These tests verify that:
-//! 1. `pdf_has_images()` correctly detects embedded images in PDFs
+//! 1. `pdf_pages()` correctly detects embedded images in PDFs
 //! 2. PDFs with images are routed to image-based OCR (pdftoppm + Tesseract)
 //! 3. PDFs without images use fast pdftotext extraction
 //! 4. The full extraction flow works correctly for different PDF types
@@ -33,6 +33,12 @@ mod pdf_image_detection_tests {
     async fn create_ocr_service(temp_path: &str) -> EnhancedOcrService {
         let file_service = create_test_file_service(temp_path).await;
         EnhancedOcrService::new(temp_path.to_string(), file_service, 100, 100, 300)
+    }
+
+    /// Whether any page has a picture; false for a file that cannot be read.
+    async fn has_pictures(service: &EnhancedOcrService, path: &str) -> bool {
+        let pages = service.pdf_pages(path).await.unwrap_or_default();
+        pages.iter().any(|page| page.picture_share > 0.0)
     }
 
     /// Create a minimal text-only PDF (no embedded images)
@@ -71,11 +77,11 @@ mod pdf_image_detection_tests {
     }
 
     // =========================================================================
-    // Tests for pdf_has_images() function
+    // Tests for the pictures pdf_pages() finds
     // =========================================================================
 
     #[tokio::test]
-    async fn test_pdf_has_images_detects_image_only_pdf() {
+    async fn test_pdf_pages_detects_image_only_pdf() {
         // Use the real TEST2.pdf if available (downloaded from GitHub issue)
         let test_pdf_path = "/tmp/TEST2.pdf";
 
@@ -89,13 +95,13 @@ mod pdf_image_detection_tests {
         let temp_path = temp_dir.path().to_str().unwrap();
         let service = create_ocr_service(temp_path).await;
 
-        let has_images = service.pdf_has_images(test_pdf_path).await;
+        let has_images = has_pictures(&service, test_pdf_path).await;
 
         assert!(has_images, "TEST2.pdf should be detected as having images");
     }
 
     #[tokio::test]
-    async fn test_pdf_has_images_detects_text_only_pdf() {
+    async fn test_pdf_pages_detects_text_only_pdf() {
         let temp_dir = create_temp_dir();
         let temp_path = temp_dir.path().to_str().unwrap();
         let service = create_ocr_service(temp_path).await;
@@ -104,25 +110,25 @@ mod pdf_image_detection_tests {
         let pdf_file = create_text_only_pdf("This is a test document with only text content");
         let pdf_path = pdf_file.path().to_str().unwrap();
 
-        let has_images = service.pdf_has_images(pdf_path).await;
+        let has_images = has_pictures(&service, pdf_path).await;
 
         assert!(!has_images, "Text-only PDF should NOT be detected as having images");
     }
 
     #[tokio::test]
-    async fn test_pdf_has_images_handles_nonexistent_file() {
+    async fn test_pdf_pages_handles_nonexistent_file() {
         let temp_dir = create_temp_dir();
         let temp_path = temp_dir.path().to_str().unwrap();
         let service = create_ocr_service(temp_path).await;
 
-        let has_images = service.pdf_has_images("/nonexistent/path/file.pdf").await;
+        let has_images = has_pictures(&service, "/nonexistent/path/file.pdf").await;
 
         // Should return false for nonexistent files (graceful handling)
         assert!(!has_images, "Nonexistent file should return false");
     }
 
     #[tokio::test]
-    async fn test_pdf_has_images_handles_invalid_pdf() {
+    async fn test_pdf_pages_handles_invalid_pdf() {
         let temp_dir = create_temp_dir();
         let temp_path = temp_dir.path().to_str().unwrap();
         let service = create_ocr_service(temp_path).await;
@@ -132,7 +138,7 @@ mod pdf_image_detection_tests {
         temp_file.write_all(b"This is not a valid PDF file").expect("Failed to write");
         temp_file.flush().expect("Failed to flush");
 
-        let has_images = service.pdf_has_images(temp_file.path().to_str().unwrap()).await;
+        let has_images = has_pictures(&service, temp_file.path().to_str().unwrap()).await;
 
         // Should return false for invalid PDFs (graceful handling)
         assert!(!has_images, "Invalid PDF should return false");
@@ -372,7 +378,7 @@ mod pdf_image_detection_tests {
         let settings = create_test_settings();
 
         // Step 1: Verify the PDF has images
-        let has_images = service.pdf_has_images(test_pdf_path).await;
+        let has_images = has_pictures(&service, test_pdf_path).await;
         assert!(has_images, "TEST2.pdf should be detected as having images");
 
         // Step 2: Extract text and verify it's not garbage

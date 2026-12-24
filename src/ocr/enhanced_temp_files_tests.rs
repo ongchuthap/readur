@@ -5,6 +5,7 @@
 //! tesseract installed.
 
 use super::*;
+use crate::ocr::pdf_pages::PdfPage;
 use std::future::Future;
 use std::path::Path;
 use std::time::Duration;
@@ -32,12 +33,6 @@ fn entries(dir: &Path) -> Vec<String> {
 fn assert_empty(dir: &Path, what: &str) {
     let left = entries(dir);
     assert!(left.is_empty(), "{what} left temp files behind: {left:?}");
-}
-
-/// Polls `fut` until it has written something into `dir`, then drops it.
-/// Returns false if the future finished before any file appeared.
-async fn drop_once_files_appear<F: Future>(dir: &Path, fut: F) -> bool {
-    drop_once_a_file_matches(dir, fut, |_| true).await
 }
 
 /// Polls `fut` until a file whose name satisfies `wanted` appears in `dir`,
@@ -91,17 +86,14 @@ async fn success_paths_leave_the_temp_dir_empty() {
         .expect("ocrmypdf is required for this test");
     assert_empty(dir.path(), "ocrmypdf extraction");
 
-    // Text found or not, the quick path's scratch file goes
-    let _ = ocr.extract_pdf_text_quick(&pdf).await;
-    assert_empty(dir.path(), "quick pdftotext extraction");
-
     // Preprocessed page images are not kept even when review saving is on
     let preprocessed = Settings {
         enable_image_preprocessing: true,
         save_processed_images: true,
         ..Settings::default()
     };
-    ocr.extract_text_from_pdf_via_images(&pdf, &preprocessed, started, None)
+    let scan = PdfPage::default();
+    ocr.read_pdf_pages(&pdf, &[scan], &preprocessed, started, None)
         .await
         .expect("pdftoppm and tesseract are required for this test");
     assert_empty(dir.path(), "page-image extraction");
@@ -136,7 +128,7 @@ async fn a_dropped_page_render_leaves_no_page_images() {
             path.is_dir() && std::fs::read_dir(&path).is_ok_and(|mut pages| pages.next().is_some())
         })
     };
-    let render = ocr.extract_pdf_pages_as_images(&pdf, &params);
+    let render = ocr.render_pdf_pages(&pdf, 1, 468, &params);
     let dropped_mid_render = drop_once_dir_shows(dir.path(), render, a_page_landed).await;
     assert!(
         dropped_mid_render,
@@ -160,53 +152,9 @@ async fn a_dropped_ocrmypdf_run_leaves_no_files() {
     assert_empty_after_drop(dir.path(), "a dropped ocrmypdf run").await;
 }
 
-#[tokio::test]
-async fn a_dropped_quick_extraction_leaves_no_files() {
-    let dir = tempfile::tempdir().unwrap();
-    let ocr = service(dir.path());
-    // Long enough that pdftotext is mid-write when the file first appears
-    let pdf = fixture("test_files/porters-handbook_en.pdf");
-    if drop_once_files_appear(dir.path(), ocr.extract_pdf_text_quick(&pdf)).await {
-        assert_empty_after_drop(dir.path(), "a dropped pdftotext run").await;
-    } else {
-        // Finished first: the success path must still have cleaned up
-        assert_empty(dir.path(), "quick pdftotext extraction");
-    }
-}
-
-/// Two documents' quick extractions running at once each read their own
-/// sidecar: a name shared between concurrent calls (pid + millisecond) hands
-/// one job the other's text, or lets one guard delete the other's file.
-#[tokio::test]
-async fn concurrent_quick_extractions_read_their_own_text() {
-    let dir = tempfile::tempdir().unwrap();
-    let ocr = service(dir.path());
-    let pdfs = [
-        fixture("test_files/complex_content.pdf"),
-        fixture("test_files/multipage_test.pdf"),
-    ];
-    let mut expected = Vec::new();
-    for pdf in &pdfs {
-        expected.push(ocr.extract_pdf_text_quick(pdf).await.expect("pdftotext").0);
-    }
-    assert_ne!(expected[0], expected[1], "the fixtures must differ");
-    let runs = (0..16).map(|i| {
-        let ocr = &ocr;
-        let pdf = &pdfs[i % 2];
-        async move { (i % 2, ocr.extract_pdf_text_quick(pdf).await) }
-    });
-    for (which, got) in futures::future::join_all(runs).await {
-        let text = got.expect("each run finds its own text").0;
-        assert_eq!(
-            text, expected[which],
-            "run of fixture {which} read another document"
-        );
-    }
-    assert_empty(dir.path(), "concurrent quick extractions");
-}
-
-/// The same for [`crate::ocr::OcrService::extract_text_from_pdf`], whose
-/// sidecar used to be one fixed name per process.
+/// Extractions running at once each read their own sidecar: a name shared
+/// between concurrent calls hands one job the other's text, or lets one guard
+/// delete the other's file.
 #[tokio::test]
 async fn concurrent_service_pdf_extractions_read_their_own_text() {
     let dir = tempfile::tempdir().unwrap();

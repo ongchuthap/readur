@@ -820,10 +820,9 @@ startxref
 
     #[test]
     fn test_full_extraction_decision_chain_text_pdf() {
-        // Simulates the full decision tree from enhanced.rs extract_text_from_pdf:
+        // Simulates how a PDF without pictures is read:
         //   1. pdftotext → if ≥5 words, done
-        //   2. ocrmypdf --sidecar → if ≥5 words, done
-        //   3. ocrmypdf full OCR (strategy 1 → strategy 2)
+        //   2. ocrmypdf full OCR (strategy 1 → strategy 2)
 
         let temp_dir = create_temp_dir();
         let input = temp_dir.path().join("text.pdf");
@@ -853,27 +852,7 @@ startxref
             }
         }
 
-        // Step 2: ocrmypdf --sidecar
-        let sidecar_out = temp_dir.path().join("sidecar.txt");
-        let sidecar = Command::new("ocrmypdf")
-            .arg("--skip-text")
-            .arg("--sidecar")
-            .arg(sidecar_out.to_str().unwrap())
-            .arg(input.to_str().unwrap())
-            .arg("-")
-            .output()
-            .expect("sidecar failed");
-
-        if sidecar.status.success() {
-            if let Ok(text) = std::fs::read_to_string(&sidecar_out) {
-                let words = text.split_whitespace().count();
-                if words > 5 {
-                    return; // Sidecar path succeeded
-                }
-            }
-        }
-
-        // Step 3: Full OCR (should not be needed for a text PDF, but must not fail)
+        // Step 2: Full OCR (should not be needed for a text PDF, but must not fail)
         let ocr_out = temp_dir.path().join("ocrd.pdf");
         let mut cmd = Command::new("ocrmypdf");
         for arg in ocrmypdf_strategy1_args() {
@@ -946,11 +925,11 @@ startxref
     }
 
     // -----------------------------------------------------------------------
-    // EnhancedOcrService integration: pdf_has_images, get_pdf_page_count
+    // EnhancedOcrService integration: pdf_pages, get_pdf_page_count
     // -----------------------------------------------------------------------
 
     #[tokio::test]
-    async fn test_service_pdf_has_images_text_only() {
+    async fn test_service_pdf_pages_text_only() {
         let temp_dir = create_temp_dir();
         let temp_path = temp_dir.path().to_str().unwrap().to_string();
         let service = create_test_service(&temp_path).await;
@@ -958,9 +937,10 @@ startxref
         let input = temp_dir.path().join("text.pdf");
         create_text_pdf(input.to_str().unwrap());
 
-        let has_images = service.pdf_has_images(input.to_str().unwrap()).await;
-        assert!(
-            !has_images,
+        let pages = service.pdf_pages(input.to_str().unwrap()).await.unwrap();
+        assert_eq!(pages.len(), 1);
+        assert_eq!(
+            pages[0].picture_share, 0.0,
             "Text-only PDF should not be detected as having images"
         );
     }

@@ -14,10 +14,15 @@ use anyhow::{anyhow, Result};
 
 use crate::models::Settings;
 
-/// Longest OCR timeout that can take effect: the queue maintenance task
-/// resets jobs that have been processing for 10 minutes (to recover from a
-/// crashed worker), so a longer timeout would never be reached.
+/// Longest OCR timeout that can be set, for each [`PAGES_PER_TIMEOUT`] pages.
+/// A running job may take longer than the 10 minutes after which queue
+/// maintenance resets stale ones: it keeps its heartbeat.
 pub const MAX_OCR_TIMEOUT_SECONDS: i32 = 600;
+
+/// The OCR timeout is for this many pages. A longer document gets it again
+/// for every further so many: a page takes a second or a few, and one limit
+/// for all documents would never let a scanned book finish.
+pub const PAGES_PER_TIMEOUT: usize = 25;
 
 /// The settings a document is processed with: its owner's, or the defaults
 /// with the server's OCR timeout when the owner has none saved (or the
@@ -29,14 +34,15 @@ pub fn settings_for_processing(stored: Option<Settings>, server_timeout_seconds:
     })
 }
 
-/// The longest a document processed with `settings` may spend in OCR, at
-/// most [`MAX_OCR_TIMEOUT_SECONDS`].
-pub fn ocr_timeout(settings: &Settings) -> Duration {
-    Duration::from_secs(
-        settings
-            .ocr_timeout_seconds
-            .clamp(1, MAX_OCR_TIMEOUT_SECONDS) as u64,
-    )
+/// The longest a document of `pages` pages processed with `settings` may
+/// spend in OCR: the owner's timeout, at most [`MAX_OCR_TIMEOUT_SECONDS`],
+/// for each started [`PAGES_PER_TIMEOUT`] pages.
+pub fn ocr_time_limit(settings: &Settings, pages: usize) -> Duration {
+    let timeout = settings
+        .ocr_timeout_seconds
+        .clamp(1, MAX_OCR_TIMEOUT_SECONDS) as u64;
+    let times = pages.div_ceil(PAGES_PER_TIMEOUT).max(1) as u64;
+    Duration::from_secs(timeout.saturating_mul(times))
 }
 
 /// Runs `work`, failing it with a timeout error (classified `ocr_timeout`)
@@ -78,29 +84,38 @@ mod tests {
             ..Settings::default()
         };
         let settings = settings_for_processing(Some(stored), 300);
-        assert_eq!(ocr_timeout(&settings), Duration::from_secs(42));
+        assert_eq!(ocr_time_limit(&settings, 1), Duration::from_secs(42));
     }
 
     #[test]
     fn server_timeout_is_used_without_saved_settings() {
         let settings = settings_for_processing(None, 450);
-        assert_eq!(ocr_timeout(&settings), Duration::from_secs(450));
+        assert_eq!(ocr_time_limit(&settings, 1), Duration::from_secs(450));
         // An out-of-range server value cannot wrap into a negative timeout.
         let settings = settings_for_processing(None, u64::MAX);
         assert_eq!(settings.ocr_timeout_seconds, i32::MAX);
     }
 
     #[test]
-    fn timeouts_stop_where_stale_job_recovery_starts() {
+    fn a_timeout_is_at_most_ten_minutes() {
         let long = Settings {
             ocr_timeout_seconds: 1800,
             ..Settings::default()
         };
-        assert_eq!(ocr_timeout(&long), Duration::from_secs(600));
+        assert_eq!(ocr_time_limit(&long, 1), Duration::from_secs(600));
         assert_eq!(
-            ocr_timeout(&settings_for_processing(None, 3600)),
+            ocr_time_limit(&settings_for_processing(None, 3600), 1),
             Duration::from_secs(600)
         );
+    }
+
+    #[test]
+    fn long_documents_get_the_timeout_for_every_25_pages() {
+        let settings = settings_for_processing(None, 300);
+        for (pages, times) in [(0, 1), (1, 1), (25, 1), (26, 2), (200, 8)] {
+            let limit = Duration::from_secs(300 * times);
+            assert_eq!(ocr_time_limit(&settings, pages), limit, "{pages} pages");
+        }
     }
 
     #[tokio::test]

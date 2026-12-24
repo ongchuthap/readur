@@ -340,7 +340,7 @@ async fn documents_are_processed_with_their_owners_settings() {
     let stored = ctx.state.db.get_user_settings(user_id).await.unwrap();
     let settings = readur::ocr::user_settings::settings_for_processing(stored, 900);
     assert_eq!(
-        readur::ocr::user_settings::ocr_timeout(&settings).as_secs(),
+        readur::ocr::user_settings::ocr_time_limit(&settings, 1).as_secs(),
         45
     );
     assert_eq!(
@@ -352,7 +352,7 @@ async fn documents_are_processed_with_their_owners_settings() {
     let none = ctx.state.db.get_user_settings(other).await.unwrap();
     let settings = readur::ocr::user_settings::settings_for_processing(none, 420);
     assert_eq!(
-        readur::ocr::user_settings::ocr_timeout(&settings).as_secs(),
+        readur::ocr::user_settings::ocr_time_limit(&settings, 1).as_secs(),
         420
     );
 }

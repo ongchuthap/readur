@@ -299,7 +299,7 @@ mod engines {
                 ..settings()
             });
             let pages = ocr
-                .extract_pdf_pages_as_images(&pdf, &params)
+                .render_pdf_pages(&pdf, 1, 1, &params)
                 .await
                 .unwrap();
             assert!(

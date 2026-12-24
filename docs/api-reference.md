@@ -531,7 +531,17 @@ Authorization: Bearer <token>
       "ocr_confidence": 95.5,
       "ocr_word_count": 6,
       "ocr_processing_time_ms": 840,
-      "ocr_status": "completed"
+      "ocr_status": "completed",
+      "glance": {
+        "document_type": null,
+        "correspondent": null,
+        "document_date": null,
+        "is_photo": false,
+        "width": null,
+        "height": null,
+        "taken_at": null,
+        "place": null
+      }
     }
   ],
   "pagination": {
@@ -543,7 +553,7 @@ Authorization: Bearer <token>
 }
 ```
 
-`labels` holds the document's labels in the format of [Create a Label](#create-a-label). `file_path` is the document's storage path on the server; only administrators see it, everyone else (the owner included) gets `null`, here and wherever else a document is returned (`GET /api/documents/{id}`, `GET /api/documents/duplicates`, a source's `recent_documents`). `ocr_confidence` runs from 0 to 100. `ocr_status` is `pending`, `processing`, `completed` or `failed`. `has_more` says whether another page follows.
+`labels` holds the document's labels in the format of [Create a Label](#create-a-label). `file_path` is the document's storage path on the server; only administrators see it, everyone else (the owner included) gets `null`, here and wherever else a document is returned (`GET /api/documents/{id}`, `GET /api/documents/duplicates`, a source's `recent_documents`). `ocr_confidence` runs from 0 to 100. `ocr_status` is `pending`, `processing`, `completed` or `failed`. `glance` is what a card says besides the name, and comes with lists and search results only: the kind of document, who sent it and the date on it, or for a picture (`is_photo` when it is a photograph and not a picture of a paper) its size in pixels, when it was taken by the clock on the wall there, and the place; what is not known (yet) is `null`. `has_more` says whether another page follows.
 
 #### Upload a Document
 

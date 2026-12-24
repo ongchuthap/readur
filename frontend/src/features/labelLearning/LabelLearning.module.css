@@ -21,6 +21,11 @@
   min-width: 0;
 }
 
+.chip {
+  flex: none;
+  max-width: 60%;
+}
+
 .why {
   flex: 1 1 auto;
   min-width: 0;

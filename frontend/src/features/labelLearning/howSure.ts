@@ -11,6 +11,13 @@ export function howSure(t: TFunction, label: LearnedLabel, leastExamples: number
         defaultValue: 'Sure: right {{right}} times in 100 when tested',
       });
     case 'suggests':
+      // Then it is these that keep it from being sure.
+      if (label.others > 0) {
+        return t('labelLearning.suggestsOthers', {
+          count: label.others,
+          defaultValue: 'Only suggested: {{count}} documents without a label of yours look the same',
+        });
+      }
       return t('labelLearning.suggests', {
         right,
         defaultValue: 'Only suggested: right {{right}} times in 100 when tested',

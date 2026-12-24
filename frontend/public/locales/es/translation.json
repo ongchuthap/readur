@@ -4086,6 +4086,8 @@
     "never": "Aprende solo cuando una etiqueta está en {{count}} documentos",
     "sure": "Seguro: acierta {{right}} de cada 100 veces en las pruebas",
     "suggests": "Solo sugerencia: acierta {{right}} de cada 100 veces en las pruebas",
+    "suggestsOthers_one": "Solo sugerencia: un documento sin etiqueta tuya se parece",
+    "suggestsOthers_other": "Solo sugerencia: {{count}} documentos sin etiqueta tuya se parecen",
     "silent": "No hay un patrón claro, así que no se sugiere",
     "tooFew_one": "Ponla en un documento más para que se sugiera",
     "tooFew_other": "Ponla en {{count}} documentos más para que se sugiera",
@@ -4099,5 +4101,27 @@
     "showAll": "Ver las {{count}}",
     "saveFailed": "No se pudo guardar tu respuesta",
     "failed": "No ha funcionado. Inténtalo de nuevo."
+  },
+  "likeness": {
+    "similar": "Documentos parecidos",
+    "showAll": "Ver los {{count}}",
+    "maybeTwice": "Puede que este papel esté guardado dos veces",
+    "alsoAs": "También como «{{name}}»",
+    "compare": "Comparar",
+    "comparePair": "Comparar {{first}} con {{second}}",
+    "compareTitle": "¿Es el mismo papel?",
+    "compareHint": "Los dos textos son casi iguales, también en números y nombres. Al responder no se borra nada.",
+    "same": "El mismo papel",
+    "different": "No es el mismo",
+    "keepWhich": "Puedes borrar uno de los dos o conservar ambos.",
+    "keepBoth": "Conservar ambos",
+    "deleteThis": "Borrar este",
+    "added": "Añadido: {{when}}",
+    "saveFailed": "No se pudo guardar tu respuesta",
+    "maybeSame": "Quizá el mismo papel",
+    "first": "Guardado primero",
+    "second": "Guardado después",
+    "pending_one": "Falta un documento por comparar",
+    "pending_other": "Faltan {{count}} documentos por comparar"
   }
 }

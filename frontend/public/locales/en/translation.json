@@ -4086,6 +4086,8 @@
     "never": "Learns by itself once a label is on {{count}} documents",
     "sure": "Sure: right {{right}} times in 100 when tested",
     "suggests": "Only suggested: right {{right}} times in 100 when tested",
+    "suggestsOthers_one": "Only suggested: one document without a label of yours looks the same",
+    "suggestsOthers_other": "Only suggested: {{count}} documents without a label of yours look the same",
     "silent": "No pattern found, so it is never suggested",
     "tooFew_one": "Give it to one more document to have it suggested",
     "tooFew_other": "Give it to {{count}} more documents to have it suggested",
@@ -4099,5 +4101,27 @@
     "showAll": "Show all {{count}}",
     "saveFailed": "Could not save your answer",
     "failed": "That did not work. Try again."
+  },
+  "likeness": {
+    "similar": "Similar documents",
+    "showAll": "Show all {{count}}",
+    "maybeTwice": "This paper may be stored twice",
+    "alsoAs": "Also as “{{name}}”",
+    "compare": "Compare",
+    "comparePair": "Compare {{first}} with {{second}}",
+    "compareTitle": "Is this the same paper?",
+    "compareHint": "The two texts are nearly the same, numbers and names included. Nothing is deleted by answering.",
+    "same": "The same paper",
+    "different": "Not the same",
+    "keepWhich": "You can delete one of the two, or keep both.",
+    "keepBoth": "Keep both",
+    "deleteThis": "Delete this one",
+    "added": "Added {{when}}",
+    "saveFailed": "Could not save your answer",
+    "maybeSame": "Perhaps the same paper",
+    "first": "Stored first",
+    "second": "Stored later",
+    "pending_one": "One document is still to be compared",
+    "pending_other": "{{count}} documents are still to be compared"
   }
 }

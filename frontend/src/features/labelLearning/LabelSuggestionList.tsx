@@ -89,7 +89,7 @@ export function LabelSuggestionList({ documentId, labels, version, onAccept, onT
       <ul className={styles.list}>
         {shown.map((s) => (
           <li key={s.label_id} className={styles.row}>
-            <Label label={asLabel(s)} size="small" />
+            <Label label={asLabel(s)} size="small" className={styles.chip} />
             <span className={styles.why} title={why(t, s)}>
               {why(t, s)}
             </span>

@@ -4085,6 +4085,7 @@
     "never": "Sẽ tự học khi có nhãn được gắn cho {{count}} tài liệu",
     "sure": "Chắc chắn: thử 100 lần thì đúng {{right}}",
     "suggests": "Chỉ gợi ý: thử 100 lần thì đúng {{right}}",
+    "suggestsOthers": "Chỉ gợi ý: còn {{count}} tài liệu trông giống vậy mà bạn chưa gắn nhãn",
     "silent": "Chưa thấy quy luật nên không gợi ý",
     "tooFew": "Gắn cho thêm {{count}} tài liệu nữa để được gợi ý",
     "notYet": "Chưa học",
@@ -4097,5 +4098,26 @@
     "showAll": "Xem cả {{count}} nhãn",
     "saveFailed": "Không lưu được câu trả lời",
     "failed": "Chưa được. Hãy thử lại."
+  },
+  "likeness": {
+    "similar": "Tài liệu tương tự",
+    "showAll": "Xem cả {{count}} tài liệu",
+    "maybeTwice": "Có thể tờ này đã được lưu hai lần",
+    "alsoAs": "Bản kia là “{{name}}”",
+    "compare": "So sánh",
+    "comparePair": "So sánh {{first}} với {{second}}",
+    "compareTitle": "Hai bản này là một tờ?",
+    "compareHint": "Hai văn bản gần như giống hệt, cả số lẫn tên. Trả lời xong không có gì bị xoá.",
+    "same": "Cùng một tờ",
+    "different": "Hai tờ khác nhau",
+    "keepWhich": "Bạn có thể xoá bớt một bản, hoặc giữ cả hai.",
+    "keepBoth": "Giữ cả hai",
+    "deleteThis": "Xoá bản này",
+    "added": "Thêm lúc {{when}}",
+    "saveFailed": "Không lưu được câu trả lời",
+    "maybeSame": "Có thể là cùng một tờ",
+    "first": "Bản lưu trước",
+    "second": "Bản lưu sau",
+    "pending": "Còn {{count}} tài liệu chưa so sánh"
   }
 }

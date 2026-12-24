@@ -129,7 +129,15 @@ fn learn_label(
         return (None, tested);
     }
     let judged = judge(&examples);
-    let sure = threshold(&judged, |_| 1.0, SURE);
+    // One that looks the same but has no label was more likely forgotten than left out.
+    let doubt = |e: &Example<'_>| {
+        if e.yes || e.weight >= LOOKED_AT {
+            1.0
+        } else {
+            UNLABELLED
+        }
+    };
+    let sure = threshold(&judged, doubt, SURE);
     let ask = threshold(
         &judged,
         |e| if e.yes { 1.0 } else { e.weight.min(1.0) },
@@ -332,6 +340,18 @@ mod tests {
         let Tested { trust, others, .. } = tested[0];
         assert_eq!(trust, Trust::Suggests, "{tested:?}");
         assert!((18..=23).contains(&others), "{tested:?}");
+    }
+
+    #[test]
+    fn a_few_forgotten_documents_do_not_spoil_a_label() {
+        let documents = documents(20);
+        let own: Vec<bool> = (0..40).map(|i| !(17..20).contains(&i)).collect();
+        let (_, tested) = learn(documents, &own, &[lesson((0..17).collect())]);
+        assert_eq!(
+            (tested[0].trust, tested[0].others),
+            (Trust::Sure, 3),
+            "{tested:?}"
+        );
     }
 
     #[test]

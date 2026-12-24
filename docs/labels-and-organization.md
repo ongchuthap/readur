@@ -205,7 +205,7 @@ Under **Settings > Labels**:
 | Suggest | Labels are suggested, you decide. This is how it starts |
 | Add by itself | A new document gets the labels Readur is sure of as soon as its text has been read. The others are suggested |
 
-Readur is sure of a label only when it was right at least 9 times in 10 on documents it had not learned from. That takes at least 8 documents with the label. Each label tells there how it did, and **Learn again now** starts over at once. Documents without any label of yours count as documents that do not have it, so a label you have only begun to give is suggested but not added by itself until most of the documents that should have it do.
+Readur is sure of a label only when it was right at least 9 times in 10 on documents it had not learned from. That takes at least 8 documents with the label. Each label tells there how it did, and **Learn again now** starts over at once. Documents without any label of yours that look the same count against it, though less, as you may just not have come to them. So a label you have only begun to give is suggested, but not added by itself until most of the documents that should have it do.
 
 Documents you already have are not labelled by themselves when you switch to "Add by itself", only new ones and those whose text is read again.
 

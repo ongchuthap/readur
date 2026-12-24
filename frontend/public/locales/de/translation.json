@@ -4086,6 +4086,8 @@
     "never": "Lernt von selbst, sobald ein Label an {{count}} Dokumenten ist",
     "sure": "Sicher: im Test {{right}} von 100 Mal richtig",
     "suggests": "Nur Vorschlag: im Test {{right}} von 100 Mal richtig",
+    "suggestsOthers_one": "Nur Vorschlag: Ein Dokument ohne Label von dir sieht genauso aus",
+    "suggestsOthers_other": "Nur Vorschlag: {{count}} Dokumente ohne Label von dir sehen genauso aus",
     "silent": "Kein Muster gefunden, daher kein Vorschlag",
     "tooFew_one": "Gib es noch einem Dokument, damit es vorgeschlagen wird",
     "tooFew_other": "Gib es noch {{count}} Dokumenten, damit es vorgeschlagen wird",
@@ -4099,5 +4101,27 @@
     "showAll": "Alle {{count}} anzeigen",
     "saveFailed": "Deine Antwort konnte nicht gespeichert werden",
     "failed": "Das hat nicht geklappt. Versuche es noch einmal."
+  },
+  "likeness": {
+    "similar": "Ähnliche Dokumente",
+    "showAll": "Alle {{count}} anzeigen",
+    "maybeTwice": "Dieses Papier ist vielleicht doppelt gespeichert",
+    "alsoAs": "Auch als „{{name}}“",
+    "compare": "Vergleichen",
+    "comparePair": "{{first}} mit {{second}} vergleichen",
+    "compareTitle": "Ist das dasselbe Papier?",
+    "compareHint": "Die beiden Texte sind fast gleich, auch bei Zahlen und Namen. Durch die Antwort wird nichts gelöscht.",
+    "same": "Dasselbe Papier",
+    "different": "Nicht dasselbe",
+    "keepWhich": "Du kannst eines der beiden löschen oder beide behalten.",
+    "keepBoth": "Beide behalten",
+    "deleteThis": "Dieses löschen",
+    "added": "Hinzugefügt: {{when}}",
+    "saveFailed": "Deine Antwort konnte nicht gespeichert werden",
+    "maybeSame": "Vielleicht dasselbe Papier",
+    "first": "Zuerst gespeichert",
+    "second": "Später gespeichert",
+    "pending_one": "Ein Dokument ist noch zu vergleichen",
+    "pending_other": "{{count}} Dokumente sind noch zu vergleichen"
   }
 }

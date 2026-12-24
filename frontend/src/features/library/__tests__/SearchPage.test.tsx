@@ -302,17 +302,13 @@ describe('Search page', () => {
       expect(screen.queryByRole('button', { name: /quick look/i })).not.toBeInTheDocument();
     });
 
-    test('too many matches asks the user to refine', async () => {
-      searchService.enhancedSearch.mockRejectedValue({
-        response: {
-          status: 413,
-          data: { error: 'Too many results', code: 'SEARCH_TOO_MANY_RESULTS', status: 413 },
-        },
-      });
-      renderSearch('/search?q=the');
-      expect(
-        await screen.findByRole('heading', { name: 'Too many matches — refine your search' }),
-      ).toBeInTheDocument();
+    test('a page past the end gives way to the last one', async () => {
+      searchService.enhancedSearch.mockImplementation(async (params: { offset?: number }) =>
+        params.offset ? searchResponse([], 2) : searchResponse(DOCS, 2),
+      );
+      renderSearch('/search?q=invoice&page=3');
+      await result(/invoice-march/);
+      expect(currentUrl()).toBe('/search?q=invoice');
     });
 
     test('an error offers to try again', async () => {

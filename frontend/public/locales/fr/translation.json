@@ -2137,7 +2137,8 @@
       "editor": "Modifier les étiquettes",
       "placeholder": "Rechercher ou créer des étiquettes…",
       "add": "Ajouter une étiquette",
-      "done": "Terminé"
+      "done": "Terminé",
+      "loadFailed": "Impossible de charger les étiquettes"
     },
     "pass": {
       "uploaded": "Import",
@@ -2191,7 +2192,8 @@
       "passwordBlank": "Un mot de passe ne peut pas contenir uniquement des espaces. Laissez-le vide pour un accès libre.",
       "expiresPast": "Choisissez une date d'expiration dans le futur.",
       "maxViewsInvalid": "La limite de vues doit être un nombre entier d'au moins 1.",
-      "create": "Créer le lien"
+      "create": "Créer le lien",
+      "urlFrom": "Lien de partage du {{when}}"
     },
     "details": {
       "yes": "Oui",
@@ -2403,8 +2405,6 @@
       "noMatchesHint": "Rien ne correspond à la recherche et aux filtres actuels.",
       "none": "Pas encore de documents",
       "noneHint": "Importez des fichiers ou connectez un dossier pour démarrer votre bibliothèque.",
-      "tooMany": "Trop de résultats — affinez votre recherche",
-      "tooManyHint": "Ajoutez un mot ou un filtre pour réduire les résultats.",
       "collection": "Rien dans « {{name}} » pour l’instant",
       "collectionHint": "Cherchez des documents, cochez ceux qui vont ici et choisissez « Enregistrer comme collection ».",
       "goSearch": "Aller à la recherche"
@@ -2698,8 +2698,7 @@
       "confirmRetryAll": "Relancer l’OCR de tous les documents en échec ?",
       "deleteFailed": "Impossible de supprimer les documents en échec",
       "deleteFailedButton": "Supprimer les documents en échec",
-      "deleted": "Documents en échec supprimés",
-      "failedBody": "Supprime tous les documents dont l’OCR a entièrement échoué, y compris ceux sans valeur de confiance. Commencez par l’aperçu.",
+      "failedBody": "Supprime tous les documents dont l’OCR a entièrement échoué, y compris ceux sans valeur de confiance. La suppression est définitive : commencez par l’aperçu.",
       "failedTitle": "Supprimer les documents dont l’OCR a échoué",
       "preview": "Aperçu",
       "previewFailed": "Impossible de prévisualiser les documents en échec",
@@ -2996,10 +2995,15 @@
       "confirmTitle_other": "Supprimer {{count}} documents sous {{threshold}} % ?",
       "delete": "Supprimer les résultats",
       "deleteFailed": "Impossible de supprimer les documents",
-      "deleted": "Documents supprimés",
-      "lead": "Trouvez les documents dont la confiance de reconnaissance du texte est sous un seuil. Prévisualisez les résultats avant de supprimer quoi que ce soit.",
+      "deletedCount_one": "{{count}} document supprimé",
+      "deletedCount_other": "{{count}} documents supprimés",
+      "foundNone": "Aucun document ne correspond",
+      "found_one": "{{count}} document correspond",
+      "found_other": "{{count}} documents correspondent",
+      "lead": "Trouvez les documents dont la confiance de reconnaissance du texte est sous un seuil. Les photos sont exclues. La suppression est définitive : prévisualisez d’abord les résultats.",
       "more": "et {{count}} de plus",
       "none": "n.d.",
+      "photosKept": "Les photos ne sont jamais concernées.",
       "preview": "Prévisualiser les résultats",
       "previewFailed": "Impossible de prévisualiser les documents à faible confiance",
       "results": "Résultats de l’aperçu",
@@ -3194,7 +3198,9 @@
         "server": "Le serveur a rencontré un problème. Réessayez.",
         "session": "Votre session a expiré. Reconnectez-vous.",
         "tooLarge": "Le fichier est trop volumineux.",
-        "labels": "Importé, mais les étiquettes n'ont pas pu être ajoutées."
+        "labels": "Importé, mais les étiquettes n'ont pas pu être ajoutées.",
+        "largerThan": "Dépasse {{size}} Mo.",
+        "unreadable": "Le fichier n’a pas pu être lu."
       },
       "labelDuplicate": "Une étiquette portant ce nom existe déjà.",
       "labelFailed": "Impossible de créer l’étiquette.",
@@ -3258,12 +3264,13 @@
         "store": "Le fichier est stocké.",
         "validate": "Le type et la taille sont vérifiés."
       },
-      "strategy": "Stratégie : {{strategy}} (événements de fichiers et analyses périodiques)",
       "system": "Serveur",
-      "systemDetail": "toutes les {{seconds}} s · fichiers de moins de {{hours}} h",
       "systemInfo": "Le dossier du serveur est défini par votre administrateur et s’applique à tous.",
       "today": "Terminés aujourd’hui",
-      "types": "Types de fichiers"
+      "types": "Types de fichiers",
+      "everySeconds": "toutes les {{seconds}} s",
+      "upToHours": "fichiers de moins de {{hours}} h",
+      "configFailed": "Impossible de charger les réglages du dossier du serveur."
     },
     "reason": {
       "details": "Détails techniques"
@@ -3787,6 +3794,10 @@
     "years": "Années",
     "zoomIn": "Zoomer",
     "zoomOut": "Ajuster à la fenêtre",
-    "ofRecord": "De"
+    "ofRecord": "De",
+    "skipped_one": "1 fichier n’a pas été ajouté",
+    "skipped_other": "{{count}} fichiers n’ont pas été ajoutés",
+    "skippedMore": "et {{count}} de plus",
+    "skippedWhy": "Seules les images sont conservées ici. Les documents s’ajoutent depuis la page de réception ; les vidéos ne peuvent pas être conservées."
   }
 }

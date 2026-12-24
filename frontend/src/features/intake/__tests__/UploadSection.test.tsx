@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -5,9 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../../services/api', async () => (await import('./intakeMocks')).apiModule);
 
 import { UploadSection } from '../upload/UploadSection';
-import { ACCEPTED_EXTENSIONS, MAX_FILE_SIZE } from '../upload/uploadConfig';
+import { READABLE_EXTENSIONS } from '../../../lib/readableTypes';
 import { isLit } from '../../board/litStore';
-import { api, apiError, labelService, ok, serveDefaults } from './intakeMocks';
+import { api, apiError, documentService, labelService, ok, serveDefaults } from './intakeMocks';
 import { renderIntake, resetIntakeState, settle } from './intakeTestUtils';
 
 const pdf = (name = 'invoice.pdf', size = 2048) => {
@@ -36,32 +37,24 @@ describe('Add documents: drop area (ported from UploadZone)', () => {
     expect(screen.getByText('Drop files to add')).toBeInTheDocument();
   });
 
-  it('lists the accepted file types', async () => {
+  it('lists the file types and the size the server takes', async () => {
     renderIntake(<UploadSection />);
     await settle();
-    const types = screen.getByText(/PDF · PNG/);
-    for (const ext of ['PDF', 'PNG', 'JPG', 'TIFF', 'TXT', 'DOCX'])
-      expect(types).toHaveTextContent(ext);
-    expect(ACCEPTED_EXTENSIONS).toEqual([
-      'PDF',
-      'PNG',
-      'JPG',
-      'JPEG',
-      'GIF',
-      'BMP',
-      'TIFF',
-      'TXT',
-      'RTF',
-      'DOC',
-      'DOCX',
-    ]);
+    expect(screen.getByText(/PDF · PNG · JPG · HEIC · DOCX · MD/)).toBeInTheDocument();
+    expect(screen.getByText('max 200 MB per file')).toBeInTheDocument();
   });
 
-  it('shows the 50 MB size limit', async () => {
+  it('takes everything the server reads while it has not said', async () => {
+    documentService.uploadOptions.mockImplementation(() => Promise.reject(apiError(404)));
+    const user = userEvent.setup();
     renderIntake(<UploadSection />);
     await settle();
     expect(screen.getByText('max 50 MB per file')).toBeInTheDocument();
-    expect(MAX_FILE_SIZE).toBe(50 * 1024 * 1024);
+    // Browsers know no type for many of these, so none is given.
+    const files = READABLE_EXTENSIONS.map((ext) => new File(['x'], `file.${ext.toUpperCase()}`));
+    await addFiles(user, files);
+    expect(screen.getByRole('button', { name: `Upload all (${files.length})` })).toBeEnabled();
+    for (const ext of ['heic', 'webp', 'xlsx', 'odt', 'md', 'csv']) expect(READABLE_EXTENSIONS).toContain(ext);
   });
 
   it('shows the Choose files button', async () => {
@@ -121,16 +114,30 @@ describe('Add documents: upload board', () => {
     expect(screen.getByRole('button', { name: 'Upload all (0)' })).toBeDisabled();
   });
 
-  it('rejects files over the size limit with a message', async () => {
+  it('names the files it does not take, with the reason', async () => {
     const user = userEvent.setup({ applyAccept: false });
     renderIntake(<UploadSection />);
     await settle();
-    await user.upload(fileInput(), [pdf('huge.pdf', MAX_FILE_SIZE + 1)]);
-    expect(await screen.findByRole('alert')).toHaveTextContent(/huge\.pdf/);
-    expect(screen.queryByRole('row', { name: /huge\.pdf/ })).not.toBeInTheDocument();
+    const film = new File(['x'], 'holiday.mov', { type: 'video/quicktime' });
+    await user.upload(fileInput(), [pdf('huge.pdf', 200 * 1024 * 1024 + 1), film, pdf('ok.pdf', 60 * 1024 * 1024)]);
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent('huge.pdf: Larger than 200 MB.');
+    expect(notice).toHaveTextContent('holiday.mov: This file type is not supported.');
+    expect(screen.queryByRole('row', { name: /huge\.pdf|holiday\.mov/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /ok\.pdf/ })).toBeInTheDocument();
   });
 
-  it('uploads with labels and OCR languages, then marks the new document', async () => {
+  it('counts the rejected files beyond the first few', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    renderIntake(<UploadSection />);
+    await settle();
+    await user.upload(fileInput(), Array.from({ length: 8 }, (_, i) => new File(['x'], `film-${i}.mov`)));
+    const notice = await screen.findByRole('alert');
+    expect(within(notice).getAllByRole('listitem')).toHaveLength(6);
+    expect(notice).toHaveTextContent('and 3 more');
+  });
+
+  it('uploads with progress, then marks the new document', async () => {
     api.post.mockImplementation(
       (
         _url: string,
@@ -153,8 +160,48 @@ describe('Add documents: upload board', () => {
     expect(isLit('document', 'doc-42')).toBe(true);
     const [url, form] = api.post.mock.calls[0];
     expect(url).toBe('/documents');
-    expect((form as FormData).get('ocr_languages[0]')).toBe('eng');
     expect((form as FormData).get('file')).toBeInstanceOf(File);
+  });
+
+  it('starts from the saved languages, and leaves them to the server when they are not changed', async () => {
+    const user = userEvent.setup();
+    renderIntake(<UploadSection />);
+    const chosen = await screen.findByRole('list', { name: 'Selected languages' });
+    expect(within(chosen).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'English',
+      'German(Primary)',
+    ]);
+    await addFiles(user, [pdf('a.pdf')]);
+    await user.click(screen.getByRole('button', { name: 'Upload all (1)' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+    const form = api.post.mock.calls[0][1] as FormData;
+    expect([...form.keys()].filter((key) => key.startsWith('ocr_language'))).toEqual([]);
+  });
+
+  it('sends the languages picked for these uploads, the primary one first', async () => {
+    const user = userEvent.setup();
+    renderIntake(<UploadSection />);
+    await user.click(await screen.findByRole('button', { name: 'Remove English' }));
+    await user.click(screen.getByRole('button', { name: /Add more languages/ }));
+    await user.click(screen.getByRole('checkbox', { name: 'English' }));
+    await addFiles(user, [pdf('a.pdf')]);
+    await user.click(screen.getByRole('button', { name: 'Upload all (1)' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+    const form = api.post.mock.calls[0][1] as FormData;
+    expect([form.get('ocr_languages[0]'), form.get('ocr_languages[1]')]).toEqual(['deu', 'eng']);
+  });
+
+  it("sends the file's own date ahead of the file", async () => {
+    const user = userEvent.setup();
+    renderIntake(<UploadSection />);
+    await settle();
+    const lastModified = Date.UTC(2019, 4, 1, 8, 30);
+    await addFiles(user, [new File(['x'], 'old.pdf', { type: 'application/pdf', lastModified })]);
+    await user.click(screen.getByRole('button', { name: 'Upload all (1)' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+    const form = api.post.mock.calls[0][1] as FormData;
+    expect(form.get('original_modified_at')).toBe('2019-05-01T08:30:00.000Z');
+    expect([...form.keys()]).toEqual(['original_modified_at', 'file']);
   });
 
   it('adds the chosen labels to each uploaded document', async () => {
@@ -340,5 +387,48 @@ describe('Add documents: upload board', () => {
     expect(screen.getByRole('heading', { name: 'Apply to these uploads' })).toBeInTheDocument();
     expect(screen.getAllByText(/^OCR languages/i)).toHaveLength(1);
     expect(screen.getByText('Labels')).toBeInTheDocument();
+  });
+});
+
+describe('Add documents: files outlive the page', () => {
+  function Tabs() {
+    const [shown, setShown] = useState(true);
+    return (
+      <>
+        <button onClick={() => setShown((s) => !s)}>Switch</button>
+        {shown ? <UploadSection /> : <p>Another tab</p>}
+      </>
+    );
+  }
+  const asksBeforeLeaving = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('keeps the files that wait while another tab is shown', async () => {
+    const user = userEvent.setup();
+    renderIntake(<Tabs />);
+    await settle();
+    await addFiles(user, [pdf('a.pdf')]);
+    await user.click(screen.getByRole('button', { name: 'Switch' }));
+    expect(screen.getByText('Another tab')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Switch' }));
+    expect(await screen.findByRole('row', { name: /a\.pdf/ })).toBeInTheDocument();
+  });
+
+  it('asks before the page is left while files wait, until they are uploaded', async () => {
+    const user = userEvent.setup();
+    renderIntake(<Tabs />);
+    await settle();
+    expect(asksBeforeLeaving()).toBe(false);
+    await addFiles(user, [pdf('a.pdf')]);
+    expect(asksBeforeLeaving()).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Switch' }));
+    expect(asksBeforeLeaving()).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Switch' }));
+    await user.click(await screen.findByRole('button', { name: 'Upload all (1)' }));
+    await waitFor(() => expect(isLit('document', 'doc-new')).toBe(true));
+    await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
   });
 });

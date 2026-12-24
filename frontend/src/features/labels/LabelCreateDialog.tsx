@@ -196,7 +196,6 @@ function LabelCreateDialog({
       onOpenChange={(next) => {
         if (!next) close();
       }}
-      isDismissable={!saving}
       title={
         isEditing
           ? t('labels.create.editTitle', 'Edit Label')

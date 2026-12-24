@@ -63,18 +63,15 @@ describe('SourceForm: type and per-type fields', () => {
     expect(screen.getByLabelText(/^password/i)).toHaveAttribute('type', 'password');
   });
 
-  it('switches to local-folder fields and its default folder', async () => {
+  it('switches to local-folder fields, without guessing a folder of the server', async () => {
     const user = userEvent.setup();
     renderForm();
     await chooseType(user, /local folder/i);
     expect(screen.getByRole('switch', { name: /scan subfolders/i })).toBeChecked();
     expect(screen.getByRole('switch', { name: /follow symbolic links/i })).not.toBeChecked();
     expect(screen.queryByRole('textbox', { name: /server url/i })).not.toBeInTheDocument();
-    expect(
-      within(screen.getByRole('list', { name: 'Directories to monitor' })).getByText(
-        '/home/user/Documents',
-      ),
-    ).toBeInTheDocument();
+    expect(field('Directories to monitor')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Directories to monitor' })).not.toBeInTheDocument();
   });
 
   it('switches to S3 fields: bucket, region, keys, endpoint, addressing style and prefix', async () => {
@@ -218,6 +215,31 @@ describe('SourceForm: folders and file types (ported from WebDAVTab)', () => {
     expect(field(/folders to monitor/i)).toHaveValue('');
   });
 
+  it('counts a folder and a file type that were typed but not added', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await chooseType(user, /local folder/i);
+    await user.type(field(/^name/i), 'Scanner');
+    expect(screen.getByRole('button', { name: 'Test connection' })).toBeDisabled();
+    await user.type(field('Directories to monitor'), ' /data/scans ');
+    await user.type(field(/file extensions/i), '.dwg');
+    await user.click(screen.getByRole('button', { name: 'Test connection' }));
+    await waitFor(() => expect(sourcesService.testConnection).toHaveBeenCalled());
+    expect(sourcesService.testConnection.mock.calls[0][0].config.watch_folders).toEqual(['/data/scans']);
+    await user.click(screen.getByRole('button', { name: 'Add connection' }));
+    await waitFor(() => expect(sourcesService.create).toHaveBeenCalled());
+    const { config } = sourcesService.create.mock.calls[0][0];
+    expect(config.watch_folders).toEqual(['/data/scans']);
+    expect(config.file_extensions).toContain('dwg');
+  });
+
+  it('starts with every document and image type the server reads', () => {
+    renderForm();
+    const types = within(screen.getByRole('list', { name: 'File extensions' }));
+    for (const ext of ['pdf', 'jpg', 'heic', 'webp', 'tif', 'doc', 'docx', 'xlsx', 'pptx', 'odt', 'md', 'csv', 'html'])
+      expect(types.getByText(ext)).toBeInTheDocument();
+  });
+
   it('adds a folder with Enter', async () => {
     const user = userEvent.setup();
     renderForm();
@@ -273,10 +295,10 @@ describe('SourceForm: folders and file types (ported from WebDAVTab)', () => {
   it('adds file extensions without a leading dot', async () => {
     const user = userEvent.setup();
     renderForm();
-    await user.type(field(/file extensions/i), '.docx');
+    await user.type(field(/file extensions/i), '.dwg');
     await user.click(screen.getByRole('button', { name: 'Add to File extensions' }));
     expect(
-      within(screen.getByRole('list', { name: 'File extensions' })).getByText('docx'),
+      within(screen.getByRole('list', { name: 'File extensions' })).getByText('dwg'),
     ).toBeInTheDocument();
   });
 
@@ -515,6 +537,7 @@ describe('SourceForm: local folders for regular users', () => {
     renderAs('user');
     await user.type(field(/^name/i), 'Scans');
     await chooseType(user, /local folder/i);
+    await user.type(field('Directories to monitor'), '/data');
     await user.click(screen.getByRole('button', { name: 'Add connection' }));
     await waitFor(() => expect(sourcesService.create).toHaveBeenCalled());
     expect(await screen.findAllByText('Only an administrator can add local folders.')).toHaveLength(

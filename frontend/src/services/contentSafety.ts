@@ -6,6 +6,7 @@
  * rendered top-level or in an unsandboxed frame.
  */
 
+/** Only types that browsers show: others, such as TIFF, would leave an empty tab or a broken picture. */
 const SAFE_INLINE_MIME_TYPES = new Set([
   'application/pdf',
   'image/png',
@@ -14,7 +15,6 @@ const SAFE_INLINE_MIME_TYPES = new Set([
   'image/gif',
   'image/webp',
   'image/bmp',
-  'image/tiff',
   'text/plain',
 ])
 

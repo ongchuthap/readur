@@ -2137,7 +2137,8 @@
       "editor": "Labels bearbeiten",
       "placeholder": "Labels suchen oder erstellen…",
       "add": "Label hinzufügen",
-      "done": "Fertig"
+      "done": "Fertig",
+      "loadFailed": "Labels konnten nicht geladen werden"
     },
     "pass": {
       "uploaded": "Upload",
@@ -2191,7 +2192,8 @@
       "passwordBlank": "Ein Passwort darf nicht nur aus Leerzeichen bestehen. Leer lassen für freien Zugriff.",
       "expiresPast": "Wähle einen Ablaufzeitpunkt in der Zukunft.",
       "maxViewsInvalid": "Das Aufruflimit muss eine ganze Zahl von mindestens 1 sein.",
-      "create": "Link erstellen"
+      "create": "Link erstellen",
+      "urlFrom": "Freigabelink vom {{when}}"
     },
     "details": {
       "yes": "Ja",
@@ -2403,8 +2405,6 @@
       "noMatchesHint": "Nichts passt zur aktuellen Suche und zu den Filtern.",
       "none": "Noch keine Dokumente",
       "noneHint": "Laden Sie Dateien hoch oder verbinden Sie einen Ordner, um Ihre Bibliothek zu beginnen.",
-      "tooMany": "Zu viele Treffer – verfeinern Sie die Suche",
-      "tooManyHint": "Fügen Sie ein Wort oder einen Filter hinzu, um die Ergebnisse einzugrenzen.",
       "collection": "Noch nichts in „{{name}}“",
       "collectionHint": "Suchen Sie nach Dokumenten, haken Sie die passenden an und wählen Sie „Als Sammlung speichern“.",
       "goSearch": "Zur Suche"
@@ -2698,8 +2698,7 @@
       "confirmRetryAll": "OCR für alle fehlgeschlagenen Dokumente wiederholen?",
       "deleteFailed": "Die fehlgeschlagenen Dokumente konnten nicht gelöscht werden",
       "deleteFailedButton": "Fehlgeschlagene Dokumente löschen",
-      "deleted": "Fehlgeschlagene Dokumente gelöscht",
-      "failedBody": "Entfernt alle Dokumente, bei denen die OCR vollständig fehlgeschlagen ist, auch solche ohne Konfidenzwert. Zuerst die Vorschau prüfen.",
+      "failedBody": "Entfernt alle Dokumente, bei denen die OCR vollständig fehlgeschlagen ist, auch solche ohne Konfidenzwert. Gelöscht wird endgültig, prüfen Sie daher zuerst die Vorschau.",
       "failedTitle": "Dokumente mit fehlgeschlagener OCR löschen",
       "preview": "Vorschau",
       "previewFailed": "Vorschau der fehlgeschlagenen Dokumente nicht möglich",
@@ -2996,10 +2995,15 @@
       "confirmTitle_other": "{{count}} Dokumente unter {{threshold}} % löschen?",
       "delete": "Treffer löschen",
       "deleteFailed": "Die Dokumente konnten nicht gelöscht werden",
-      "deleted": "Dokumente gelöscht",
-      "lead": "Finden Sie Dokumente, deren Texterkennungs-Konfidenz unter einem Schwellenwert liegt. Prüfen Sie die Treffer in der Vorschau, bevor Sie etwas löschen.",
+      "deletedCount_one": "{{count}} Dokument gelöscht",
+      "deletedCount_other": "{{count}} Dokumente gelöscht",
+      "foundNone": "Keine Dokumente gefunden",
+      "found_one": "{{count}} Dokument gefunden",
+      "found_other": "{{count}} Dokumente gefunden",
+      "lead": "Finden Sie Dokumente, deren Texterkennungs-Konfidenz unter einem Schwellenwert liegt. Fotos sind ausgenommen. Gelöscht wird endgültig, prüfen Sie daher zuerst die Vorschau.",
       "more": "und {{count}} weitere",
       "none": "k. A.",
+      "photosKept": "Fotos sind nie dabei.",
       "preview": "Treffer anzeigen",
       "previewFailed": "Vorschau der Dokumente mit niedriger Konfidenz nicht möglich",
       "results": "Vorschauergebnis",
@@ -3194,7 +3198,9 @@
         "server": "Beim Server ist ein Problem aufgetreten. Versuchen Sie es erneut.",
         "session": "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.",
         "tooLarge": "Die Datei ist zu groß.",
-        "labels": "Hochgeladen, aber die Labels konnten nicht hinzugefügt werden."
+        "labels": "Hochgeladen, aber die Labels konnten nicht hinzugefügt werden.",
+        "largerThan": "Größer als {{size}} MB.",
+        "unreadable": "Die Datei konnte nicht gelesen werden."
       },
       "labelDuplicate": "Ein Label mit diesem Namen existiert bereits.",
       "labelFailed": "Das Label konnte nicht erstellt werden.",
@@ -3258,12 +3264,13 @@
         "store": "Die Datei wird gespeichert.",
         "validate": "Typ und Größe werden geprüft."
       },
-      "strategy": "Strategie: {{strategy}} (Dateiereignisse plus regelmäßige Scans)",
       "system": "Server",
-      "systemDetail": "alle {{seconds}} s · Dateien bis {{hours}} h alt",
       "systemInfo": "Der Serverordner wird von Ihrer Administration festgelegt und gilt für alle.",
       "today": "Heute erledigt",
-      "types": "Dateitypen"
+      "types": "Dateitypen",
+      "everySeconds": "alle {{seconds}} s",
+      "upToHours": "Dateien bis {{hours}} h alt",
+      "configFailed": "Die Einstellungen des Serverordners konnten nicht geladen werden."
     },
     "reason": {
       "details": "Technische Details"
@@ -3787,6 +3794,10 @@
     "years": "Jahre",
     "zoomIn": "Vergrößern",
     "zoomOut": "An Fenster anpassen",
-    "ofRecord": "Von"
+    "ofRecord": "Von",
+    "skipped_one": "1 Datei wurde nicht hinzugefügt",
+    "skipped_other": "{{count}} Dateien wurden nicht hinzugefügt",
+    "skippedMore": "und {{count}} weitere",
+    "skippedWhy": "Hier werden nur Bilder abgelegt. Dokumente fügen Sie auf der Eingangsseite hinzu; Videos können nicht aufbewahrt werden."
   }
 }

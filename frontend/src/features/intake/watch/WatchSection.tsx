@@ -2,7 +2,8 @@ import { useContext, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BoardTable, Button, Pass, PassCell, StatusMark, useToast, type BoardColumn, type StatusState } from '../../../ui';
 import { Refresh } from '../../../ui/icons';
-import { queueService, userWatchService } from '../../../services/api';
+import { api, queueService, userWatchService } from '../../../services/api';
+import type { ServerConfiguration } from '../../../types/generated';
 import { useAuth } from '../../../contexts/AuthContext';
 import { isAdmin } from '../../../auth/roles';
 import { FeatureFlagsContext } from '../../../contexts/FeatureFlagsContext';
@@ -10,7 +11,6 @@ import { formatCount, formatMinutes } from '../shared/format';
 import { ConfirmDialog, Notice, sharedStyles } from '../shared/parts';
 import { useInterval } from '../shared/useInterval';
 import { useLoader } from '../shared/useLoader';
-import { SYSTEM_WATCH } from './watchConfig';
 import styles from './Watch.module.css';
 
 export const QUEUE_POLL_MS = 30_000;
@@ -19,15 +19,17 @@ interface WatchedLocation {
   id: string;
   scope: string;
   path: string;
-  state: StatusState;
+  /** Left out when nothing says whether the folder can be read. */
+  state?: StatusState;
   detail: string;
 }
 
-/** The server's watch folder, the user's own watch folder (when enabled) and the OCR queue. */
+/** The server's watch folder (for administrators, who may read its settings), the user's own watch folder (when enabled) and the OCR queue. */
 export function WatchSection() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const { user } = useAuth();
+  const admin = isAdmin(user);
   const flags = useContext(FeatureFlagsContext)?.flags;
   const perUser = Boolean(user && flags?.enablePerUserWatch);
   const queueId = useId();
@@ -37,6 +39,7 @@ export function WatchSection() {
   const [creating, setCreating] = useState(false);
 
   const queue = useLoader(async () => (await queueService.getStats()).data, []);
+  const server = useLoader(async () => (await api.get<ServerConfiguration>('/settings/config')).data, [], admin);
   const personal = useLoader(async () => (await userWatchService.getUserWatchDirectory(user!.id)).data, [user?.id], perUser);
 
   // Keep the queue figures fresh while the section is open.
@@ -78,18 +81,22 @@ export function WatchSection() {
     }
   };
 
-  const locations: WatchedLocation[] = [
-    {
+  const locations: WatchedLocation[] = [];
+  const config = server.data;
+  if (config?.watch_folder) {
+    const { watch_interval_seconds: seconds, max_file_age_hours: hours } = config;
+    locations.push({
       id: 'system',
       scope: t('intake.watch.system', 'Server'),
-      path: SYSTEM_WATCH.folder,
-      state: 'healthy',
-      detail: t('intake.watch.systemDetail', 'every {{seconds}} s · files up to {{hours}} h old', {
-        seconds: SYSTEM_WATCH.intervalSeconds,
-        hours: SYSTEM_WATCH.maxFileAgeHours,
-      }),
-    },
-  ];
+      path: config.watch_folder,
+      detail: [
+        seconds ? t('intake.watch.everySeconds', 'every {{seconds}} s', { seconds }) : null,
+        hours ? t('intake.watch.upToHours', 'files up to {{hours}} h old', { hours }) : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    });
+  }
   if (perUser && personal.data) {
     locations.push({
       id: 'personal',
@@ -105,7 +112,7 @@ export function WatchSection() {
   const columns: BoardColumn<WatchedLocation>[] = [
     { id: 'path', label: t('intake.watch.col.path', 'Folder'), mono: true, render: (l) => l.path },
     { id: 'scope', hideOnNarrow: true, label: t('intake.watch.col.scope', 'Scope'), width: 120, render: (l) => l.scope },
-    { id: 'status', label: t('intake.watch.col.status', 'Status'), width: 120, render: (l) => <StatusMark state={l.state} size="sm" /> },
+    { id: 'status', label: t('intake.watch.col.status', 'Status'), width: 120, render: (l) => (l.state ? <StatusMark state={l.state} size="sm" /> : '—') },
     { id: 'detail', hideOnNarrow: true, label: t('intake.watch.col.detail', 'Details'), render: (l) => l.detail },
   ];
 
@@ -119,6 +126,7 @@ export function WatchSection() {
           icon={<Refresh fontSize="inherit" />}
           onPress={() => {
             void queue.reload();
+            if (admin) void server.reload();
             if (perUser) void personal.reload();
           }}
           isPending={queue.isLoading && Boolean(stats)}
@@ -152,18 +160,23 @@ export function WatchSection() {
 
       <section className={sharedStyles.stack} aria-labelledby={locationsId}>
         <h2 id={locationsId} className={sharedStyles.heading}>{t('intake.watch.locations', 'Watched folders')}</h2>
-        {!isAdmin(user) ? (
+        {!admin ? (
           <p className={sharedStyles.lead}>
             {t('intake.watch.systemInfo', 'The server folder is set by your administrator and applies to everyone.')}
           </p>
         ) : null}
-        <BoardTable
-          aria-labelledby={locationsId}
-          columns={columns}
-          rows={locations}
-          getRowId={(l) => l.id}
-          density="compact"
-        />
+        {server.error && !config ? (
+          <Notice tone="danger" live="alert" title={t('intake.watch.configFailed', 'Could not load the settings of the server folder.')} />
+        ) : null}
+        {locations.length > 0 ? (
+          <BoardTable
+            aria-labelledby={locationsId}
+            columns={columns}
+            rows={locations}
+            getRowId={(l) => l.id}
+            density="compact"
+          />
+        ) : null}
         {perUser && personal.error ? (
           <Notice tone="danger" title={t('intake.watch.personalFailed', 'Could not load your watch folder.')} />
         ) : null}
@@ -177,10 +190,12 @@ export function WatchSection() {
             </Button>
           </div>
         ) : null}
-        <div className={styles.types}>
-          <span className={sharedStyles.heading}>{t('intake.watch.types', 'File types')}</span>
-          <span className={sharedStyles.mono}>{SYSTEM_WATCH.allowedTypes.map((type) => `.${type}`).join(' ')}</span>
-        </div>
+        {config ? (
+          <div className={styles.types}>
+            <span className={sharedStyles.heading}>{t('intake.watch.types', 'File types')}</span>
+            <span className={sharedStyles.mono}>{config.allowed_file_types.map((type) => `.${type}`).join(' ')}</span>
+          </div>
+        ) : null}
       </section>
 
       <section className={sharedStyles.stack} aria-label={t('intake.watch.howTitle', 'How the watch folder works')}>
@@ -192,9 +207,6 @@ export function WatchSection() {
           <li>{t('intake.watch.step.store', 'The file is stored.')}</li>
           <li>{t('intake.watch.step.queue', 'It joins the OCR queue.')}</li>
         </ol>
-        <p className={sharedStyles.meta}>
-          {t('intake.watch.strategy', 'Strategy: {{strategy}} (file events plus periodic scans)', { strategy: SYSTEM_WATCH.strategy })}
-        </p>
       </section>
 
       <ConfirmDialog

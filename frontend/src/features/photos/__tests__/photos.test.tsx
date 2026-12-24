@@ -169,6 +169,61 @@ describe('the photo library', () => {
     // A HEIC picture has no type in the browser; text is not a photo.
     expect(vi.mocked(documentService.upload).mock.calls.map(([file]) => file.name)).toEqual(['a.jpg', 'b.heic', 'c.png']);
   });
+
+  it.each(['picked', 'dropped'])('names the videos and other files it skips when they are %s', async (how) => {
+    vi.mocked(documentService.upload).mockResolvedValue(answer({}));
+    const { container } = open('/photos');
+    await screen.findByRole('region', { name: /May 2026/ });
+    const files = [
+      new File(['x'], 'a.jpg', { type: 'image/jpeg' }),
+      new File(['x'], 'holiday.mov', { type: 'video/quicktime' }),
+      ...Array.from({ length: 6 }, (_, i) => new File(['x'], `note-${i}.txt`, { type: 'text/plain' })),
+    ];
+    if (how === 'picked') fireEvent.change(container.querySelector('input[type=file]') as HTMLInputElement, { target: { files } });
+    else fireEvent.drop(screen.getByRole('heading', { name: 'Photos' }), { dataTransfer: { files, types: ['Files'] } });
+    const title = await screen.findByText('7 files were not added');
+    const notice = title.closest('[role="status"]') as HTMLElement;
+    expect(notice).toHaveTextContent('holiday.mov, note-0.txt');
+    expect(notice).toHaveTextContent('and 2 more');
+    expect(notice).toHaveTextContent('videos cannot be kept');
+    await waitFor(() => expect(vi.mocked(documentService.upload).mock.calls.map(([file]) => file.name)).toEqual(['a.jpg']));
+    await userEvent.click(within(notice).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText('7 files were not added')).not.toBeInTheDocument();
+  });
+
+  it('asks before the page is left while photos are being added', async () => {
+    let finish: (value: never) => void = () => undefined;
+    vi.mocked(documentService.upload).mockImplementation(() => new Promise((done) => (finish = done)));
+    const { container } = open('/photos');
+    await screen.findByRole('region', { name: /May 2026/ });
+    const asks = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    expect(asks()).toBe(false);
+    const files = [new File(['x'], 'a.jpg', { type: 'image/jpeg' })];
+    fireEvent.change(container.querySelector('input[type=file]') as HTMLInputElement, { target: { files } });
+    expect(asks()).toBe(true);
+    finish(answer({}));
+    await waitFor(() => expect(asks()).toBe(false));
+  });
+
+  it('lets go of the words searched for when a person is picked', async () => {
+    photos.get.mockResolvedValue(
+      answer(detail(LAKE, { faces: [{ id: 'f-1', group_id: 'g-1', area: [0.1, 0.1, 0.2, 0.3], person: AN }] })),
+    );
+    open('/photos');
+    const search = await screen.findByRole('searchbox', { name: 'Search photos' });
+    await userEvent.type(search, 'lake');
+    await waitFor(() => expect(where).toBe('/photos?q=lake'));
+    // The old list is on screen until the new one is asked for.
+    await waitFor(() => expect(photos.list).toHaveBeenCalledWith(expect.objectContaining({ query: 'lake' }), expect.anything()));
+    await userEvent.click(await screen.findByRole('button', { name: /lake\.jpg/ }));
+    const viewer = await screen.findByRole('dialog', { name: 'lake.jpg' });
+    await userEvent.click(await within(viewer).findByRole('link', { name: 'Nguyễn Văn An' }));
+    await waitFor(() => expect(where).toBe('/photos?person=p-1'));
+    await waitFor(() => expect(screen.getByRole('searchbox', { name: 'Search photos' })).toHaveValue(''));
+    // Longer than the pause after which typed words go to the address.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(where).toBe('/photos?person=p-1');
+  });
 });
 
 describe('people in photos', () => {

@@ -9,18 +9,21 @@ export type NewLabel = Omit<
 
 export interface LabelSaveResult {
   ok: boolean;
-  /** After a failure: the labels rolled back to, or null when a newer save kept its own. */
+  /** After a failure: the labels now shown, with the failed change taken back. */
   restored: LabelData[] | null;
 }
 
 export interface UseDocumentLabelsResult {
   labels: LabelData[];
   available: LabelData[];
+  /** True until the labels were read once. */
   isLoading: boolean;
+  /** The labels could not be read, so nothing is known that could be edited. */
+  failed: boolean;
   /**
-   * Shows `next` at once and saves it. A failed save rolls the labels back to the last ones the
-   * server accepted and resolves with those, unless a newer save has started since (an older
-   * failure must not undo a newer change); then nothing rolls back and `restored` is null.
+   * Shows `next` at once and saves what differs from the labels on screen: labels something else
+   * gave the document meanwhile (an analysis, another window) stay. A failed save takes back
+   * only its own change, so it cannot undo a newer one.
    */
   save: (next: LabelData[]) => Promise<LabelSaveResult>;
   create: (label: NewLabel) => Promise<LabelData>;
@@ -28,59 +31,107 @@ export interface UseDocumentLabelsResult {
   reload: () => void;
 }
 
+interface Change {
+  mode: 'add' | 'remove';
+  labels: LabelData[];
+}
+
+const missingFrom = (labels: LabelData[], others: LabelData[]) =>
+  labels.filter((label) => !others.some((other) => other.id === label.id));
+
+function changesBetween(before: LabelData[], after: LabelData[]): Change[] {
+  const changes: Change[] = [
+    { mode: 'add', labels: missingFrom(after, before) },
+    { mode: 'remove', labels: missingFrom(before, after) },
+  ];
+  return changes.filter((change) => change.labels.length > 0);
+}
+
+/** `labels` as they were before `changes`. */
+function takenBack(labels: LabelData[], changes: Change[]): LabelData[] {
+  return changes.reduce(
+    (now, change) =>
+      change.mode === 'add'
+        ? missingFrom(now, change.labels)
+        : [...now, ...missingFrom(change.labels, now)],
+    labels,
+  );
+}
+
 /** Labels on one document plus the user's label catalogue. */
 export function useDocumentLabels(documentId: string | undefined): UseDocumentLabelsResult {
   const [labels, setLabels] = useState<LabelData[]>([]);
   const [available, setAvailable] = useState<LabelData[]>([]);
-  const [isLoading, setLoading] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
-  // The newest save started, and the newest labels the server accepted.
-  const latest = useRef(0);
-  const saved = useRef<LabelData[]>([]);
+  // What is on screen, for telling what a save changes even before the next render.
+  const shown = useRef<LabelData[]>([]);
+  const saves = useRef({ started: 0, running: 0, reloadAfter: false });
+
+  const show = useCallback((next: LabelData[]) => {
+    shown.current = next;
+    setLabels(next);
+  }, []);
+
+  const reload = useCallback(() => {
+    setStatus((now) => (now === 'failed' ? 'loading' : now));
+    setAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     if (!documentId) return undefined;
     let cancelled = false;
-    setLoading(true);
-    Promise.allSettled([labelService.getDocumentLabels(documentId), labelService.list(false)]).then(
-      ([mine, all]) => {
+    const startedBefore = saves.current.started;
+    const savingAlready = saves.current.running > 0;
+    Promise.all([labelService.getDocumentLabels(documentId), labelService.list(false)])
+      .then(([mine, all]) => {
         if (cancelled) return;
-        if (mine.status === 'fulfilled' && Array.isArray(mine.value?.data)) {
-          setLabels(mine.value.data as LabelData[]);
-          saved.current = mine.value.data as LabelData[];
+        setAvailable(all.data as LabelData[]);
+        setStatus('ready');
+        // Read around a save, the answer may lack that change: ask again once it is stored.
+        if (savingAlready || saves.current.started !== startedBefore) {
+          if (saves.current.running > 0) saves.current.reloadAfter = true;
+          else reload();
+          return;
         }
-        if (all.status === 'fulfilled' && Array.isArray(all.value?.data))
-          setAvailable(all.value.data as LabelData[]);
-        setLoading(false);
-      },
-    );
+        show(mine.data as LabelData[]);
+      })
+      .catch(() => {
+        // A failed re-read keeps the labels already known.
+        if (!cancelled) setStatus((now) => (now === 'loading' ? 'failed' : now));
+      });
     return () => {
       cancelled = true;
     };
-  }, [documentId, attempt]);
-
-  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  }, [documentId, attempt, reload, show]);
 
   const save = useCallback(
     async (next: LabelData[]): Promise<LabelSaveResult> => {
       if (!documentId) return { ok: false, restored: null };
-      const seq = ++latest.current;
-      setLabels(next);
+      const open = changesBetween(shown.current, next);
+      saves.current.started += 1;
+      saves.current.running += 1;
+      show(next);
       try {
-        await labelService.setDocumentLabels(
-          documentId,
-          next.map((l) => l.id),
-        );
-        saved.current = next;
+        while (open.length > 0) {
+          const { labels: changed, mode } = open[0];
+          await labelService.bulkAssign([documentId], changed.map((l) => l.id), mode);
+          open.shift();
+        }
         notifyLabelsChanged();
         return { ok: true, restored: null };
       } catch {
-        if (latest.current !== seq) return { ok: false, restored: null };
-        setLabels(saved.current);
-        return { ok: false, restored: saved.current };
+        show(takenBack(shown.current, open));
+        return { ok: false, restored: shown.current };
+      } finally {
+        saves.current.running -= 1;
+        if (saves.current.running === 0 && saves.current.reloadAfter) {
+          saves.current.reloadAfter = false;
+          reload();
+        }
       }
     },
-    [documentId],
+    [documentId, reload, show],
   );
 
   const create = useCallback(async (label: NewLabel) => {
@@ -90,5 +141,13 @@ export function useDocumentLabels(documentId: string | undefined): UseDocumentLa
     return created;
   }, []);
 
-  return { labels, available, isLoading, save, create, reload };
+  return {
+    labels,
+    available,
+    isLoading: status === 'loading',
+    failed: status === 'failed',
+    save,
+    create,
+    reload,
+  };
 }

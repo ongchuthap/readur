@@ -22,13 +22,13 @@ import { CommentsPanel, useComments } from '../comments/CommentsPanel';
 import { DocumentDetails } from '../details/DocumentDetails';
 import { DeleteDocumentDialog, ProcessedImageDialog } from '../DocumentDialogs';
 import { saveBlob } from '../download';
-import { fileKind } from '../format';
+import { fileKind, isOcrActive } from '../format';
 import { useDocument } from '../hooks/useDocument';
 import { useDocumentLabels } from '../hooks/useDocumentLabels';
 import { useOcrText } from '../hooks/useOcrText';
 import { useRetryHistory } from '../hooks/useRetryHistory';
 import { useSourceName } from '../hooks/useSourceName';
-import { DocumentOverview, useKnowledge } from '../overview';
+import { ANALYSIS_POLL_MS, DocumentOverview, useKnowledge } from '../overview';
 import { DocumentViewer } from '../reading/DocumentViewer';
 import { OcrTextPanel } from '../reading/OcrTextPanel';
 import { SharedLinksManager } from '../sharing/SharedLinksManager';
@@ -115,6 +115,24 @@ export function DocumentDrawer({ id, isOpen, onClose, onStep }: DocumentDrawerPr
 
 export default DocumentDrawer;
 
+/**
+ * Calls `onRead` when OCR ends while the drawer is open, and once more a little later: the
+ * analysis is queued only after the text is stored, so the first look may be too early for it.
+ */
+function useAfterOcr(active: boolean, onRead: () => void) {
+  const read = useRef(onRead);
+  read.current = onRead;
+  const wasActive = useRef(active);
+  useEffect(() => {
+    const ended = wasActive.current && !active;
+    wasActive.current = active;
+    if (!ended) return undefined;
+    read.current();
+    const timer = window.setTimeout(() => read.current(), ANALYSIS_POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [active]);
+}
+
 interface DocumentBodyProps {
   id: string;
   list: DocumentListProvider | null;
@@ -151,6 +169,10 @@ function DocumentBody({
     void refresh();
   };
   const knowledge = useKnowledge(id, onAnalyzed);
+  useAfterOcr(doc !== null && isOcrActive(doc.ocr_status), () => {
+    labels.reload();
+    void knowledge.refresh();
+  });
   const comments = useComments(id, { poll: tab === 'comments' });
 
   const [retrying, setRetrying] = useState(false);

@@ -97,7 +97,10 @@ export function formatNumber(value: number, lng?: string): string {
   return value.toLocaleString(lng);
 }
 
-export type FileKind = 'pdf' | 'image' | 'text' | 'other';
+export type FileKind = 'pdf' | 'image' | 'converted' | 'text' | 'other';
+
+/** Pictures most browsers do not show; the server makes JPEGs of them. */
+const CONVERTED = new Set(['image/tiff', 'image/heic', 'image/heif']);
 
 /**
  * How a document can be previewed. PDFs and images are matched exactly against the safe-inline
@@ -107,8 +110,15 @@ export function fileKind(mimeType: string | null | undefined): FileKind {
   const mime = (mimeType ?? '').split(';')[0].trim().toLowerCase();
   if (mime === 'application/pdf') return 'pdf';
   if (mime.startsWith('image/') && isSafeInlineMime(mime)) return 'image';
+  if (CONVERTED.has(mime)) return 'converted';
   if (mime.startsWith('text/')) return 'text';
   return 'other';
+}
+
+/** A picture, whether the browser shows it as it is or not. */
+export function isPicture(mimeType: string | null | undefined): boolean {
+  const kind = fileKind(mimeType);
+  return kind === 'image' || kind === 'converted';
 }
 
 /** Pulls the server's `error` message out of an API failure, if there is one. */

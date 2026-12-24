@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Document, OcrResponse } from '../../../services/api';
+import { copyText } from '../../../lib/copyText';
 import { Button, IconButton, StatusMark, useToast } from '../../../ui';
 import { ContentCopy, History } from '../../../ui/icons';
 import { humanizeFailureReason } from '../../../lib/failureReason';
@@ -52,7 +53,7 @@ export function DocumentDetails({
   const copyHash = async () => {
     if (!doc.file_hash) return;
     try {
-      await navigator.clipboard.writeText(doc.file_hash);
+      await copyText(doc.file_hash);
       toast.show({ title: t('document.details.hashCopied', 'Hash copied'), tone: 'success' });
     } catch {
       toast.show({ title: t('document.details.copyFailed', "Couldn't copy"), tone: 'danger' });

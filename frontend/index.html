@@ -15,23 +15,8 @@
     <meta name="apple-mobile-web-app-title" content="Readur" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Readur - Document Intelligence Platform</title>
-    <script>
-      // Set the theme before the first paint; ThemeProvider keeps this value.
-      (function () {
-        var mode = null;
-        try {
-          mode = window.localStorage.getItem('themeMode');
-        } catch (e) {}
-        if (mode !== 'light' && mode !== 'dark') {
-          try {
-            mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-          } catch (e) {
-            mode = 'light';
-          }
-        }
-        document.documentElement.dataset.theme = mode;
-      })();
-    </script>
+    <!-- Blocks the first paint on purpose: it sets the theme, so the page does not flash. -->
+    <script src="/theme.js"></script>
   </head>
   <body>
     <div id="root"></div>

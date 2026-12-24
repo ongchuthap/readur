@@ -5,7 +5,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { isAdmin } from '../../../auth/roles';
 import { documentService, queueService } from '../../../services/api';
 import { ConfirmDialog, Notice, sharedStyles } from '../shared/parts';
-import type { CleanupResponse } from './cleanupTypes';
+import { matchedCount, type CleanupResponse } from './cleanupTypes';
 import styles from './Attention.module.css';
 
 type Pending = 'preview' | 'deleteFailed' | 'retryAll' | 'requeue' | null;
@@ -23,6 +23,8 @@ export function CleanupPanel() {
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [failedPreview, setFailedPreview] = useState<CleanupResponse | null>(null);
 
+  const matched = matchedCount(failedPreview);
+
   const previewFailed = async () => {
     setPending('preview');
     try {
@@ -38,7 +40,8 @@ export function CleanupPanel() {
     setPending('deleteFailed');
     try {
       const res = (await documentService.deleteFailedOcr(false)).data as CleanupResponse;
-      toast.show({ title: res?.message || t('intake.cleanup.deleted', 'Failed documents deleted'), tone: 'success' });
+      const count = res.deleted_count ?? matched;
+      toast.show({ title: t('intake.lowConfidence.deletedCount', '{{count}} documents deleted', { count }), tone: 'success' });
       setFailedPreview(null);
       setConfirm(null);
     } catch {
@@ -87,31 +90,39 @@ export function CleanupPanel() {
     }
   };
 
-  const failedIds = failedPreview?.document_ids ?? [];
+  const failedIds = (failedPreview?.document_ids ?? []).slice(0, PREVIEW_IDS);
   return (
     <div className={sharedStyles.section}>
       <section className={styles.action} aria-labelledby={ids.failed}>
         <h3 id={ids.failed} className={sharedStyles.heading}>{t('intake.cleanup.failedTitle', 'Delete documents whose OCR failed')}</h3>
         <p className={sharedStyles.lead}>
-          {t('intake.cleanup.failedBody', 'Removes every document where OCR failed completely, including those with no confidence value. Preview first.')}
+          {t('intake.cleanup.failedBody', 'Removes every document where OCR failed completely, including those with no confidence value. Deleting is permanent, so preview first.')}
         </p>
         <div className={sharedStyles.toolbar}>
           <Button onPress={previewFailed} isPending={pending === 'preview'}>{t('intake.cleanup.preview', 'Preview')}</Button>
           <Button
             variant="danger"
             onPress={() => setConfirm('deleteFailed')}
-            isDisabled={!failedPreview || failedPreview.matched_count === 0 || pending !== null}
+            isDisabled={matched === 0 || pending !== null}
           >
             {t('intake.cleanup.deleteFailedButton', 'Delete failed documents')}
           </Button>
         </div>
         {failedPreview ? (
-          <Notice tone={failedPreview.matched_count > 0 ? 'info' : 'ok'} live="status" title={failedPreview.message}>
+          <Notice
+            tone={matched > 0 ? 'info' : 'ok'}
+            live="status"
+            title={
+              matched > 0
+                ? t('intake.lowConfidence.found', '{{count}} documents match', { count: matched })
+                : t('intake.lowConfidence.foundNone', 'No documents match')
+            }
+          >
             {failedIds.length > 0 ? (
               <span className={sharedStyles.mono}>
-                {failedIds.slice(0, PREVIEW_IDS).join(', ')}
-                {failedIds.length > PREVIEW_IDS
-                  ? ` ${t('intake.lowConfidence.more', 'and {{count}} more', { count: failedIds.length - PREVIEW_IDS })}`
+                {failedIds.join(', ')}
+                {matched > failedIds.length
+                  ? ` ${t('intake.lowConfidence.more', 'and {{count}} more', { count: matched - failedIds.length })}`
                   : ''}
               </span>
             ) : null}
@@ -147,7 +158,7 @@ export function CleanupPanel() {
       <ConfirmDialog
         isOpen={confirm === 'deleteFailed'}
         onOpenChange={(open) => !open && setConfirm(null)}
-        title={t('intake.cleanup.confirmDelete', 'Delete {{count}} documents whose OCR failed?', { count: failedPreview?.matched_count ?? 0 })}
+        title={t('intake.cleanup.confirmDelete', 'Delete {{count}} documents whose OCR failed?', { count: matched })}
         confirmLabel={t('intake.cleanup.deleteFailedButton', 'Delete failed documents')}
         isPending={pending === 'deleteFailed'}
         onConfirm={deleteFailed}

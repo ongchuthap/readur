@@ -8,6 +8,7 @@ import type {
   SourceType,
   TestConnectionRequest,
 } from '../../../../types/generated';
+import { READABLE_EXTENSIONS } from '../../../../lib/readableTypes';
 import {
   buildSourceConfig,
   buildTestConnectionRequest,
@@ -43,18 +44,22 @@ export interface SourceFormData {
   sync_interval_minutes: number;
 }
 
-export const DEFAULT_EXTENSIONS = ['pdf', 'png', 'jpg', 'jpeg', 'tiff', 'bmp', 'txt'];
+/** A new connection brings in every document and picture the server reads. */
+export const DEFAULT_EXTENSIONS = READABLE_EXTENSIONS;
 export const MIN_INTERVAL = 15;
 export const MAX_INTERVAL = 1440;
 export const DEFAULT_INTERVAL = 60;
 /** Longest connection name the server stores, counted in characters after trimming. */
 export const MAX_NAME_CHARS = 255;
 
-/** Default watch folders for a new source of each type. */
+/**
+ * Default watch folders for a new source of each type. Where documents are on the server itself
+ * cannot be guessed, so a local folder starts with none.
+ */
 export function defaultFolders(type: SourceType): string[] {
   switch (type) {
     case 'local_folder':
-      return ['/home/user/Documents'];
+      return [];
     case 's3':
       return ['documents/'];
     case 'webdav':
@@ -268,6 +273,26 @@ export function prefersAbsolutePath(type: SourceType): boolean {
 /** Trim, and for extensions drop a leading dot. Returns '' when nothing is left. */
 export function normalizeExtension(value: string): string {
   return value.trim().replace(/^\.+/, '');
+}
+
+/** Text in the two list fields that was typed but not added to the list yet. */
+export interface TypedValues {
+  watch_folders: string;
+  file_extensions: string;
+}
+
+export const NOTHING_TYPED: TypedValues = { watch_folders: '', file_extensions: '' };
+
+const withValue = (items: string[], value: string) =>
+  value && !items.includes(value) ? [...items, value] : items;
+
+/** The form with what was typed counted as added, as whoever presses Save means it. */
+export function withTyped(form: SourceFormData, typed: TypedValues): SourceFormData {
+  return {
+    ...form,
+    watch_folders: withValue(form.watch_folders, typed.watch_folders.trim()),
+    file_extensions: withValue(form.file_extensions, normalizeExtension(typed.file_extensions)),
+  };
 }
 
 export interface UrlPart {

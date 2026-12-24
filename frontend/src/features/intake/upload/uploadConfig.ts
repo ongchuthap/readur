@@ -1,21 +1,31 @@
 import type { Accept } from 'react-dropzone';
+import { mimeTypeOf, UPLOAD_EXTENSIONS } from '../../../lib/readableTypes';
 
-/** File types accepted by the drop area (unchanged from the previous upload page). */
-export const ACCEPT: Accept = {
-  'application/pdf': ['.pdf'],
-  'image/*': ['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.tiff'],
-  'text/*': ['.txt', '.rtf'],
-  'application/msword': ['.doc'],
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
-};
+/** What the server takes from this user. */
+export interface UploadLimits {
+  maxFileSizeMb: number;
+  /** Lower case, without the dot. */
+  extensions: string[];
+}
 
-export const MAX_FILE_SIZE_MB = 50;
-export const MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024;
+/** Until the server has answered, or when it cannot be asked. It checks every file itself anyway. */
+export const DEFAULT_LIMITS: UploadLimits = { maxFileSizeMb: 50, extensions: UPLOAD_EXTENSIONS };
 
 /** Uploads running at once; the rest wait in the queue. */
 export const MAX_CONCURRENT_UPLOADS = 3;
 
-/** Extensions for display: "PDF PNG JPG …". */
-export const ACCEPTED_EXTENSIONS: string[] = Array.from(
-  new Set(Object.values(ACCEPT).flat().map((ext) => ext.replace(/^\./, '').toUpperCase())),
-);
+/** Rejected files named in the notice; the rest are counted. */
+export const REJECTIONS_SHOWN = 5;
+
+/**
+ * The types for the drop area. Browsers often give a file no type, or the wrong one (HEIC,
+ * Markdown), so the extension alone is enough.
+ */
+export function acceptFor(extensions: readonly string[]): Accept {
+  const accept: Record<string, string[]> = {};
+  for (const extension of extensions) {
+    const type = mimeTypeOf(extension) ?? 'application/octet-stream';
+    (accept[type] ??= []).push(`.${extension}`);
+  }
+  return accept;
+}

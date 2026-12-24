@@ -38,7 +38,6 @@ export const labelService = {
   list: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
-  setDocumentLabels: vi.fn(),
   getDocumentLabels: vi.fn(),
   bulkAssign: vi.fn(),
 };
@@ -246,7 +245,6 @@ export function setupLibraryMocks() {
   labelService.create.mockImplementation((draft: { name: string }) =>
     Promise.resolve({ data: label('l-new', draft.name) }),
   );
-  labelService.setDocumentLabels.mockResolvedValue({ data: {} });
   // The document drawer: each document as the list has it, its labels, an empty history.
   documentService.getById.mockImplementation((id: string) => {
     const found = DOCS.find((d) => d.id === id);

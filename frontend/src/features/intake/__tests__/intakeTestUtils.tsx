@@ -9,6 +9,7 @@ import type { UserRole } from '../../../types/generated';
 import { FeatureFlagsContext } from '../../../contexts/FeatureFlagsContext';
 import { NotificationProvider } from '../../../contexts/NotificationContext';
 import { ToastProvider } from '../../../ui';
+import { UploadProvider } from '../upload/UploadProvider';
 import { acknowledgeAll, flushLit } from '../../board/litStore';
 
 // No resources: every string renders its English default, with interpolation.
@@ -113,17 +114,19 @@ export function renderIntake(
           <FeatureFlagsContext.Provider value={flags}>
             <NotificationProvider>
               <ToastProvider>
-                <Routes>
-                  <Route
-                    path="*"
-                    element={
-                      <>
-                        {ui}
-                        <LocationProbe />
-                      </>
-                    }
-                  />
-                </Routes>
+                <UploadProvider>
+                  <Routes>
+                    <Route
+                      path="*"
+                      element={
+                        <>
+                          {ui}
+                          <LocationProbe />
+                        </>
+                      }
+                    />
+                  </Routes>
+                </UploadProvider>
               </ToastProvider>
             </NotificationProvider>
           </FeatureFlagsContext.Provider>

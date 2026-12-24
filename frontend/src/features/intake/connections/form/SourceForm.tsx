@@ -17,8 +17,10 @@ import {
   defaultFolders,
   emptyForm,
   formFromSource,
+  NOTHING_TYPED,
   storedSecrets,
   validateForm,
+  withTyped,
   type SourceFormData,
 } from './sourceFormModel';
 import { errorText, LocalFolderFields, S3Fields, WebDAVFields } from './typeFields';
@@ -41,6 +43,8 @@ export function SourceForm({ isOpen, onOpenChange, source, onSaved }: SourceForm
   const { user } = useAuth();
   const isEditing = Boolean(source);
   const [form, setForm] = useState<SourceFormData>(() => (source ? formFromSource(source) : emptyForm()));
+  const [typed, setTyped] = useState(NOTHING_TYPED);
+  const complete = useMemo(() => withTyped(form, typed), [form, typed]);
   const [showErrors, setShowErrors] = useState(false);
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -50,6 +54,7 @@ export function SourceForm({ isOpen, onOpenChange, source, onSaved }: SourceForm
   useEffect(() => {
     if (!isOpen) return;
     setForm(source ? formFromSource(source) : emptyForm());
+    setTyped(NOTHING_TYPED);
     setShowErrors(false);
     setTestResult(null);
     // Keyed on the id: a background refresh of the list must not wipe edits in progress.
@@ -62,7 +67,7 @@ export function SourceForm({ isOpen, onOpenChange, source, onSaved }: SourceForm
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [source?.id, source?.config, form.source_type],
   );
-  const errors = useMemo(() => validateForm(form, stored), [form, stored]);
+  const errors = useMemo(() => validateForm(complete, stored), [complete, stored]);
   const shownErrors = showErrors ? errors : {};
 
   const set = (patch: Partial<SourceFormData>) => {
@@ -79,7 +84,7 @@ export function SourceForm({ isOpen, onOpenChange, source, onSaved }: SourceForm
     setTesting(true);
     setTestResult(null);
     try {
-      const res = await sourcesService.testConnection(buildTestRequest(form, source));
+      const res = await sourcesService.testConnection(buildTestRequest(complete, source));
       if (res.data?.success) {
         setTestResult({ ok: true, message: res.data.message || t('intake.form.test.ok', 'Connection successful') });
       } else {
@@ -110,7 +115,7 @@ export function SourceForm({ isOpen, onOpenChange, source, onSaved }: SourceForm
     if (Object.keys(errors).length > 0) return;
     setSaving(true);
     try {
-      const config = buildConfig(form, { omitBlankSecrets: isEditing });
+      const config = buildConfig(complete, { omitBlankSecrets: isEditing });
       const res = source
         ? await sourcesService.update(source.id, { name: form.name.trim(), enabled: form.enabled, config })
         : await sourcesService.create({ name: form.name.trim(), source_type: form.source_type, enabled: form.enabled, config });
@@ -159,7 +164,7 @@ export function SourceForm({ isOpen, onOpenChange, source, onSaved }: SourceForm
           <Button variant="ghost" onPress={() => onOpenChange(false)} isDisabled={saving}>
             {t('intake.actions.cancel', 'Cancel')}
           </Button>
-          <Button onPress={testConnection} isPending={testing} isDisabled={!canTestConnection(form, stored)}>
+          <Button onPress={testConnection} isPending={testing} isDisabled={!canTestConnection(complete, stored)}>
             {t('intake.form.test.button', 'Test connection')}
           </Button>
           <Button variant="primary" onPress={save} isPending={saving}>
@@ -200,7 +205,16 @@ export function SourceForm({ isOpen, onOpenChange, source, onSaved }: SourceForm
           </Notice>
         ) : null}
         <TypeFields form={form} set={set} errors={shownErrors} stored={isEditing ? stored : undefined} />
-        <CommonFields form={form} set={set} errors={shownErrors} />
+        <CommonFields
+          form={form}
+          set={set}
+          errors={shownErrors}
+          typed={typed}
+          onTyped={(next) => {
+            setTyped(next);
+            setTestResult(null);
+          }}
+        />
         {source && form.source_type === 'webdav' && form.server_url && form.username && form.watch_folders.length > 0 ? (
           <CrawlEstimate sourceId={source.id} />
         ) : null}

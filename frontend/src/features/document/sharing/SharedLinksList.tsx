@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sharedLinksService, type SharedLinkData } from '../../../services/api';
-import { Button, IconButton, useToast } from '../../../ui';
+import { copyText } from '../../../lib/copyText';
+import { Button, IconButton, TextField, useToast } from '../../../ui';
 import { ContentCopy, LinkOff } from '../../../ui/icons';
 import { formatRelativeTime } from '../../../lib/relativeTime';
 import { apiErrorMessage, formatDateTime } from '../format';
@@ -26,7 +27,7 @@ function shortToken(token: string): string {
   return token.length <= 12 ? token : `${token.slice(0, 6)}…${token.slice(-4)}`;
 }
 
-/** Existing share links with copy and a confirm-in-place revoke. */
+/** Existing share links, whole so they can be copied by hand too, and a confirm-in-place revoke. */
 export function SharedLinksList({ links, onRevoked }: SharedLinksListProps) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -41,7 +42,7 @@ export function SharedLinksList({ links, onRevoked }: SharedLinksListProps) {
 
   const copy = async (link: SharedLinkData) => {
     try {
-      await navigator.clipboard.writeText(link.url);
+      await copyText(link.url);
       toast.show({ title: t('document.share.copied', 'Link copied'), tone: 'success' });
     } catch {
       toast.show({ title: t('document.share.copyFailed', "Couldn't copy the link"), tone: 'danger' });
@@ -78,9 +79,21 @@ export function SharedLinksList({ links, onRevoked }: SharedLinksListProps) {
         return (
           <li key={link.id} className={styles.link}>
             <div className={styles.linkMain}>
-              <span className={styles.token} title={link.token}>
-                {shortToken(link.token)}
-              </span>
+              {status === 'active' ? (
+                <TextField
+                  aria-label={t('document.share.urlFrom', {
+                    when: formatDateTime(link.created_at, i18n.language),
+                    defaultValue: 'Share link from {{when}}',
+                  })}
+                  value={link.url}
+                  isReadOnly
+                  className={styles.url}
+                />
+              ) : (
+                <span className={styles.token} title={link.token}>
+                  {shortToken(link.token)}
+                </span>
+              )}
               <span className={styles.status} data-status={status}>
                 <span aria-hidden="true">{GLYPH[status]}</span> {statusWord[status]}
               </span>

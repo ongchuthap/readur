@@ -53,6 +53,13 @@
   color: var(--fg-meta);
 }
 
+.plainList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
 .mono {
   font-family: var(--font-data);
   font-variant-numeric: tabular-nums;

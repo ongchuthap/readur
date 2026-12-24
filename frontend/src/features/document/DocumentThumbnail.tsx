@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { documentService } from '../../services/api';
 import { shortType } from '../../lib/fileType';
-import { fileKind } from './format';
+import { fileKind, isPicture } from './format';
 import { cachedThumbnail, hasNoThumbnail, loadThumbnail, requestThumbnail } from './thumbnailLoader';
 import styles from './DocumentThumbnail.module.css';
 
@@ -29,8 +29,7 @@ export interface DocumentThumbnailProps {
  * cannot read) it returns a flat coloured square, so those are not fetched at all.
  */
 export function hasPreview(mimeType: string): boolean {
-  const kind = fileKind(mimeType);
-  return kind === 'image' || kind === 'pdf';
+  return isPicture(mimeType) || fileKind(mimeType) === 'pdf';
 }
 
 /**

@@ -122,14 +122,23 @@ describe('ThemeModeProvider', () => {
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
-  describe('pre-paint script in index.html', () => {
-    const html = readFileSync(resolve(__dirname, '../../../index.html'), 'utf8');
-    const inline = /<script>([\s\S]*?)<\/script\s*>/i.exec(html)?.[1] ?? '';
-    const run = () => new Function(inline)();
+  describe('pre-paint script', () => {
+    const file = (path: string) => readFileSync(resolve(__dirname, '../../..', path), 'utf8');
+    const html = new DOMParser().parseFromString(file('index.html'), 'text/html');
+    const run = () => new Function(file('public/theme.js'))();
 
-    it('runs before the app bundle', () => {
-      expect(inline).not.toBe('');
-      expect(html.indexOf('<script>')).toBeLessThan(html.indexOf('src="/src/main.tsx"'));
+    it('is a file, because the server refuses scripts written in the page', () => {
+      for (const script of html.querySelectorAll('script')) {
+        expect(script.getAttribute('src')).toBeTruthy();
+        expect(script.textContent).toBe('');
+      }
+      expect(html.querySelector('[onload], [onerror], [onclick]')).toBeNull();
+    });
+
+    it('blocks the first paint, and so runs before the app bundle', () => {
+      const script = html.head.querySelector('script[src="/theme.js"]')!;
+      expect(script).not.toBeNull();
+      for (const late of ['type', 'async', 'defer']) expect(script.hasAttribute(late)).toBe(false);
     });
 
     it('applies the saved theme', () => {

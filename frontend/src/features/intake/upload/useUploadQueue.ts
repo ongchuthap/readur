@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FileRejection } from 'react-dropzone';
 import { api, labelService } from '../../../services/api';
+import { uploadForm } from '../../../services/uploadForm';
 import { useNotifications } from '../../../contexts/NotificationContext';
 import { markLit } from '../../board/litStore';
 import { categoryOf, ErrorCodes, hasCode, serverMessage } from '../shared/errors';
@@ -20,7 +21,14 @@ export interface UploadItem {
 
 export interface UploadOptions {
   labelIds: string[];
+  /** Empty: the languages saved in the settings. */
   languages: string[];
+}
+
+/** A file the drop area did not take, and why. */
+export interface RejectedFile {
+  name: string;
+  reason: 'type' | 'size' | 'other';
 }
 
 interface UploadedDocument {
@@ -30,17 +38,24 @@ interface UploadedDocument {
 let counter = 0;
 const nextId = () => `u${Date.now().toString(36)}${(counter++).toString(36)}`;
 
+function reasonOf(rejection: FileRejection): RejectedFile['reason'] {
+  const codes = rejection.errors.map((e) => e.code);
+  // A film that is also too large would not be taken at any size.
+  if (codes.includes('file-invalid-type')) return 'type';
+  return codes.includes('file-too-large') ? 'size' : 'other';
+}
+
 /**
  * Files waiting, uploading and done. Uploads run three at a time, report progress per file,
  * and a finished upload marks its new document for the Board and Library.
  */
-export function useUploadQueue(getOptions: () => UploadOptions, onUploaded?: (documentId: string) => void) {
+export function useUploadQueue(getOptions: () => UploadOptions) {
   const { t } = useTranslation();
   const { addBatchNotification } = useNotifications();
   const [items, setItems] = useState<UploadItem[]>([]);
   const [isUploading, setUploading] = useState(false);
   const [batch, setBatch] = useState({ done: 0, total: 0 });
-  const [rejected, setRejected] = useState<string | null>(null);
+  const [rejected, setRejected] = useState<RejectedFile[]>([]);
   const inFlight = useRef(new Set<string>());
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -49,11 +64,7 @@ export function useUploadQueue(getOptions: () => UploadOptions, onUploaded?: (do
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...change } : i)));
 
   const add = useCallback((accepted: File[], rejections: FileRejection[] = []) => {
-    setRejected(
-      rejections.length > 0
-        ? rejections.map((r) => `${r.file.name}: ${r.errors.map((e) => e.message).join(', ')}`).join('; ')
-        : null,
-    );
+    setRejected(rejections.map((r) => ({ name: r.file.name, reason: reasonOf(r) })));
     if (accepted.length === 0) return;
     setItems((prev) => [
       ...prev,
@@ -80,13 +91,9 @@ export function useUploadQueue(getOptions: () => UploadOptions, onUploaded?: (do
     if (inFlight.current.has(item.id)) return 'skipped';
     inFlight.current.add(item.id);
     const { labelIds, languages } = getOptions();
-    const form = new FormData();
-    form.append('file', item.file);
-    languages.forEach((lang, i) => form.append(`ocr_languages[${i}]`, lang));
-
     patch(item.id, { status: 'uploading', progress: 0, error: null });
     try {
-      const res = await api.post<UploadedDocument>('/documents', form, {
+      const res = await api.post<UploadedDocument>('/documents', uploadForm(item.file, languages), {
         headers: { 'Content-Type': 'multipart/form-data' },
         onUploadProgress: (e) => {
           if (e.total) patch(item.id, { progress: Math.round((e.loaded * 100) / e.total) });
@@ -96,7 +103,6 @@ export function useUploadQueue(getOptions: () => UploadOptions, onUploaded?: (do
       patch(item.id, { status: 'success', progress: 100, documentId });
       if (documentId) {
         markLit('document', documentId, 'new');
-        onUploaded?.(documentId);
         // The upload endpoint does not take labels; add them to the new document.
         if (labelIds.length > 0) {
           try {
@@ -151,3 +157,5 @@ export function useUploadQueue(getOptions: () => UploadOptions, onUploaded?: (do
 
   return { items, add, uploadAll, retry, remove, clearCompleted, isUploading, batch, rejected };
 }
+
+export type UploadQueue = ReturnType<typeof useUploadQueue>;

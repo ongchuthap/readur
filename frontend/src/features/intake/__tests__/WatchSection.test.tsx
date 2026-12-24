@@ -5,8 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../../services/api', async () => (await import('./intakeMocks')).apiModule);
 
 import { WatchSection } from '../watch/WatchSection';
-import { SYSTEM_WATCH } from '../watch/watchConfig';
-import { ok, queueService, serveDefaults, userWatchService } from './intakeMocks';
+import { api, ok, queueService, serveDefaults, SERVER_CONFIG, userWatchService } from './intakeMocks';
 import { renderIntake, resetIntakeState } from './intakeTestUtils';
 
 beforeEach(() => {
@@ -26,13 +25,28 @@ describe('Watch folder section', () => {
     }
   });
 
-  it('lists the server watch folder with its status and settings', async () => {
+  it('lists the server watch folder as the server is set up', async () => {
     renderIntake(<WatchSection />);
     const grid = await screen.findByRole('grid', { name: 'Watched folders' });
-    const row = within(grid).getByRole('row', { name: new RegExp(SYSTEM_WATCH.folder.replace('.', '\\.')) });
-    expect(row).toHaveTextContent(/healthy/i);
-    expect(row).toHaveTextContent('every 30 s · files up to 24 h old');
-    expect(screen.getByText(SYSTEM_WATCH.allowedTypes.map((x) => `.${x}`).join(' '))).toBeInTheDocument();
+    const row = within(grid).getByRole('row', { name: /\/srv\/inbox/ });
+    expect(row).toHaveTextContent('every 45 s');
+    // No age limit is set, and nothing says whether the folder can be read.
+    expect(row).not.toHaveTextContent(/files up to|healthy/i);
+    expect(screen.getByText('.pdf .heic')).toBeInTheDocument();
+  });
+
+  it('says how old files may be when the server has a limit', async () => {
+    api.get.mockImplementation(() => ok({ ...SERVER_CONFIG, max_file_age_hours: 72 }));
+    renderIntake(<WatchSection />);
+    expect(await screen.findByRole('row', { name: /\/srv\/inbox/ })).toHaveTextContent('every 45 s · files up to 72 h old');
+  });
+
+  it('shows no made-up folder when the settings cannot be loaded', async () => {
+    api.get.mockImplementation(() => Promise.reject(new Error('down')));
+    renderIntake(<WatchSection />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the settings of the server folder.');
+    expect(screen.queryByRole('grid', { name: 'Watched folders' })).not.toBeInTheDocument();
+    expect(screen.queryByText('File types')).not.toBeInTheDocument();
   });
 
   it('does not ask for a personal folder when per-user watch is off', async () => {
@@ -80,5 +94,9 @@ describe('Watch folder section', () => {
   it('explains the server folder to regular users', async () => {
     renderIntake(<WatchSection />, { role: 'user' });
     expect(await screen.findByText('The server folder is set by your administrator and applies to everyone.')).toBeInTheDocument();
+    // Only administrators may read the settings, so nothing is said about them.
+    expect(api.get).not.toHaveBeenCalledWith('/settings/config');
+    expect(screen.queryByRole('grid', { name: 'Watched folders' })).not.toBeInTheDocument();
+    expect(screen.queryByText('File types')).not.toBeInTheDocument();
   });
 });

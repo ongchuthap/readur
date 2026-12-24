@@ -44,7 +44,9 @@ function LibraryBoard() {
   const navigate = useNavigate();
   const { query, update, clearFilters } = useLibraryQuery();
   const facets = useFacets();
-  const { rows, total, status, reload, patchRow } = useRows(query, facets.mimeTypes, facets.mimeReady);
+  const { rows, total, status, reload, patchRow } = useRows(query, facets.mimeTypes, facets.mimeReady, (page) =>
+    update({ page }, { replace: true }),
+  );
   const [compact, setCompact] = useCompactRows();
   const [view, setView] = useLibraryView();
   const litVersion = useLitCount('document');

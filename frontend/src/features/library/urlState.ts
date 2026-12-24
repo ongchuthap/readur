@@ -154,7 +154,7 @@ export function useLibraryQuery() {
   const query = useMemo(() => parseQuery(new URLSearchParams(key)), [key]);
 
   const update = useCallback(
-    (patch: QueryPatch) => {
+    (patch: QueryPatch, options?: { replace?: boolean }) => {
       setParams(
         (prev) => {
           const current = parseQuery(prev);
@@ -167,7 +167,7 @@ export function useLibraryQuery() {
           if (!('page' in patch)) next.page = 1;
           return withQuery(prev, next);
         },
-        { replace: isTypingOnly(patch, query) },
+        { replace: options?.replace ?? isTypingOnly(patch, query) },
       );
     },
     [setParams, query],

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { holdPage } from '../../lib/holdPage';
 import { apiErrorMessage, documentService } from '../../services/api';
 import { useToast } from '../../ui';
 import { notifyPhotosChanged } from './events';
@@ -16,6 +17,7 @@ export function usePhotoUpload(): { add: (files: File[]) => void; progress: { do
 
   const run = useCallback(async () => {
     running.current = true;
+    const release = holdPage();
     let added = 0;
     const failed: string[] = [];
     let reason: string | null = null;
@@ -33,6 +35,7 @@ export function usePhotoUpload(): { add: (files: File[]) => void; progress: { do
     };
     await Promise.all(Array.from({ length: AT_ONCE }, work));
     running.current = false;
+    release();
     setProgress(null);
     notifyPhotosChanged();
     if (added > 0) {

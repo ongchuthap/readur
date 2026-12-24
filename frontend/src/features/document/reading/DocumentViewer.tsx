@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { documentService } from '../../../services/api';
-import { isSafeInlineMime, previewSandbox } from '../../../services/contentSafety';
+import { documentService, photoService } from '../../../services/api';
+import { previewSandbox } from '../../../services/contentSafety';
 import { Skeleton } from '../../../ui';
 import { typeCodeOf } from '../../../lib/fileType';
 import { fileKind } from '../format';
@@ -29,9 +29,13 @@ export const PDF_VIEW_PARAMS = '#navpanes=0&pagemode=none&view=FitH';
 type ViewState =
   | { status: 'loading' }
   | { status: 'error' }
+  | { status: 'none' }
   | { status: 'ready'; url: string; text?: string };
 
-/** Inline preview of the original file: PDF in a frame, images, and plain text. */
+/**
+ * Inline preview of the original file: PDF in a frame, images, and plain text. Pictures browsers
+ * do not show are replaced by the one the server made of them.
+ */
 export function DocumentViewer({
   documentId,
   filename,
@@ -47,18 +51,29 @@ export function DocumentViewer({
     let cancelled = false;
     let url: string | null = null;
     setView({ status: 'loading' });
-    const fetchFile = load ?? (() => documentService.view(documentId));
-    fetchFile()
-      .then(async (res) => {
-        const blob = new Blob([res.data], { type: mimeType });
-        const text = kind === 'text' ? await blobText(blob) : undefined;
-        if (cancelled) return;
-        url = URL.createObjectURL(blob);
-        setView({ status: 'ready', url, text });
-      })
-      .catch(() => {
-        if (!cancelled) setView({ status: 'error' });
-      });
+    const showFile = async () => {
+      const res = await (load ?? (() => documentService.view(documentId)))();
+      const blob = new Blob([res.data], { type: mimeType });
+      const text = kind === 'text' ? await blobText(blob) : undefined;
+      if (cancelled) return;
+      url = URL.createObjectURL(blob);
+      setView({ status: 'ready', url, text });
+    };
+    const showPicture = async () => {
+      const made = await photoService.image(documentId, 'large');
+      if (cancelled) return URL.revokeObjectURL(made);
+      url = made;
+      setView({ status: 'ready', url });
+    };
+    if (kind === 'other' || (kind === 'converted' && load)) {
+      // Someone with only a link gets the file itself, not the server's picture of it.
+      setView({ status: 'none' });
+    } else if (kind === 'converted') {
+      // No picture: the server has not read the file yet, or could not.
+      showPicture().catch(() => !cancelled && setView({ status: 'none' }));
+    } else {
+      showFile().catch(() => !cancelled && setView({ status: 'error' }));
+    }
     return () => {
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
@@ -81,13 +96,14 @@ export function DocumentViewer({
       </div>
     );
   }
-  if (kind === 'image') {
+  if (view.status === 'ready' && (kind === 'image' || kind === 'converted')) {
     const image = <img className={styles.image} src={view.url} alt={filename} />;
     return (
       <div className={`${styles.frame} ${styles.imageFrame}`}>
-        {openImageInNewTab && isSafeInlineMime(mimeType) ? (
+        {openImageInNewTab ? (
           // The file is already here as a blob; a new tab can show it without signing in again.
-          // Only allowlisted types: a same-origin blob opened top-level must not be active content.
+          // `kind` keeps to allowlisted types: a same-origin blob opened top-level must not be
+          // active content.
           <a
             className={styles.imageLink}
             href={view.url}
@@ -106,7 +122,7 @@ export function DocumentViewer({
       </div>
     );
   }
-  if (kind === 'pdf') {
+  if (view.status === 'ready' && kind === 'pdf') {
     return (
       <div className={styles.frame}>
         <iframe
@@ -118,7 +134,7 @@ export function DocumentViewer({
       </div>
     );
   }
-  if (kind === 'text') {
+  if (view.status === 'ready' && kind === 'text') {
     return (
       <div className={styles.frame}>
         <pre className={styles.text} tabIndex={0} aria-label={filename}>

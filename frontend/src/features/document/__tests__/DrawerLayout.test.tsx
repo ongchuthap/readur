@@ -1,7 +1,9 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as apiModule from '../../../services/api';
+import { POLL_INTERVAL_MS } from '../hooks/useDocument';
+import { ANALYSIS_POLL_MS } from '../overview';
 import { primeApi, type ApiMock } from './mockApi';
 import { makeDocument, makeOcr, renderDrawer, stubClipboard, stubObjectUrls } from './testUtils';
 
@@ -40,6 +42,9 @@ function load(doc = makeDocument(), ocr = makeOcr()) {
 const title = () => screen.findByRole('dialog', { name: 'invoice.pdf' });
 const summary = () => screen.getByRole('group', { name: 'Document summary' });
 const facts = () => Array.from(summary().querySelectorAll('p > span')).map((el) => el.textContent);
+
+// The drawer's code loads when it first opens, which takes longer than a test waits on a busy machine.
+beforeAll(async () => void (await import('../drawer/DocumentDrawer')));
 
 beforeEach(() => {
   stubObjectUrls();
@@ -211,7 +216,7 @@ describe('document drawer: labels', () => {
     const editor = screen.getByRole('region', { name: 'Edit labels' });
     await user.click(within(editor).getByRole('button', { name: 'Add first label' }));
     await waitFor(() =>
-      expect(m.labelService.setDocumentLabels).toHaveBeenCalledWith('doc-1', ['l-2']),
+      expect(m.labelService.bulkAssign).toHaveBeenCalledWith(['doc-1'], ['l-2'], 'add'),
     );
     expect(
       await within(screen.getByRole('group', { name: 'Labels' })).findByText('Receipts'),
@@ -233,7 +238,7 @@ describe('document drawer: labels', () => {
     const group = screen.getByRole('group', { name: 'Labels' });
     await user.click(await within(group).findByRole('button', { name: 'Remove Tax' }));
     await waitFor(() =>
-      expect(m.labelService.setDocumentLabels).toHaveBeenCalledWith('doc-1', ['l-2']),
+      expect(m.labelService.bulkAssign).toHaveBeenCalledWith(['doc-1'], ['l-1'], 'remove'),
     );
     await waitFor(() => expect(within(group).queryByText('Tax')).not.toBeInTheDocument());
     expect(within(group).getByText('Receipts')).toBeInTheDocument();
@@ -244,7 +249,7 @@ describe('document drawer: labels', () => {
     const user = userEvent.setup();
     load();
     docLabels([tax]);
-    m.labelService.setDocumentLabels.mockRejectedValue(new Error('nope'));
+    m.labelService.bulkAssign.mockRejectedValue(new Error('nope'));
     renderDrawer();
     await title();
     const group = screen.getByRole('group', { name: 'Labels' });
@@ -259,7 +264,7 @@ describe('document drawer: labels', () => {
     load();
     docLabels([tax, receipts]);
     let failFirst: (e: Error) => void = () => {};
-    m.labelService.setDocumentLabels
+    m.labelService.bulkAssign
       .mockImplementationOnce(() => new Promise((_, reject) => (failFirst = reject)))
       .mockResolvedValue({ data: {} });
     renderDrawer({ list: { ids: ['doc-1'], onChanged } });
@@ -269,9 +274,10 @@ describe('document drawer: labels', () => {
     await user.click(within(group).getByRole('button', { name: 'Remove Receipts' }));
     failFirst(new Error('late'));
     expect(await screen.findByText("Couldn't save the labels")).toBeInTheDocument();
-    expect(within(group).queryByText('Tax')).not.toBeInTheDocument();
+    // "Tax" is still on the server, so it is shown again; "Receipts" stays removed.
+    expect(within(group).getByText('Tax')).toBeInTheDocument();
     expect(within(group).queryByText('Receipts')).not.toBeInTheDocument();
-    expect(onChanged).toHaveBeenLastCalledWith('doc-1', { labels: [] });
+    expect(onChanged).toHaveBeenLastCalledWith('doc-1', { labels: [tax] });
   });
 
   it('puts the list row back to the last saved labels when the newest save fails', async () => {
@@ -281,7 +287,7 @@ describe('document drawer: labels', () => {
     docLabels([tax, receipts]);
     let failFirst: (e: Error) => void = () => {};
     let failSecond: (e: Error) => void = () => {};
-    m.labelService.setDocumentLabels
+    m.labelService.bulkAssign
       .mockImplementationOnce(() => new Promise((_, reject) => (failFirst = reject)))
       .mockImplementationOnce(() => new Promise((_, reject) => (failSecond = reject)));
     renderDrawer({ list: { ids: ['doc-1'], onChanged } });
@@ -296,6 +302,36 @@ describe('document drawer: labels', () => {
       expect(onChanged).toHaveBeenLastCalledWith('doc-1', { labels: [tax, receipts] }),
     );
     expect(await within(group).findByText('Tax')).toBeInTheDocument();
+  });
+
+  it('leaves labels alone that something else gave the document while the drawer was open', async () => {
+    const user = userEvent.setup();
+    load();
+    docLabels([tax]);
+    renderDrawer();
+    await title();
+    const group = screen.getByRole('group', { name: 'Labels' });
+    // The analysis adds "Receipts" now; this drawer does not know it yet.
+    docLabels([tax, receipts]);
+    await user.click(await within(group).findByRole('button', { name: 'Remove Tax' }));
+    await waitFor(() => expect(m.labelService.bulkAssign).toHaveBeenCalledTimes(1));
+    expect(m.labelService.bulkAssign).toHaveBeenCalledWith(['doc-1'], ['l-1'], 'remove');
+  });
+
+  it('offers no editing, but a retry, when the labels could not be read', async () => {
+    const user = userEvent.setup();
+    load(makeDocument({ tags: ['2025'] }));
+    docLabels([tax]);
+    m.labelService.getDocumentLabels.mockRejectedValueOnce(new Error('offline'));
+    renderDrawer();
+    await title();
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load the labels");
+    expect(screen.getByText('2025')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /label/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Tax')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit labels' })).toBeEnabled();
   });
 });
 
@@ -481,5 +517,28 @@ describe('document drawer: details', () => {
     expect(screen.getAllByText('Tesseract timed out').length).toBeGreaterThan(0);
     await user.click(history);
     expect(screen.getByRole('dialog', { name: 'Retry history' })).toBeInTheDocument();
+  });
+});
+
+describe('document drawer: what reading the file adds', () => {
+  beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
+  afterEach(() => void vi.useRealTimers());
+
+  it('shows the labels and the analysis that arrive once the text was read', async () => {
+    load(makeDocument({ ocr_status: 'processing', has_ocr_text: false }));
+    renderDrawer();
+    await title();
+    await waitFor(() => expect(m.labelService.getDocumentLabels).toHaveBeenCalledTimes(1));
+    const looks = m.knowledgeService.get.mock.calls.length;
+
+    load();
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+    await waitFor(() => expect(m.knowledgeService.get.mock.calls.length).toBeGreaterThan(looks));
+    expect(m.labelService.getDocumentLabels.mock.calls.length).toBeGreaterThan(1);
+
+    // The analysis is queued after the text is stored: labels it adds are found by a second look.
+    m.labelService.getDocumentLabels.mockResolvedValue({ data: [receipts] });
+    await act(() => vi.advanceTimersByTimeAsync(ANALYSIS_POLL_MS));
+    expect(await screen.findByText('Receipts')).toBeInTheDocument();
   });
 });

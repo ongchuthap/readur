@@ -1,2 +1,2 @@
 export { DocumentOverview } from './DocumentOverview';
-export { useKnowledge } from './useKnowledge';
+export { ANALYSIS_POLL_MS, useKnowledge } from './useKnowledge';

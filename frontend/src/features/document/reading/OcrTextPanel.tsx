@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Selection } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import type { Document, OcrResponse } from '../../../services/api';
+import { copyText } from '../../../lib/copyText';
 import { Button, IconButton, Menu, MenuItem, MenuTrigger, useToast } from '../../../ui';
 import { ContentCopy, Tune } from '../../../ui/icons';
 import { formatNumber } from '../format';
@@ -69,7 +70,7 @@ export function OcrTextPanel({ document, ocr, ocrState: loadState, failure, init
   const copyAll = async () => {
     try {
       // Always the text exactly as extracted, not the tidied paragraphs on screen.
-      await navigator.clipboard.writeText(text);
+      await copyText(text);
       toast.show({ title: t('document.text.copied', 'Text copied'), tone: 'success' });
     } catch {
       toast.show({ title: t('document.text.copyFailed', "Couldn't copy the text"), tone: 'danger' });

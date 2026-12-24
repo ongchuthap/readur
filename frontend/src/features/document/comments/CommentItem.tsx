@@ -5,6 +5,7 @@ import { isAdminRole } from '../../../auth/roles';
 import type { UserRole } from '../../../types/generated';
 import { IconButton } from '../../../ui';
 import { Delete, Edit, Reply } from '../../../ui/icons';
+import { savedDraft } from '../../../lib/drafts';
 import { CommentForm } from './CommentForm';
 import { formatDateTime } from '../format';
 import { formatRelativeTime } from '../../../lib/relativeTime';
@@ -22,7 +23,9 @@ export interface CommentItemProps {
 /** One comment: author, time, text, and reply/edit/delete for whoever may do so. */
 export function CommentItem({ comment, currentUserId, currentUserRole, onReply, onEdit, onDelete }: CommentItemProps) {
   const { t, i18n } = useTranslation();
-  const [editing, setEditing] = useState(false);
+  const editDraft = `edit.${comment.id}`;
+  // An unfinished edit is open again after coming back, without taking the focus.
+  const [editing, setEditing] = useState<false | 'opened' | 'resumed'>(() => (savedDraft(editDraft) ? 'resumed' : false));
   const [deleting, setDeleting] = useState(false);
   const isAuthor = currentUserId === comment.user_id;
   const canDelete = isAuthor || isAdminRole(currentUserRole);
@@ -52,10 +55,11 @@ export function CommentItem({ comment, currentUserId, currentUserRole, onReply, 
 
       {editing ? (
         <CommentForm
+          draftKey={editDraft}
           label={t('document.comments.editLabel', 'Edit comment')}
           initialValue={comment.content}
           submitLabel={t('document.comments.save', 'Save')}
-          autoFocus
+          autoFocus={editing === 'opened'}
           onCancel={() => setEditing(false)}
           onSubmit={async (content) => {
             await onEdit(comment.id, content);
@@ -76,7 +80,7 @@ export function CommentItem({ comment, currentUserId, currentUserRole, onReply, 
               size="sm"
               label={t('document.comments.edit', 'Edit comment')}
               icon={<Edit fontSize="inherit" />}
-              onPress={() => setEditing(true)}
+              onPress={() => setEditing('opened')}
             />
           ) : null}
           {canDelete ? (

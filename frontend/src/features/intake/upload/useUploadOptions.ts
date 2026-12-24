@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, ocrService } from '../../../services/api';
+import { api } from '../../../services/api';
+import type { SettingsResponse } from '../../../types/generated';
 import type { LabelData } from '../../labels/Label';
+import { useUploads, type LanguageChoice } from './UploadProvider';
 import { categoryOf, ErrorCodes, hasCode, serverMessage } from '../shared/errors';
 
 type NewLabel = Omit<
@@ -9,15 +11,14 @@ type NewLabel = Omit<
   'id' | 'created_at' | 'updated_at' | 'document_count' | 'source_count'
 >;
 
-/** Labels and OCR languages to apply to the next uploads. */
+/** Labels and OCR languages to apply to the next uploads, starting from the saved languages. */
 export function useUploadOptions() {
   const { t } = useTranslation();
-  const [selectedLabels, setSelectedLabels] = useState<LabelData[]>([]);
+  const { labels, setLabels, languageChoice, chooseLanguages } = useUploads();
   const [availableLabels, setAvailableLabels] = useState<LabelData[]>([]);
   const [labelsLoading, setLabelsLoading] = useState(true);
   const [labelsError, setLabelsError] = useState<string | null>(null);
-  const [languages, setLanguages] = useState<string[]>([]);
-  const [primaryLanguage, setPrimaryLanguage] = useState('');
+  const [saved, setSaved] = useState<LanguageChoice>({ languages: [], primary: '' });
 
   useEffect(() => {
     let alive = true;
@@ -53,15 +54,13 @@ export function useUploadOptions() {
         }
       })
       .finally(() => alive && setLabelsLoading(false));
-    ocrService
-      .getAvailableLanguages()
-      .then((res) => res?.data?.current_user_language || 'eng')
-      .catch(() => 'eng')
-      .then((lang) => {
-        if (!alive) return;
-        setLanguages([lang]);
-        setPrimaryLanguage(lang);
-      });
+    api
+      .get<SettingsResponse>('/settings')
+      .then(({ data }) => {
+        if (!alive || !data?.preferred_languages?.length) return;
+        setSaved({ languages: data.preferred_languages, primary: data.primary_language });
+      })
+      .catch(() => undefined);
     return () => {
       alive = false;
     };
@@ -89,20 +88,19 @@ export function useUploadOptions() {
     }
   };
 
-  const changeLanguages = (next: string[], primary?: string) => {
-    setLanguages(next);
-    setPrimaryLanguage(primary ?? next[0] ?? '');
-  };
+  const changeLanguages = (next: string[], primary?: string) =>
+    chooseLanguages({ languages: next, primary: primary ?? next[0] ?? '' });
+  const { languages, primary } = languageChoice ?? saved;
 
   return {
-    selectedLabels,
-    setSelectedLabels,
+    selectedLabels: labels,
+    setSelectedLabels: setLabels,
     availableLabels,
     labelsLoading,
     labelsError,
     createLabel,
     languages,
-    primaryLanguage,
+    primaryLanguage: primary,
     changeLanguages,
   };
 }

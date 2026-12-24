@@ -18,8 +18,8 @@ export interface UseKnowledgeResult {
 }
 
 /**
- * What is known about one document. Follows a running analysis, and calls `onAnalyzed` when it
- * ends, as it may have added labels or a name.
+ * What is known about one document. Follows a running analysis, and calls `onAnalyzed` when one
+ * ended, as it may have added labels or a name: also one that ran between two looks.
  */
 export function useKnowledge(documentId: string, onAnalyzed: () => void): UseKnowledgeResult {
   const [knowledge, setKnowledge] = useState<DocumentKnowledge | null>(null);
@@ -53,11 +53,18 @@ export function useKnowledge(documentId: string, onAnalyzed: () => void): UseKno
   useEffect(() => {
     if (!running) return undefined;
     const timer = window.setInterval(() => void refresh(), ANALYSIS_POLL_MS);
-    return () => {
-      window.clearInterval(timer);
-      if (live.current) analyzed.current();
-    };
+    return () => window.clearInterval(timer);
   }, [running, refresh]);
+
+  const analyzedAt = knowledge?.profile.analyzed_at ?? null;
+  const before = useRef<{ running: boolean; analyzedAt: string | null } | null>(null);
+  useEffect(() => {
+    if (!knowledge) return;
+    const last = before.current;
+    before.current = { running, analyzedAt };
+    if (!last || running) return;
+    if (last.running || last.analyzedAt !== analyzedAt) analyzed.current();
+  }, [knowledge, running, analyzedAt]);
 
   return { knowledge, failed, isAnalyzing: running, refresh, setKnowledge };
 }

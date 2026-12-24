@@ -4,6 +4,7 @@ import { commentsService, type CommentThread as Thread, type CommentWithAuthor }
 import { Button, useToast } from '../../../ui';
 import { ExpandLess, ExpandMore } from '../../../ui/icons';
 import type { UserRole } from '../../../types/generated';
+import { savedDraft } from '../../../lib/drafts';
 import { CommentForm } from './CommentForm';
 import { CommentItem } from './CommentItem';
 import styles from './Comments.module.css';
@@ -21,7 +22,9 @@ export function CommentThread({ thread, documentId, currentUserId, currentUserRo
   const { t } = useTranslation();
   const toast = useToast();
   const [expanded, setExpanded] = useState(false);
-  const [replying, setReplying] = useState(false);
+  const replyDraft = `reply.${thread.id}`;
+  // An unfinished reply is open again after coming back, without taking the focus.
+  const [replying, setReplying] = useState<false | 'opened' | 'resumed'>(() => (savedDraft(replyDraft) ? 'resumed' : false));
   const [extra, setExtra] = useState<CommentWithAuthor[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
   const repliesId = useId();
@@ -63,14 +66,15 @@ export function CommentThread({ thread, documentId, currentUserId, currentUserRo
 
   return (
     <li className={styles.thread}>
-      <CommentItem comment={thread} onReply={() => setReplying((v) => !v)} {...shared} />
+      <CommentItem comment={thread} onReply={() => setReplying((v) => (v ? false : 'opened'))} {...shared} />
 
       {replying ? (
         <div className={styles.nested}>
           <CommentForm
+            draftKey={replyDraft}
             label={t('document.comments.replyLabel', { name: thread.username, defaultValue: 'Reply to {{name}}' })}
             submitLabel={t('document.comments.reply', 'Reply')}
-            autoFocus
+            autoFocus={replying === 'opened'}
             onCancel={() => setReplying(false)}
             onSubmit={reply}
           />

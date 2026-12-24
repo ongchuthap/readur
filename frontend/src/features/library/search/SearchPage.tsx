@@ -45,6 +45,7 @@ export function SearchPage() {
     query,
     facets.mimeTypes,
     facets.mimeReady,
+    (page) => update({ page }, { replace: true }),
     searching,
   );
   const timeline = useTimeline(
@@ -345,17 +346,6 @@ function SearchEmpty({
   onClear: () => void;
 }) {
   const { t } = useTranslation();
-  if (status === 'tooMany') {
-    return (
-      <EmptyState
-        title={t('library.empty.tooMany', 'Too many matches — refine your search')}
-        description={t(
-          'library.empty.tooManyHint',
-          'Add a word or a filter to narrow the results.',
-        )}
-      />
-    );
-  }
   if (status === 'error') {
     return (
       <EmptyState

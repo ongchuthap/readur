@@ -2137,7 +2137,8 @@
       "editor": "Edit labels",
       "placeholder": "Search or create labels…",
       "add": "Add label",
-      "done": "Done"
+      "done": "Done",
+      "loadFailed": "Couldn't load the labels"
     },
     "pass": {
       "uploaded": "Upload",
@@ -2191,7 +2192,8 @@
       "passwordBlank": "A password can't be only spaces. Leave it empty for open access.",
       "expiresPast": "Pick an expiry time in the future.",
       "maxViewsInvalid": "The view limit must be a whole number of at least 1.",
-      "create": "Create link"
+      "create": "Create link",
+      "urlFrom": "Share link from {{when}}"
     },
     "details": {
       "yes": "Yes",
@@ -2403,8 +2405,6 @@
       "noMatchesHint": "Nothing fits the current search and filters.",
       "none": "No documents yet",
       "noneHint": "Upload files or connect a folder to start your library.",
-      "tooMany": "Too many matches — refine your search",
-      "tooManyHint": "Add a word or a filter to narrow the results.",
       "collection": "Nothing in “{{name}}” yet",
       "collectionHint": "Search for documents, tick the ones that belong here and choose “Save as collection”.",
       "goSearch": "Go to search"
@@ -2698,8 +2698,7 @@
       "confirmRetryAll": "Retry OCR for every failed document?",
       "deleteFailed": "Could not delete the failed documents",
       "deleteFailedButton": "Delete failed documents",
-      "deleted": "Failed documents deleted",
-      "failedBody": "Removes every document where OCR failed completely, including those with no confidence value. Preview first.",
+      "failedBody": "Removes every document where OCR failed completely, including those with no confidence value. Deleting is permanent, so preview first.",
       "failedTitle": "Delete documents whose OCR failed",
       "preview": "Preview",
       "previewFailed": "Could not preview failed documents",
@@ -2996,10 +2995,15 @@
       "confirmTitle_other": "Delete {{count}} documents below {{threshold}}%?",
       "delete": "Delete matches",
       "deleteFailed": "Could not delete the documents",
-      "deleted": "Documents deleted",
-      "lead": "Find documents whose text recognition confidence is below a threshold. Preview the matches before deleting anything.",
+      "deletedCount_one": "{{count}} document deleted",
+      "deletedCount_other": "{{count}} documents deleted",
+      "foundNone": "No documents match",
+      "found_one": "{{count}} document matches",
+      "found_other": "{{count}} documents match",
+      "lead": "Find documents whose text recognition confidence is below a threshold. Photos are left out. Deleting is permanent, so preview the matches first.",
       "more": "and {{count}} more",
       "none": "n/a",
+      "photosKept": "Photos are never part of this.",
       "preview": "Preview matches",
       "previewFailed": "Could not preview low-confidence documents",
       "results": "Preview results",
@@ -3194,7 +3198,9 @@
         "server": "The server had a problem. Try again.",
         "session": "Your session expired. Sign in again.",
         "tooLarge": "The file is too large.",
-        "labels": "Uploaded, but the labels could not be added."
+        "labels": "Uploaded, but the labels could not be added.",
+        "largerThan": "Larger than {{size}} MB.",
+        "unreadable": "The file could not be read."
       },
       "labelDuplicate": "A label with this name already exists.",
       "labelFailed": "Could not create the label.",
@@ -3258,12 +3264,13 @@
         "store": "The file is stored.",
         "validate": "Type and size are checked."
       },
-      "strategy": "Strategy: {{strategy}} (file events plus periodic scans)",
       "system": "Server",
-      "systemDetail": "every {{seconds}} s · files up to {{hours}} h old",
       "systemInfo": "The server folder is set by your administrator and applies to everyone.",
       "today": "Done today",
-      "types": "File types"
+      "types": "File types",
+      "everySeconds": "every {{seconds}} s",
+      "upToHours": "files up to {{hours}} h old",
+      "configFailed": "Could not load the settings of the server folder."
     },
     "reason": {
       "details": "Technical details"
@@ -3787,6 +3794,10 @@
     "years": "Years",
     "zoomIn": "Zoom in",
     "zoomOut": "Fit to the window",
-    "ofRecord": "Of"
+    "ofRecord": "Of",
+    "skipped_one": "1 file was not added",
+    "skipped_other": "{{count}} files were not added",
+    "skippedMore": "and {{count}} more",
+    "skippedWhy": "Only pictures are kept here. Documents are added on the Intake page; videos cannot be kept."
   }
 }

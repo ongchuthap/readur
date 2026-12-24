@@ -6,18 +6,18 @@ import {
   fetchMimeTypes,
   fetchRows,
   fetchSources,
-  isTooManyResults,
   listParams,
   searchParams,
   type LibraryRow,
   type LibrarySource,
+  type RowsPage,
   WATCH_SOURCE_TYPE,
 } from './data';
 import { ocrState } from './format';
 import { mimeTypesFor } from './mime';
 import { isSearch, type LibraryQuery } from './urlState';
 
-export type RowsStatus = 'loading' | 'ready' | 'error' | 'tooMany';
+export type RowsStatus = 'loading' | 'ready' | 'error';
 
 /** How often the page re-reads its rows while one of them is still waiting for or in OCR. */
 export const LIBRARY_OCR_POLL_MS = 10_000;
@@ -76,9 +76,16 @@ export function useFacets() {
 
 /**
  * The current page of rows for the query. A single-character query is not searched (the list
- * shows unsearched), and only the newest request may update the rows.
+ * shows unsearched), and only the newest request may update the rows. A page past the end, from an
+ * old link or after its last document was deleted, gives way to the last one through `toPage`.
  */
-export function useRows(query: LibraryQuery, knownMimeTypes: string[] | null, mimeReady: boolean, enabled = true) {
+export function useRows(
+  query: LibraryQuery,
+  knownMimeTypes: string[] | null,
+  mimeReady: boolean,
+  toPage: (page: number) => void,
+  enabled = true,
+) {
   const [rows, setRows] = useState<LibraryRow[]>([]);
   const [total, setTotal] = useState(0);
   const [status, setStatus] = useState<RowsStatus>('loading');
@@ -97,6 +104,17 @@ export function useRows(query: LibraryQuery, knownMimeTypes: string[] | null, mi
   // A Type filter needs the MIME list first, so wait for the facets in that case.
   const waiting = !enabled || (query.types.length > 0 && !mimeReady);
 
+  const show = (page: RowsPage) => {
+    const last = Math.max(1, Math.ceil(page.total / query.size));
+    if (page.rows.length === 0 && query.page > last) {
+      toPage(last);
+      return;
+    }
+    setRows(page.rows);
+    setTotal(page.total);
+    setStatus('ready');
+  };
+
   useEffect(() => {
     if (waiting) return;
     const id = ++latest.current;
@@ -104,18 +122,15 @@ export function useRows(query: LibraryQuery, knownMimeTypes: string[] | null, mi
     setStatus('loading');
     fetchRows(query, mimes)
       .then((page) => {
-        if (id !== latest.current) return;
-        setRows(page.rows);
-        setTotal(page.total);
-        setStatus('ready');
+        if (id === latest.current) show(page);
       })
-      .catch((error) => {
+      .catch(() => {
         if (id !== latest.current) return;
         setRows([]);
         setTotal(0);
-        setStatus(isTooManyResults(error) ? 'tooMany' : 'error');
+        setStatus('error');
       });
-    // requestKey captures query and mimes.
+    // requestKey captures query and mimes, which is all `show` depends on.
   }, [requestKey, waiting, reloadTick]);
 
   // While a row is pending or in OCR, re-read the same page in the background (no loading state)
@@ -128,14 +143,12 @@ export function useRows(query: LibraryQuery, knownMimeTypes: string[] | null, mi
       const id = ++changes.current;
       fetchRows(query, mimes)
         .then((page) => {
-          if (id !== changes.current) return;
-          setRows(page.rows);
-          setTotal(page.total);
+          if (id === changes.current) show(page);
         })
         .catch(() => undefined);
     }, LIBRARY_OCR_POLL_MS);
     return () => window.clearInterval(timer);
-    // requestKey captures query and mimes.
+    // requestKey captures query and mimes, which is all `show` depends on.
   }, [polling, requestKey]);
 
   const reload = useCallback(() => setReloadTick((n) => n + 1), []);

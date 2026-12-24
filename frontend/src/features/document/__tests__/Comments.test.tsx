@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as apiModule from '../../../services/api';
 import type { CommentThread } from '../../../services/api';
 import { act } from '@testing-library/react';
+import { clearUserState } from '../../../auth/clearUserState';
 import { COMMENTS_POLL_MS, CommentsPanel, useComments } from '../comments/CommentsPanel';
 import type { ApiMock } from './mockApi';
 import { Providers, testUser } from './testUtils';
@@ -208,5 +209,67 @@ describe('useComments', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('unsent text', () => {
+    beforeEach(() => {
+      const kept = new Map<string, string>();
+      Object.defineProperty(window, 'sessionStorage', {
+        configurable: true,
+        writable: true,
+        value: {
+          get length() {
+            return kept.size;
+          },
+          key: (i: number) => [...kept.keys()][i] ?? null,
+          getItem: (key: string) => kept.get(key) ?? null,
+          setItem: (key: string, value: string) => void kept.set(key, value),
+          removeItem: (key: string) => void kept.delete(key),
+        },
+      });
+    });
+    const newComment = () => screen.findByRole('textbox', { name: 'New comment' });
+
+    it('is still there after another tab was shown, until it is posted', async () => {
+      const user = userEvent.setup();
+      const first = renderPanel();
+      await user.type(await newComment(), 'Check the total');
+      first.unmount();
+      const second = renderPanel();
+      expect(await newComment()).toHaveValue('Check the total');
+      m.commentsService.create.mockResolvedValue({ data: {} });
+      await user.click(screen.getByRole('button', { name: 'Post' }));
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'New comment' })).toHaveValue(''));
+      second.unmount();
+      renderPanel();
+      expect(await newComment()).toHaveValue('');
+    });
+
+    it('opens an unfinished reply again, and forgets a cancelled one', async () => {
+      const user = userEvent.setup();
+      const first = renderPanel();
+      await user.click(await screen.findByRole('button', { name: 'Reply' }));
+      await user.type(screen.getByRole('textbox', { name: 'Reply to ada' }), 'Yes, but');
+      first.unmount();
+      const second = renderPanel();
+      const reply = await screen.findByRole('textbox', { name: 'Reply to ada' });
+      expect(reply).toHaveValue('Yes, but');
+      expect(reply).not.toHaveFocus();
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      second.unmount();
+      renderPanel();
+      await screen.findByRole('article', { name: 'Comment by ada' });
+      expect(screen.queryByRole('textbox', { name: 'Reply to ada' })).not.toBeInTheDocument();
+    });
+
+    it('is forgotten when signing out', async () => {
+      const user = userEvent.setup();
+      const first = renderPanel();
+      await user.type(await newComment(), 'Private');
+      first.unmount();
+      clearUserState();
+      renderPanel();
+      expect(await newComment()).toHaveValue('');
+    });
   });
 });

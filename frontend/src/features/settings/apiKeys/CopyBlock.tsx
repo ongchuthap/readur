@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { copyText } from '../../../lib/copyText';
 import { IconButton } from '../../../ui';
 import { Check, ContentCopy } from '../../../ui/icons';
 import { Notice } from '../shared/Notice';
@@ -32,7 +33,7 @@ export function CopyBlock({
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(value);
+      await copyText(value);
       setCopied(true);
       setFailed(false);
     } catch {

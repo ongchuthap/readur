@@ -75,9 +75,9 @@ describe('Needs attention: low confidence', () => {
     expect(screen.getByText('30%')).toBeInTheDocument();
   });
 
-  it('explains that matches are previewed before deleting', () => {
+  it('says that photos are left out and deleting is permanent', () => {
     renderIntake(<AttentionSection />, { path: '/intake?view=lowConfidence' });
-    expect(screen.getByText(/Preview the matches before deleting anything/)).toBeInTheDocument();
+    expect(screen.getByText(/Photos are left out\. Deleting is permanent, so preview/)).toBeInTheDocument();
   });
 
   it('keeps Delete disabled until a preview found matches', () => {
@@ -91,15 +91,15 @@ describe('Needs attention: low confidence', () => {
       ok(
         preview
           ? {
-              message: '2 documents below 45%',
-              matched_count: 2,
+              message: 'Found 5 documents with OCR confidence below 45%',
+              matched_count: 5,
               documents: [
                 { id: 'd1', filename: 'a.pdf', file_size: 1024, ocr_confidence: 12.34, ocr_status: 'completed', created_at: '2026-01-01T00:00:00Z' },
                 { id: 'd2', filename: 'b.pdf', file_size: 0, ocr_confidence: null, ocr_status: 'failed', created_at: '2026-01-01T00:00:00Z' },
                 { id: 'd3', filename: 'c.pdf', file_size: 0, ocr_confidence: 20, ocr_status: 'processing', created_at: '2026-01-01T00:00:00Z' },
               ],
             }
-          : { message: 'Deleted 2 documents', matched_count: 2, deleted_count: 2 },
+          : { message: 'Successfully deleted 4 documents', deleted_count: 4 },
       ),
     );
     const user = userEvent.setup();
@@ -113,11 +113,27 @@ describe('Needs attention: low confidence', () => {
     expect(within(results).getByRole('row', { name: /a\.pdf/ })).toHaveTextContent('12.3%');
     expect(within(results).getByRole('row', { name: /b\.pdf/ })).toHaveTextContent('n/a');
     expect(within(results).getByRole('row', { name: /c\.pdf/ })).toHaveTextContent('OCR');
+    expect(screen.getByText('5 documents match')).toBeInTheDocument();
+    expect(screen.getByText('and 2 more')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Delete matches' }));
-    const confirm = screen.getByRole('alertdialog', { name: 'Delete 2 documents below 45%?' });
+    const confirm = screen.getByRole('alertdialog', { name: 'Delete 5 documents below 45%?' });
+    expect(confirm).toHaveTextContent('This cannot be undone.');
+    expect(confirm).toHaveTextContent('Photos are never part of this.');
     await user.click(within(confirm).getByRole('button', { name: 'Delete documents' }));
     await waitFor(() => expect(documentService.deleteLowConfidence).toHaveBeenCalledWith(45, false));
-    expect(await screen.findByText('Deleted 2 documents')).toBeInTheDocument();
+    expect(await screen.findByText('4 documents deleted')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['no match', { message: 'No documents found', matched_count: 0, documents: [] }],
+    ['no count', { message: 'No documents found' }],
+  ])('keeps Delete disabled after a preview with %s', async (_name, body) => {
+    documentService.deleteLowConfidence.mockImplementation(() => ok(body));
+    const user = userEvent.setup();
+    renderIntake(<AttentionSection />, { path: '/intake?view=lowConfidence' });
+    await user.click(screen.getByRole('button', { name: 'Preview matches' }));
+    expect(await screen.findByText('No documents match')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete matches' })).toBeDisabled();
   });
 
   it('asks for a new preview when the threshold changes after previewing', async () => {
@@ -180,18 +196,28 @@ describe('Needs attention: duplicates', () => {
 describe('Needs attention: cleanup (each action behind a confirmation)', () => {
   it('previews failed documents, then deletes them after confirmation', async () => {
     documentService.deleteFailedOcr.mockImplementation((preview: boolean) =>
-      ok(preview ? { message: '3 failed documents', matched_count: 3, document_ids: ['x1', 'x2', 'x3'] } : { message: 'Deleted 3', matched_count: 3 }),
+      ok(preview ? { message: '4 failed documents', matched_count: 4, document_ids: ['x1', 'x2', 'x3'] } : { message: 'Deleted 4', deleted_count: 4 }),
     );
     const user = userEvent.setup();
     renderIntake(<AttentionSection />, { path: '/intake?view=cleanup' });
     expect(screen.getByRole('button', { name: 'Delete failed documents' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Preview' }));
-    expect(await screen.findByText('x1, x2, x3')).toBeInTheDocument();
+    expect(await screen.findByText('x1, x2, x3 and 1 more')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Delete failed documents' }));
-    const confirm = screen.getByRole('alertdialog', { name: 'Delete 3 documents whose OCR failed?' });
+    const confirm = screen.getByRole('alertdialog', { name: 'Delete 4 documents whose OCR failed?' });
     expect(documentService.deleteFailedOcr).toHaveBeenCalledTimes(1);
     await user.click(within(confirm).getByRole('button', { name: 'Delete failed documents' }));
     await waitFor(() => expect(documentService.deleteFailedOcr).toHaveBeenLastCalledWith(false));
+    expect(await screen.findByText('4 documents deleted')).toBeInTheDocument();
+  });
+
+  it('keeps Delete disabled when the preview did not say how many documents failed', async () => {
+    documentService.deleteFailedOcr.mockImplementation(() => ok({ message: 'No documents found' }));
+    const user = userEvent.setup();
+    renderIntake(<AttentionSection />, { path: '/intake?view=cleanup' });
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByText('No documents match')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete failed documents' })).toBeDisabled();
   });
 
   it('retries every document only after confirmation', async () => {

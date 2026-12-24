@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Document, OcrResponse } from '../../../services/api';
 import { Button, IconButton, Menu, MenuItem, MenuTrigger, ProgressBar, StatusMark } from '../../../ui';
 import { Delete, Download, MoreVert, PhotoFilter, PhotoLibrary, Refresh, Share } from '../../../ui/icons';
-import { fileKind, ocrState } from '../format';
+import { isPicture, ocrState } from '../format';
 import { metaParts } from '../meta';
 import styles from './DocumentDrawer.module.css';
 
@@ -96,13 +96,13 @@ export function DrawerActions({
       <MenuTrigger>
         <IconButton size="sm" label={t('document.actions.more', 'More actions')} icon={<MoreVert fontSize="inherit" />} />
         <Menu aria-label={t('document.actions.more', 'More actions')} onAction={onMore}>
-          {fileKind(doc.mime_type) === 'image' ? (
+          {isPicture(doc.mime_type) ? (
             <MenuItem id="photos" textValue={t('map.openInPhotos', 'Open in Photos')}>
               <PhotoLibrary fontSize="inherit" aria-hidden="true" />
               {t('map.openInPhotos', 'Open in Photos')}
             </MenuItem>
           ) : null}
-          {fileKind(doc.mime_type) === 'image' ? (
+          {isPicture(doc.mime_type) ? (
             <MenuItem id="processed" textValue={t('document.actions.processedImage', 'View processed image')}>
               <PhotoFilter fontSize="inherit" aria-hidden="true" />
               {t('document.actions.processedImage', 'View processed image')}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { faceService, partyService, photoService } from '../../services/api';
@@ -31,7 +31,10 @@ export function LibraryView({ list, onOpen, onAdd }: LibraryViewProps) {
   const { t, i18n } = useTranslation();
   const { filter, change } = useUrlFilter();
   const [by, setBy] = useState<By>('all');
-  const [text, setText] = useState(filter.q ?? '');
+  const inAddress = filter.q ?? '';
+  const [text, setText] = useState(inAddress);
+  // The words this field put in the address last, or took from it.
+  const known = useRef(inAddress);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const person = usePerson(filter.person, filter.face);
   const albums = usePhotoData(filter.album ? 'albums' : 'no albums', () =>
@@ -40,12 +43,21 @@ export function LibraryView({ list, onOpen, onAdd }: LibraryViewProps) {
   const key = JSON.stringify(filter);
 
   useEffect(() => setSelected(new Set()), [key]);
+  // Someone picked from a photo, or the Back button, brings an address with other words, or none.
+  useEffect(() => {
+    if (inAddress === known.current) return;
+    known.current = inAddress;
+    setText(inAddress);
+  }, [inAddress]);
   useEffect(() => {
     const words = text.trim();
-    if (words === (filter.q ?? '')) return undefined;
-    const timer = setTimeout(() => change({ q: words || undefined }, { replace: true }), SEARCH_DELAY_MS);
+    if (words === known.current) return undefined;
+    const timer = setTimeout(() => {
+      known.current = words;
+      change({ q: words || undefined }, { replace: true });
+    }, SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [text, filter.q, change]);
+  }, [text, change]);
 
   // A photo that is gone, or left the filter, is not acted on.
   const chosen = useMemo(() => list.photos.filter((p) => selected.has(p.id)), [list.photos, selected]);
@@ -144,10 +156,9 @@ export function LibraryView({ list, onOpen, onAdd }: LibraryViewProps) {
           action={
             isFiltered ? (
               <Button
-                onPress={() => {
-                  setText('');
-                  change({ q: undefined, person: undefined, face: undefined, album: undefined, until: undefined, bounds: undefined, favorites: undefined, papers: undefined, located: undefined });
-                }}
+                onPress={() =>
+                  change({ q: undefined, person: undefined, face: undefined, album: undefined, until: undefined, bounds: undefined, favorites: undefined, papers: undefined, located: undefined })
+                }
               >
                 {t('photos.showAll', 'Show all photos')}
               </Button>

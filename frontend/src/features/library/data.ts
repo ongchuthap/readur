@@ -10,7 +10,6 @@ import type {
 import { toLabelData, type LabelData } from '../labels';
 import { dayBoundary } from './format';
 import { UPLOADED, WATCHED, isSearch, type LibraryQuery } from './urlState';
-import { parseApiError } from '../../services/errors';
 
 /** One board row: the fields shared by the list and search responses. */
 export interface LibraryRow {
@@ -171,15 +170,6 @@ export async function fetchRows(query: LibraryQuery, mimeTypes: string[]): Promi
   }
   const res = await documentService.listFiltered(listParams(query, mimeTypes));
   return { rows: (res.data.documents ?? []).map(toRow), total: res.data.pagination?.total ?? 0 };
-}
-
-/** The backend refuses searches with more than 10,000 matches. */
-export function isTooManyResults(error: unknown): boolean {
-  const e = error as { response?: { status?: number; data?: unknown } } | null;
-  return (
-    e?.response?.status === 413 ||
-    parseApiError(e?.response?.data)?.code === 'SEARCH_TOO_MANY_RESULTS'
-  );
 }
 
 export async function fetchLabels(): Promise<LabelData[]> {

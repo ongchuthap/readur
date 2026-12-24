@@ -2137,7 +2137,8 @@
       "editor": "Editar etiquetas",
       "placeholder": "Buscar o crear etiquetas…",
       "add": "Añadir etiqueta",
-      "done": "Listo"
+      "done": "Listo",
+      "loadFailed": "No se pudieron cargar las etiquetas"
     },
     "pass": {
       "uploaded": "Subida",
@@ -2191,7 +2192,8 @@
       "passwordBlank": "Una contraseña no puede ser solo espacios. Déjala vacía para acceso libre.",
       "expiresPast": "Elige una fecha de caducidad en el futuro.",
       "maxViewsInvalid": "El límite de vistas debe ser un número entero de al menos 1.",
-      "create": "Crear enlace"
+      "create": "Crear enlace",
+      "urlFrom": "Enlace para compartir del {{when}}"
     },
     "details": {
       "yes": "Sí",
@@ -2403,8 +2405,6 @@
       "noMatchesHint": "Nada coincide con la búsqueda y los filtros actuales.",
       "none": "Aún no hay documentos",
       "noneHint": "Sube archivos o conecta una carpeta para empezar tu biblioteca.",
-      "tooMany": "Demasiadas coincidencias: afina la búsqueda",
-      "tooManyHint": "Añade una palabra o un filtro para acotar los resultados.",
       "collection": "Todavía no hay nada en «{{name}}»",
       "collectionHint": "Busca documentos, marca los que van aquí y elige «Guardar como colección».",
       "goSearch": "Ir a la búsqueda"
@@ -2698,8 +2698,7 @@
       "confirmRetryAll": "¿Reintentar el OCR de todos los documentos fallidos?",
       "deleteFailed": "No se pudieron eliminar los documentos fallidos",
       "deleteFailedButton": "Eliminar documentos fallidos",
-      "deleted": "Documentos fallidos eliminados",
-      "failedBody": "Elimina todos los documentos cuyo OCR falló por completo, incluidos los que no tienen valor de confianza. Revisa primero la vista previa.",
+      "failedBody": "Elimina todos los documentos cuyo OCR falló por completo, incluidos los que no tienen valor de confianza. La eliminación es definitiva, así que revisa primero la vista previa.",
       "failedTitle": "Eliminar documentos con OCR fallido",
       "preview": "Vista previa",
       "previewFailed": "No se pudo previsualizar los documentos fallidos",
@@ -2996,10 +2995,15 @@
       "confirmTitle_other": "¿Eliminar {{count}} documentos por debajo del {{threshold}} %?",
       "delete": "Eliminar coincidencias",
       "deleteFailed": "No se pudieron eliminar los documentos",
-      "deleted": "Documentos eliminados",
-      "lead": "Busca documentos cuya confianza de reconocimiento de texto esté por debajo de un umbral. Revisa las coincidencias antes de eliminar nada.",
+      "deletedCount_one": "{{count}} documento eliminado",
+      "deletedCount_other": "{{count}} documentos eliminados",
+      "foundNone": "Ningún documento coincide",
+      "found_one": "{{count}} documento coincide",
+      "found_other": "{{count}} documentos coinciden",
+      "lead": "Busca documentos cuya confianza de reconocimiento de texto esté por debajo de un umbral. Las fotos quedan fuera. La eliminación es definitiva, así que revisa antes las coincidencias.",
       "more": "y {{count}} más",
       "none": "n/d",
+      "photosKept": "Las fotos nunca se incluyen.",
       "preview": "Previsualizar coincidencias",
       "previewFailed": "No se pudo previsualizar los documentos con confianza baja",
       "results": "Resultados de la vista previa",
@@ -3194,7 +3198,9 @@
         "server": "El servidor tuvo un problema. Inténtalo de nuevo.",
         "session": "Tu sesión ha caducado. Inicia sesión de nuevo.",
         "tooLarge": "El archivo es demasiado grande.",
-        "labels": "Se subió, pero no se pudieron añadir las etiquetas."
+        "labels": "Se subió, pero no se pudieron añadir las etiquetas.",
+        "largerThan": "Supera los {{size}} MB.",
+        "unreadable": "No se pudo leer el archivo."
       },
       "labelDuplicate": "Ya existe una etiqueta con este nombre.",
       "labelFailed": "No se pudo crear la etiqueta.",
@@ -3258,12 +3264,13 @@
         "store": "El archivo se almacena.",
         "validate": "Se comprueban el tipo y el tamaño."
       },
-      "strategy": "Estrategia: {{strategy}} (eventos de archivo y análisis periódicos)",
       "system": "Servidor",
-      "systemDetail": "cada {{seconds}} s · archivos de hasta {{hours}} h",
       "systemInfo": "La carpeta del servidor la configura tu administrador y se aplica a todos.",
       "today": "Hechos hoy",
-      "types": "Tipos de archivo"
+      "types": "Tipos de archivo",
+      "everySeconds": "cada {{seconds}} s",
+      "upToHours": "archivos de hasta {{hours}} h",
+      "configFailed": "No se pudo cargar la configuración de la carpeta del servidor."
     },
     "reason": {
       "details": "Detalles técnicos"
@@ -3787,6 +3794,10 @@
     "years": "Años",
     "zoomIn": "Acercar",
     "zoomOut": "Ajustar a la ventana",
-    "ofRecord": "De"
+    "ofRecord": "De",
+    "skipped_one": "No se añadió 1 archivo",
+    "skipped_other": "No se añadieron {{count}} archivos",
+    "skippedMore": "y {{count}} más",
+    "skippedWhy": "Aquí solo se guardan imágenes. Los documentos se añaden en la página de entrada; los vídeos no se pueden guardar."
   }
 }

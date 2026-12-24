@@ -95,6 +95,7 @@ export function CommentsPanel({ documentId, comments }: { documentId: string; co
     <div className={styles.panel}>
       {user ? (
         <CommentForm
+          draftKey={`comment.${documentId}`}
           label={t('document.comments.newLabel', 'New comment')}
           placeholder={t('document.comments.placeholder', 'Write a comment…')}
           onSubmit={create}

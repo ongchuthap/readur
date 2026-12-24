@@ -244,7 +244,7 @@ export const BulkRetryModal: React.FC<BulkRetryModalProps> = ({
       isOpen={open}
       onOpenChange={(isOpen) => !isOpen && onClose()}
       size="lg"
-      isDismissable={!loading}
+      isDismissable={loading ? false : undefined}
       title={t('intake.bulkRetry.title', 'Bulk OCR retry')}
       actions={
         <>

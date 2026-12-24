@@ -25,11 +25,6 @@ export const labelService = {
     return api.get<Label[]>(`/labels/documents/${documentId}`)
   },
 
-  /** Replace a document's labels with exactly `labelIds`. */
-  setDocumentLabels: (documentId: string, labelIds: string[]) => {
-    return api.put(`/labels/documents/${documentId}`, { label_ids: labelIds })
-  },
-
   /** Apply labels to many documents in one call (POST /labels/bulk/documents). */
   bulkAssign: (documentIds: string[], labelIds: string[], mode: BulkLabelMode = 'add') => {
     return api.post('/labels/bulk/documents', {

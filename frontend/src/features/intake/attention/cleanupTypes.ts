@@ -3,7 +3,7 @@ export interface CleanupDocument {
   id: string;
   filename: string;
   original_filename?: string | null;
-  file_size: number;
+  file_size?: number;
   ocr_confidence?: number | null;
   ocr_status?: string | null;
   created_at: string;
@@ -12,7 +12,8 @@ export interface CleanupDocument {
 export interface CleanupResponse {
   success?: boolean;
   message: string;
-  matched_count: number;
+  /** Missing from an older server: then nothing is known to match, and nothing may be deleted. */
+  matched_count?: number;
   deleted_count?: number;
   document_ids?: string[];
   documents?: CleanupDocument[];
@@ -20,3 +21,8 @@ export interface CleanupResponse {
 
 /** How many rows of a preview are listed; the rest are counted. */
 export const PREVIEW_ROWS = 20;
+
+/** How many documents a preview found. */
+export function matchedCount(preview: CleanupResponse | null): number {
+  return preview?.matched_count ?? 0;
+}

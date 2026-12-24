@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { NotificationProvider } from '../contexts/NotificationContext';
 import { AppShell, HOME_PATH, PageFallback } from '../features/shell';
 import { safeRedirect } from '../features/auth/authErrors';
+import { UploadProvider } from '../features/intake/upload/UploadProvider';
 import { DocumentRedirect } from './DocumentRedirect';
 import { LegacyRedirect } from './LegacyRedirect';
 import { LEGACY_ROUTES, searchAliasTarget } from './legacyRoutes';
@@ -51,7 +52,9 @@ function RequireUser() {
   if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
   return (
     <NotificationProvider>
-      <AppShell />
+      <UploadProvider>
+        <AppShell />
+      </UploadProvider>
     </NotificationProvider>
   );
 }

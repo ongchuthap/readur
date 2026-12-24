@@ -287,6 +287,24 @@ describe('Library', () => {
       await waitFor(() => expect(currentUrl()).toBe('/documents?status=pending'));
     });
 
+    test('a page past the end gives way to the last one', async () => {
+      // An old link, or the last document of the last page was deleted.
+      documentService.listFiltered.mockImplementation(async (params: { offset?: number }) =>
+        (params.offset ?? 0) < 60 ? listResponse(DOCS, 60) : listResponse([], 60),
+      );
+      renderLibrary('/documents?page=4&type=pdf');
+      await loaded();
+      expect(currentUrl()).toBe('/documents?type=pdf&page=2');
+      expect(screen.queryByText('No documents yet')).not.toBeInTheDocument();
+    });
+
+    test('a page of a library that has become empty says that it is empty', async () => {
+      documentService.listFiltered.mockResolvedValue(listResponse([], 0));
+      renderLibrary('/documents?page=2');
+      expect(await screen.findByRole('heading', { name: 'No documents yet' })).toBeInTheDocument();
+      expect(currentUrl()).toBe('/documents');
+    });
+
     test('pagination writes the page to the URL', async () => {
       const user = userEvent.setup();
       documentService.listFiltered.mockResolvedValue(listResponse(DOCS, 180));

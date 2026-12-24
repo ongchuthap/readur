@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDraft } from '../../../lib/drafts';
 import { Button, TextField } from '../../../ui';
 import styles from './Comments.module.css';
 
 export interface CommentFormProps {
+  /** Names the text while it is unsent, so leaving this tab or document does not lose it. */
+  draftKey: string;
   onSubmit: (content: string) => Promise<void>;
   /** Accessible name of the text box. */
   label: string;
@@ -16,6 +19,7 @@ export interface CommentFormProps {
 
 /** Text box plus submit (and optional cancel) used for new comments, replies and edits. */
 export function CommentForm({
+  draftKey,
   onSubmit,
   label,
   placeholder,
@@ -25,7 +29,8 @@ export function CommentForm({
   onCancel,
 }: CommentFormProps) {
   const { t } = useTranslation();
-  const [content, setContent] = useState(initialValue);
+  const draft = useDraft(draftKey, initialValue);
+  const content = draft.text;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,7 +42,7 @@ export function CommentForm({
     setError(null);
     try {
       await onSubmit(trimmed);
-      setContent('');
+      draft.discard();
     } catch {
       setError(t('document.comments.saveFailed', "Couldn't save the comment. Try again."));
     } finally {
@@ -53,7 +58,7 @@ export function CommentForm({
         multiline
         rows={2}
         value={content}
-        onChange={setContent}
+        onChange={draft.setText}
         autoFocus={autoFocus}
         isDisabled={pending}
         isInvalid={Boolean(error)}
@@ -64,7 +69,15 @@ export function CommentForm({
       />
       <div className={styles.formActions}>
         {onCancel ? (
-          <Button size="sm" variant="ghost" onPress={onCancel} isDisabled={pending}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onPress={() => {
+              draft.discard();
+              onCancel();
+            }}
+            isDisabled={pending}
+          >
             {t('document.comments.cancel', 'Cancel')}
           </Button>
         ) : null}

@@ -45,7 +45,9 @@ export function Picture({ of }: { of: PictureOf }) {
       setNear(true);
       return undefined;
     }
-    const observer = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { rootMargin: MARGIN });
+    // One report can hold several crossings; the last is where it is now.
+    const moved = (entries: IntersectionObserverEntry[]) => setNear(entries[entries.length - 1].isIntersecting);
+    const observer = new IntersectionObserver(moved, { rootMargin: MARGIN });
     observer.observe(el);
     return () => observer.disconnect();
   }, []);

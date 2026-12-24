@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { READABLE_EXTENSIONS } from '../../../lib/readableTypes';
 import {
   buildConfig,
   buildTestRequest,
@@ -11,6 +12,7 @@ import {
   normalizeExtension,
   storedSecrets,
   validateForm,
+  withTyped,
 } from '../connections/form/sourceFormModel';
 import { source } from './intakeTestUtils';
 import type { SourceResponse } from '../../../services/api';
@@ -183,9 +185,20 @@ describe('field validation (ported from WebDAVTab "WebDAV Data Validation")', ()
 describe('source form model', () => {
   it('uses type-specific default folders for new connections', () => {
     expect(defaultFolders('webdav')).toEqual(['/Documents']);
-    expect(defaultFolders('local_folder')).toEqual(['/home/user/Documents']);
+    expect(defaultFolders('local_folder')).toEqual([]);
     expect(defaultFolders('s3')).toEqual(['documents/']);
     expect(emptyForm('s3').watch_folders).toEqual(['documents/']);
+  });
+
+  it('counts typed values as added, once, and leaves out blanks', () => {
+    const form = { ...emptyForm('webdav'), watch_folders: ['/Documents'], file_extensions: ['pdf'] };
+    const typed = (watch_folders: string, file_extensions: string) => {
+      const { watch_folders: folders, file_extensions: types } = withTyped(form, { watch_folders, file_extensions });
+      return [folders, types];
+    };
+    expect(typed(' /Scans ', '.dwg')).toEqual([['/Documents', '/Scans'], ['pdf', 'dwg']]);
+    expect(typed('/Documents', 'pdf')).toEqual([['/Documents'], ['pdf']]);
+    expect(typed('  ', ' . ')).toEqual([['/Documents'], ['pdf']]);
   });
 
   it('builds the saved WebDAV config with every field', () => {
@@ -203,7 +216,7 @@ describe('source form model', () => {
       username: 'u',
       password: 'p',
       watch_folders: ['/Documents'],
-      file_extensions: ['pdf', 'png', 'jpg', 'jpeg', 'tiff', 'bmp', 'txt'],
+      file_extensions: READABLE_EXTENSIONS,
       auto_sync: true,
       sync_interval_minutes: 30,
       server_type: 'owncloud',
@@ -211,11 +224,11 @@ describe('source form model', () => {
   });
 
   it('builds the saved local-folder config with recursive and symlink options', () => {
-    const form = { ...emptyForm('local_folder'), recursive: false, follow_symlinks: true };
+    const form = { ...emptyForm('local_folder'), watch_folders: ['/data'], recursive: false, follow_symlinks: true };
     expect(buildConfig(form)).toMatchObject({
       recursive: false,
       follow_symlinks: true,
-      watch_folders: ['/home/user/Documents'],
+      watch_folders: ['/data'],
     });
     expect(buildConfig(form)).not.toHaveProperty('server_url');
   });
@@ -258,8 +271,8 @@ describe('source form model', () => {
     expect(
       canTestConnection({ ...emptyForm('webdav'), server_url: 'https://x', username: 'u' }),
     ).toBe(true);
-    expect(canTestConnection({ ...emptyForm('local_folder'), watch_folders: [] })).toBe(false);
-    expect(canTestConnection(emptyForm('local_folder'))).toBe(true);
+    expect(canTestConnection(emptyForm('local_folder'))).toBe(false);
+    expect(canTestConnection({ ...emptyForm('local_folder'), watch_folders: ['/data'] })).toBe(true);
     expect(canTestConnection({ ...emptyForm('s3'), bucket_name: 'b', access_key_id: 'k' })).toBe(
       false,
     );
@@ -284,7 +297,8 @@ describe('source form model', () => {
       access_key_id: 'required',
       secret_access_key: 'required',
     });
-    expect(validateForm({ ...emptyForm('local_folder'), name: 'x' })).toEqual({});
+    expect(validateForm({ ...emptyForm('local_folder'), name: 'x' })).toEqual({ watch_folders: 'folderRequired' });
+    expect(validateForm({ ...emptyForm('local_folder'), name: 'x', watch_folders: ['/data'] })).toEqual({});
   });
 
   it('never saves a non-number interval: it falls back to 60 minutes', () => {
@@ -304,7 +318,7 @@ describe('source form model', () => {
   });
 
   it('only checks the interval when automatic sync is on', () => {
-    const base = { ...emptyForm('local_folder'), name: 'x', sync_interval_minutes: 5 };
+    const base = { ...emptyForm('webdav'), name: 'x', server_url: 'https://x', username: 'u', sync_interval_minutes: 5 };
     expect(validateForm(base)).toEqual({});
     expect(validateForm({ ...base, auto_sync: true }).sync_interval_minutes).toBe('interval');
   });

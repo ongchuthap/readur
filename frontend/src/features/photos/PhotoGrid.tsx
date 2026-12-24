@@ -95,7 +95,9 @@ function More({ onMore, children }: { onMore: () => void; children: ReactNode })
       latest.current();
       return undefined;
     }
-    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && latest.current(), { rootMargin: '1200px' });
+    // Fast scrolling can bring it in and out again within one report; it was reached all the same.
+    const reached = (entries: IntersectionObserverEntry[]) => entries.some((e) => e.isIntersecting) && latest.current();
+    const observer = new IntersectionObserver(reached, { rootMargin: '1200px' });
     observer.observe(el);
     return () => observer.disconnect();
   }, []);

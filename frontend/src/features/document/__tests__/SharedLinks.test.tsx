@@ -159,7 +159,12 @@ describe('share links dialog', () => {
       await within(dialog).findByRole('list', { name: 'Existing links' }),
     ).getAllByRole('listitem');
     expect(items).toHaveLength(3);
-    expect(items[0]).toHaveTextContent('abcdef…wxyz');
+    // The whole address, to copy by hand; a dead link shows only which one it was.
+    expect(within(items[0]).getByRole('textbox', { name: /^Share link from/ })).toHaveValue(
+      'https://readur.example/shared/abcdef1234567890wxyz',
+    );
+    expect(within(items[1]).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(items[1]).toHaveTextContent('zz9');
     expect(items[0]).toHaveTextContent('Active');
     expect(items[0]).toHaveTextContent('3 / 10');
     expect(items[0]).toHaveTextContent('Never');

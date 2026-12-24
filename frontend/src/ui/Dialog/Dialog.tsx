@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Dialog as RACDialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { cx } from '../shared/FieldParts';
 import styles from './Dialog.module.css';
@@ -12,7 +12,11 @@ export interface DialogProps {
   defaultOpen?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
   size?: 'sm' | 'md' | 'lg';
-  /** Close on outside click. Default true. Esc always closes. */
+  /**
+   * Close on outside click. By default a click beside a dialog closes it, except one with
+   * fields and buttons of its own: there a slip of the hand would throw away what was typed.
+   * Esc always closes.
+   */
   isDismissable?: boolean;
   /** Use `alertdialog` semantics for destructive confirmations. */
   role?: 'dialog' | 'alertdialog';
@@ -21,6 +25,8 @@ export interface DialogProps {
   /** Link (or text) on the left of the footer, e.g. "What does this do?". */
   helpLink?: ReactNode;
 }
+
+const FIELDS = 'input, textarea, select, [contenteditable]';
 
 /** Modal dialog, anchored near the top. Traps focus and restores it to the trigger on close. */
 export function Dialog({
@@ -31,21 +37,25 @@ export function Dialog({
   defaultOpen,
   onOpenChange,
   size = 'md',
-  isDismissable = true,
+  isDismissable,
   role = 'dialog',
   icon,
   helpLink,
 }: DialogProps) {
+  const dialogRef = useRef<HTMLElement>(null);
+  // Without buttons a click beside it may be the only way out (a phone has no Esc).
+  const holdsTyping = () => Boolean(actions && dialogRef.current?.querySelector(FIELDS));
   return (
     <ModalOverlay
       className={styles.overlay}
       isOpen={isOpen}
       defaultOpen={defaultOpen}
       onOpenChange={onOpenChange}
-      isDismissable={isDismissable}
+      isDismissable={isDismissable ?? true}
+      shouldCloseOnInteractOutside={() => isDismissable ?? !holdsTyping()}
     >
       <Modal className={cx(styles.modal, styles[size])}>
-        <RACDialog className={styles.dialog} role={role}>
+        <RACDialog ref={dialogRef} className={styles.dialog} role={role}>
           <div className={styles.header}>
             {icon ? (
               <span className={styles.iconTile} data-icon-tile="" aria-hidden="true">

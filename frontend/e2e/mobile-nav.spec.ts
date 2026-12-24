@@ -20,6 +20,7 @@ test.describe('Mobile navigation', () => {
 
     const destinations: [string, RegExp][] = [
       ['Library', /\/documents$/],
+      ['Photos', /\/photos$/],
       ['Intake', /\/intake/],
       ['Search', /\/search/],
       ['Home', /\/home$/],
@@ -52,7 +53,7 @@ test.describe('Mobile navigation', () => {
   test('tab targets are at least 44px tall', async ({ dynamicUserPage: page }) => {
     await page.goto('/home');
     const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
-    await expect(links).toHaveCount(4);
+    await expect(links).toHaveCount(5);
     for (const link of await links.all()) {
       const box = await link.boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44);

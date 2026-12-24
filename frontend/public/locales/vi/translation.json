@@ -2137,7 +2137,8 @@
       "editor": "Sửa nhãn",
       "placeholder": "Tìm hoặc tạo nhãn…",
       "add": "Thêm nhãn",
-      "done": "Xong"
+      "done": "Xong",
+      "loadFailed": "Không tải được nhãn"
     },
     "pass": {
       "uploaded": "Tải lên",
@@ -2191,7 +2192,8 @@
       "passwordBlank": "Mật khẩu không thể chỉ toàn khoảng trắng. Để trống nếu ai cũng mở được.",
       "expiresPast": "Hãy chọn thời điểm hết hạn ở tương lai.",
       "maxViewsInvalid": "Giới hạn lượt xem phải là số nguyên từ 1 trở lên.",
-      "create": "Tạo liên kết"
+      "create": "Tạo liên kết",
+      "urlFrom": "Liên kết chia sẻ tạo lúc {{when}}"
     },
     "details": {
       "yes": "Có",
@@ -2403,8 +2405,6 @@
       "noMatchesHint": "Không có gì khớp với từ khoá và bộ lọc hiện tại.",
       "none": "Chưa có tài liệu nào",
       "noneHint": "Tải tệp lên hoặc kết nối một thư mục để bắt đầu thư viện.",
-      "tooMany": "Quá nhiều kết quả, hãy tìm cụ thể hơn",
-      "tooManyHint": "Thêm từ khoá hoặc bộ lọc để thu hẹp kết quả.",
       "collection": "“{{name}}” chưa có gì",
       "collectionHint": "Hãy tìm tài liệu, đánh dấu những tài liệu thuộc về đây rồi chọn “Lưu thành bộ sưu tập”.",
       "goSearch": "Đến trang tìm kiếm"
@@ -2698,8 +2698,7 @@
       "confirmRetryAll": "OCR lại mọi tài liệu lỗi?",
       "deleteFailed": "Không xoá được các tài liệu lỗi",
       "deleteFailedButton": "Xoá tài liệu lỗi",
-      "deleted": "Đã xoá các tài liệu lỗi",
-      "failedBody": "Xoá mọi tài liệu OCR lỗi hoàn toàn, kể cả tài liệu không có độ tin cậy. Hãy xem trước đã.",
+      "failedBody": "Xoá mọi tài liệu OCR lỗi hoàn toàn, kể cả tài liệu không có độ tin cậy. Xoá là xoá hẳn, nên hãy xem trước đã.",
       "failedTitle": "Xoá tài liệu OCR lỗi",
       "preview": "Xem trước",
       "previewFailed": "Không xem trước được tài liệu lỗi",
@@ -2996,10 +2995,15 @@
       "confirmTitle_other": "Xoá {{count}} tài liệu dưới {{threshold}}%?",
       "delete": "Xoá các kết quả",
       "deleteFailed": "Không xoá được tài liệu",
-      "deleted": "Đã xoá tài liệu",
-      "lead": "Tìm tài liệu có độ tin cậy nhận dạng chữ dưới một ngưỡng. Hãy xem trước kết quả rồi mới xoá.",
+      "deletedCount_one": "Đã xoá {{count}} tài liệu",
+      "deletedCount_other": "Đã xoá {{count}} tài liệu",
+      "foundNone": "Không có tài liệu nào phù hợp",
+      "found_one": "Tìm thấy {{count}} tài liệu",
+      "found_other": "Tìm thấy {{count}} tài liệu",
+      "lead": "Tìm tài liệu có độ tin cậy nhận dạng chữ dưới một ngưỡng. Không tính ảnh. Xoá là xoá hẳn, nên hãy xem trước kết quả đã.",
       "more": "và {{count}} nữa",
       "none": "không có",
+      "photosKept": "Ảnh không bao giờ bị xoá ở đây.",
       "preview": "Xem trước kết quả",
       "previewFailed": "Không xem trước được tài liệu có độ tin cậy thấp",
       "results": "Kết quả xem trước",
@@ -3093,7 +3097,7 @@
     "sections": {
       "attention": "Cần chú ý",
       "connections": "Kết nối",
-      "ignored": "Bỏ qua lúc",
+      "ignored": "Đã bỏ qua",
       "label": "Các mục tiếp nhận",
       "upload": "Thêm tài liệu",
       "watch": "Thư mục theo dõi"
@@ -3194,7 +3198,9 @@
         "server": "Máy chủ gặp sự cố. Hãy thử lại.",
         "session": "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.",
         "tooLarge": "Tệp quá lớn.",
-        "labels": "Đã tải lên nhưng không thêm được nhãn."
+        "labels": "Đã tải lên nhưng không thêm được nhãn.",
+        "largerThan": "Lớn hơn {{size}} MB.",
+        "unreadable": "Không đọc được tệp."
       },
       "labelDuplicate": "Đã có nhãn mang tên này.",
       "labelFailed": "Không tạo được nhãn.",
@@ -3258,12 +3264,13 @@
         "store": "Tệp được lưu lại.",
         "validate": "Kiểm tra loại và kích thước."
       },
-      "strategy": "Cách theo dõi: {{strategy}} (sự kiện tệp kèm quét định kỳ)",
       "system": "Máy chủ",
-      "systemDetail": "mỗi {{seconds}} giây · tệp không cũ quá {{hours}} giờ",
       "systemInfo": "Thư mục máy chủ do quản trị viên đặt và áp dụng cho mọi người.",
       "today": "Xong hôm nay",
-      "types": "Loại tệp"
+      "types": "Loại tệp",
+      "everySeconds": "mỗi {{seconds}} giây",
+      "upToHours": "tệp không cũ quá {{hours}} giờ",
+      "configFailed": "Không tải được cấu hình của thư mục máy chủ."
     },
     "reason": {
       "details": "Chi tiết kỹ thuật"
@@ -3787,6 +3794,10 @@
     "years": "Năm",
     "zoomIn": "Phóng to",
     "zoomOut": "Vừa cửa sổ",
-    "ofRecord": "Của"
+    "ofRecord": "Của",
+    "skipped_one": "1 tệp không được thêm",
+    "skipped_other": "{{count}} tệp không được thêm",
+    "skippedMore": "và {{count}} tệp nữa",
+    "skippedWhy": "Ở đây chỉ lưu ảnh. Tài liệu thì thêm ở trang Tiếp nhận; video không lưu được."
   }
 }

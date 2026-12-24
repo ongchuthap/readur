@@ -1,13 +1,14 @@
 import { LIT_STORAGE_KEY, resetLit } from '../features/board/litStore';
 import { resetDocumentBaseline } from '../features/board/litFeeders';
 import { clearRecentSearches } from '../features/shell/recentSearches';
+import { clearDrafts } from '../lib/drafts';
 
 /** Storage key prefixes holding what one user has seen or dismissed on the Board and in Intake. */
 const USER_KEY_PREFIXES = ['readur.board.', 'readur.intake.'];
 
 /**
  * Forgets everything this browser remembers about the signed-in user's activity, so the next
- * person to sign in does not inherit their recent searches or changed-item markers.
+ * person to sign in does not inherit their recent searches, unsent text or changed-item markers.
  */
 export function clearUserState(): void {
   try {
@@ -22,6 +23,7 @@ export function clearUserState(): void {
     /* storage unavailable: nothing stored */
   }
   clearRecentSearches();
+  clearDrafts();
   resetLit();
   resetDocumentBaseline();
 }

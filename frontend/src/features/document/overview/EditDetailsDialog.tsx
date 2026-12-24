@@ -58,6 +58,9 @@ export interface EditDetailsDialogProps {
 /** Name, metadata and the user's own key/value fields of one document. */
 export function EditDetailsDialog({ isOpen, onClose, profile, onSaved }: EditDetailsDialogProps) {
   const { t } = useTranslation();
+  // The document as it was when the dialog opened. An analysis may change it meanwhile, and only
+  // what was typed here may be sent: everything sent is kept from later analyses.
+  const [opened, setOpened] = useState(profile);
   const [form, setForm] = useState<Form>(() => toForm(profile));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -65,6 +68,7 @@ export function EditDetailsDialog({ isOpen, onClose, profile, onSaved }: EditDet
   // Starts from the document each time it opens; a refresh behind it does not undo the typing.
   useEffect(() => {
     if (!isOpen) return;
+    setOpened(profile);
     setForm(toForm(profile));
     setError(null);
   }, [isOpen]);
@@ -80,7 +84,7 @@ export function EditDetailsDialog({ isOpen, onClose, profile, onSaved }: EditDet
     }));
 
   const save = async () => {
-    const changes = changesFrom(profile, form);
+    const changes = changesFrom(opened, form);
     if (Object.keys(changes).length === 0) return onClose();
     setSaving(true);
     setError(null);

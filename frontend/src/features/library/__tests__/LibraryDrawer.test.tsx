@@ -133,7 +133,7 @@ describe('Library and the document drawer', () => {
       const drawer = await drawerNamed('invoice-march.pdf');
       const calls = documentService.listFiltered.mock.calls.length;
       await user.click(await within(drawer).findByRole('button', { name: 'Remove Tax' }));
-      await waitFor(() => expect(labelService.setDocumentLabels).toHaveBeenCalledWith('d1', ['l-home', 'l-work']));
+      await waitFor(() => expect(labelService.bulkAssign).toHaveBeenCalledWith(['d1'], ['l-tax'], 'remove'));
       await waitFor(() => expect(within(rowFor(/invoice-march/)).queryByText('Tax')).not.toBeInTheDocument());
       expect(documentService.listFiltered.mock.calls.length).toBe(calls);
     });

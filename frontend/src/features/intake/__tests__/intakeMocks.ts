@@ -44,6 +44,7 @@ export const ocrService = {
 };
 
 export const documentService = {
+  uploadOptions: fn(),
   getFailedOcrDocuments: fn(),
   view: fn(),
   retryOcr: fn(),
@@ -103,14 +104,31 @@ export const LANGUAGES = {
   current_user_language: 'eng',
 };
 
+/** The user's saved OCR languages, German first. */
+export const SETTINGS = { preferred_languages: ['eng', 'deu'], primary_language: 'deu', ocr_language: 'deu' };
+
 /** Harmless defaults: empty lists, successful actions. */
+/** What the server says about its watch folder; the values differ from the server's defaults. */
+export const SERVER_CONFIG = {
+  watch_folder: '/srv/inbox',
+  watch_interval_seconds: 45,
+  file_stability_check_ms: 500,
+  max_file_age_hours: null as number | null,
+  allowed_file_types: ['pdf', 'heic'],
+};
+
 export function serveDefaults(): void {
   api.get.mockImplementation((url: string) => {
     if (url.startsWith('/labels')) return ok([]);
+    if (url === '/settings') return ok(SETTINGS);
+    if (url === '/settings/config') return ok(SERVER_CONFIG);
     return ok({});
   });
   api.post.mockImplementation(() => ok({ id: 'doc-new' }));
   labelService.bulkAssign.mockImplementation(() => ok({}));
+  documentService.uploadOptions.mockImplementation(() =>
+    ok({ max_file_size_mb: 200, extensions: ['pdf', 'png', 'jpg', 'jpeg', 'heic', 'docx', 'md'] }),
+  );
   sourcesService.list.mockImplementation(() => ok([]));
   sourcesService.create.mockImplementation(() => ok({ id: 'new' }));
   sourcesService.update.mockImplementation(() => ok({}));

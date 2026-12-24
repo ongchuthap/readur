@@ -5,6 +5,7 @@ import type {
   DocumentResponse,
   PaginatedDocumentsResponse,
 } from '../../types/generated';
+import { uploadForm } from '../uploadForm';
 import { serializeFilterParams, type DocumentListParams } from './filterParams';
 import type { BulkOcrRetryRequest, BulkOcrRetryResponse } from './ocr';
 import type { RetryOcrRequest, RetryOcrResponse } from '../../types/generated';
@@ -68,19 +69,19 @@ export interface FailedOcrDocumentsResponse {
 export type Document = DocumentResponse & LegacyDocumentFields;
 export type OcrResponse = DocumentOcrResponse & LegacyOcrResponseFields;
 
+/** GET /documents/upload/options. */
+export interface UploadOptionsResponse {
+  max_file_size_mb: number;
+  /** Lower case, without the dot. */
+  extensions: string[];
+}
+
 export const documentService = {
+  /** The file types and the size the server takes from this user. */
+  uploadOptions: () => api.get<UploadOptionsResponse>('/documents/upload/options'),
+
   upload: (file: File, languages?: string[]) => {
-    const formData = new FormData();
-    formData.append('file', file);
-
-    // Add multiple languages if provided
-    if (languages && languages.length > 0) {
-      languages.forEach((lang, index) => {
-        formData.append(`ocr_languages[${index}]`, lang);
-      });
-    }
-
-    return api.post('/documents', formData, {
+    return api.post('/documents', uploadForm(file, languages), {
       headers: {
         'Content-Type': 'multipart/form-data',
       },

@@ -13,6 +13,9 @@ export interface ListFieldProps {
   placeholder?: string;
   items: string[];
   onChange: (items: string[]) => void;
+  /** What is typed but not added yet; the form counts it when it is saved. */
+  draft: string;
+  onDraftChange: (draft: string) => void;
   /** Turns raw input into the stored value ('' rejects it). */
   normalize?: (value: string) => string;
   /** Returns an error message for a value that may not be added. */
@@ -24,9 +27,20 @@ export interface ListFieldProps {
 }
 
 /** A list of values with an input and an Add button, shown as removable chips. */
-export function ListField({ label, description, placeholder, items, onChange, normalize, check, advise, listError }: ListFieldProps) {
+export function ListField({
+  label,
+  description,
+  placeholder,
+  items,
+  onChange,
+  draft,
+  onDraftChange,
+  normalize,
+  check,
+  advise,
+  listError,
+}: ListFieldProps) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [advice, setAdvice] = useState<string | null>(null);
   const value = normalize ? normalize(draft) : draft.trim();
@@ -44,7 +58,7 @@ export function ListField({ label, description, placeholder, items, onChange, no
     }
     onChange([...items, value]);
     setAdvice(advise?.(value) ?? null);
-    setDraft('');
+    onDraftChange('');
     setError(null);
   };
 
@@ -59,7 +73,7 @@ export function ListField({ label, description, placeholder, items, onChange, no
           placeholder={placeholder}
           value={draft}
           onChange={(v) => {
-            setDraft(v);
+            onDraftChange(v);
             setError(null);
           }}
           onKeyDown={(e) => {

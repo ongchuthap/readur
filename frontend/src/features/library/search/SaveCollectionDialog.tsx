@@ -138,7 +138,6 @@ export function SaveCollectionDialog({ isOpen, onOpenChange, count, labels, sugg
     <Dialog
       isOpen={isOpen}
       onOpenChange={(next) => (next ? undefined : close())}
-      isDismissable={!saving}
       title={t('library.collection.title', { count, defaultValue: 'Save {{count}} documents as a collection', defaultValue_one: 'Save 1 document as a collection' })}
       actions={
         <>

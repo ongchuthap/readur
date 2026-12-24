@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import Label from '../../labels/Label';
 import LabelSelector from '../../labels/LabelSelector';
 import type { LabelData } from '../../labels';
-import { Button } from '../../../ui';
+import { Button, Notice } from '../../../ui';
 import { Add, Edit } from '../../../ui/icons';
 import type { UseDocumentLabelsResult } from '../hooks/useDocumentLabels';
 import styles from './DocumentDrawer.module.css';
@@ -15,7 +15,10 @@ export interface DrawerLabelsProps {
   onSave: (next: LabelData[]) => void;
 }
 
-/** Tags and labels as chips (× removes a label), and an editor that saves every change at once. */
+/**
+ * Tags and labels as chips (× removes a label), and an editor that saves every change at once.
+ * While the labels are not known there is nothing to edit: an empty row would read as "none".
+ */
 export function DrawerLabels({ labels, tags, onSave }: DrawerLabelsProps) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
@@ -38,21 +41,35 @@ export function DrawerLabels({ labels, tags, onSave }: DrawerLabelsProps) {
             onDelete={(id) => onSave(labels.labels.filter((l) => l.id !== id))}
           />
         ))}
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={empty ? <Add fontSize="inherit" /> : <Edit fontSize="inherit" />}
-          aria-expanded={editing}
-          onPress={() => setEditing((open) => !open)}
-        >
-          {editing
-            ? t('document.labels.done', 'Done')
-            : empty
-              ? t('document.labels.add', 'Add label')
-              : t('document.pass.editLabels', 'Edit labels')}
-        </Button>
+        {labels.failed ? null : (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={empty ? <Add fontSize="inherit" /> : <Edit fontSize="inherit" />}
+            aria-expanded={editing}
+            isDisabled={labels.isLoading}
+            onPress={() => setEditing((open) => !open)}
+          >
+            {editing
+              ? t('document.labels.done', 'Done')
+              : empty
+                ? t('document.labels.add', 'Add label')
+                : t('document.pass.editLabels', 'Edit labels')}
+          </Button>
+        )}
       </div>
-      {editing ? (
+      {labels.failed ? (
+        <Notice
+          tone="danger"
+          title={t('document.labels.loadFailed', "Couldn't load the labels")}
+          action={
+            <Button size="sm" onPress={labels.reload}>
+              {t('document.retry', 'Try again')}
+            </Button>
+          }
+        />
+      ) : null}
+      {editing && !labels.failed ? (
         <section className={styles.labelEditor} aria-label={t('document.labels.editor', 'Edit labels')}>
           <LabelSelector
             selectedLabels={labels.labels}
@@ -61,7 +78,6 @@ export function DrawerLabels({ labels, tags, onSave }: DrawerLabelsProps) {
             onCreateLabel={labels.create}
             placeholder={t('document.labels.placeholder', 'Search or create labels…')}
             size="small"
-            disabled={labels.isLoading}
           />
         </section>
       ) : null}

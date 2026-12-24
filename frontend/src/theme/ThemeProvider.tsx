@@ -24,7 +24,7 @@ const readSaved = (): ThemeModeName | null => {
   }
 };
 
-/** The theme the pre-paint script in index.html already applied, if any. */
+/** The theme the pre-paint script (public/theme.js) already applied, if any. */
 const readPainted = (): ThemeModeName | null => {
   const v = typeof document !== 'undefined' ? document.documentElement.dataset.theme : undefined;
   return v === 'light' || v === 'dark' ? v : null;

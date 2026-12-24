@@ -2,12 +2,17 @@ import { useTranslation } from 'react-i18next';
 import { Switch } from '../../../../ui';
 import { IntervalField, ListField } from './fields';
 import { errorText, type TypeFieldsProps } from './typeFields';
-import { MAX_INTERVAL, MIN_INTERVAL, normalizeExtension, prefersAbsolutePath } from './sourceFormModel';
+import { MAX_INTERVAL, MIN_INTERVAL, normalizeExtension, prefersAbsolutePath, type TypedValues } from './sourceFormModel';
 import { UrlPreview } from './UrlPreview';
 import styles from './SourceForm.module.css';
 
+export interface CommonFieldsProps extends TypeFieldsProps {
+  typed: TypedValues;
+  onTyped: (typed: TypedValues) => void;
+}
+
 /** Folders, file types, schedule and the enabled switch: shared by every connection type. */
-export function CommonFields({ form, set, errors }: TypeFieldsProps) {
+export function CommonFields({ form, set, errors, typed, onTyped }: CommonFieldsProps) {
   const { t } = useTranslation();
   const type = form.source_type;
 
@@ -47,6 +52,8 @@ export function CommonFields({ form, set, errors }: TypeFieldsProps) {
           placeholder={folderCopy.placeholder}
           items={form.watch_folders}
           onChange={(watch_folders) => set({ watch_folders })}
+          draft={typed.watch_folders}
+          onDraftChange={(watch_folders) => onTyped({ ...typed, watch_folders })}
           advise={(value) =>
             prefersAbsolutePath(type) && !value.startsWith('/')
               ? t('intake.form.relativeWarning', '“{{value}}” is a relative path. Absolute paths starting with “/” are recommended.', { value })
@@ -65,6 +72,8 @@ export function CommonFields({ form, set, errors }: TypeFieldsProps) {
           placeholder="docx"
           items={form.file_extensions}
           onChange={(file_extensions) => set({ file_extensions })}
+          draft={typed.file_extensions}
+          onDraftChange={(file_extensions) => onTyped({ ...typed, file_extensions })}
           normalize={normalizeExtension}
         />
       </fieldset>

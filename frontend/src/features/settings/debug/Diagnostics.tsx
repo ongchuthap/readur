@@ -21,6 +21,7 @@ export function Diagnostics({ info }: { info: DebugInfo }) {
   const hasProcessedImage = (info.pipeline_steps || []).some(
     (s) => s.step === 3 && s.details?.has_processed_image,
   );
+  const mimeType = fa?.mime_type || (info.pipeline_steps || []).find((s) => s.step === 1)?.details?.mime_type;
   const [showSettings, setShowSettings] = useState(false);
   const us = info.user_settings;
   const FD = 'debug.failedDocument';
@@ -171,7 +172,7 @@ export function Diagnostics({ info }: { info: DebugInfo }) {
                 <DocumentViewer
                   documentId={info.document_id}
                   filename={info.filename ?? t('debug.processedImages.originalDocument')}
-                  mimeType={fa?.mime_type || 'application/octet-stream'}
+                  mimeType={mimeType || 'application/octet-stream'}
                 />
               </div>
             </figure>

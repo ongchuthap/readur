@@ -68,6 +68,30 @@ describe('DocumentViewer', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
+  it.each(['image/tiff', 'image/heic'])('shows the picture the server made of a file of type %s', async (mimeType) => {
+    m.photoService.image.mockResolvedValue('blob:made');
+    render(<DocumentViewer documentId="d1" filename="scan" mimeType={mimeType} openImageInNewTab />);
+    expect(await screen.findByRole('img', { name: 'scan' })).toHaveAttribute('src', 'blob:made');
+    expect(m.photoService.image).toHaveBeenCalledWith('d1', 'large');
+    expect(screen.getByRole('link', { name: 'Open scan in a new tab' })).toHaveAttribute('href', 'blob:made');
+    expect(m.documentService.view).not.toHaveBeenCalled();
+  });
+
+  it('says there is no preview of a TIFF the server has no picture of', async () => {
+    m.photoService.image.mockRejectedValue(new Error('404'));
+    render(<DocumentViewer documentId="d1" filename="scan.tiff" mimeType="image/tiff" />);
+    expect(await screen.findByText('No preview for this file type')).toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  it('says so too behind a share link, which reaches no picture', async () => {
+    const load = vi.fn();
+    render(<DocumentViewer documentId="tok" filename="scan.tiff" mimeType="image/tiff" load={load} />);
+    expect(await screen.findByText('No preview for this file type')).toBeInTheDocument();
+    expect(m.photoService.image).not.toHaveBeenCalled();
+    expect(load).not.toHaveBeenCalled();
+  });
+
   it('shows an image with the filename as its name', async () => {
     m.documentService.view.mockResolvedValue({ data: new Blob(['png']) });
     render(<DocumentViewer documentId="d1" filename="scan.png" mimeType="image/png" />);

@@ -5,6 +5,7 @@ import {
   type CreateSharedLinkRequest,
   type SharedLinkData,
 } from '../../../services/api';
+import { copyText } from '../../../lib/copyText';
 import { Button, IconButton, TextField, useToast } from '../../../ui';
 import { ContentCopy, Visibility, VisibilityOff } from '../../../ui/icons';
 import { apiErrorMessage } from '../format';
@@ -95,7 +96,7 @@ export function CreateSharedLinkForm({ documentId, onCreated }: CreateSharedLink
   const copy = async () => {
     if (!created) return;
     try {
-      await navigator.clipboard.writeText(created.url);
+      await copyText(created.url);
       toast.show({ title: t('document.share.copied', 'Link copied'), tone: 'success' });
     } catch {
       toast.show({

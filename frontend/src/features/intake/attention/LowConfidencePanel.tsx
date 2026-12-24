@@ -7,14 +7,15 @@ import { ocrState } from '../../library/format';
 import { formatBytes, formatDate } from '../shared/format';
 import { ConfirmDialog, Notice, sharedStyles } from '../shared/parts';
 import { confidenceText } from './failureLabels';
-import { PREVIEW_ROWS, type CleanupDocument, type CleanupResponse } from './cleanupTypes';
+import { PREVIEW_ROWS, matchedCount, type CleanupDocument, type CleanupResponse } from './cleanupTypes';
 import styles from './Attention.module.css';
 
 export const DEFAULT_THRESHOLD = 30;
 
 /**
  * Documents whose OCR confidence is below a threshold. Preview first; deleting is only possible
- * for the threshold that was previewed, and asks for confirmation.
+ * for the threshold that was previewed, only when it matched something, and asks for confirmation.
+ * Photos rarely hold any text to read, so the server never counts them as badly read.
  */
 export function LowConfidencePanel() {
   const { t, i18n } = useTranslation();
@@ -23,6 +24,8 @@ export function LowConfidencePanel() {
   const [preview, setPreview] = useState<(CleanupResponse & { threshold: number }) | null>(null);
   const [loading, setLoading] = useState(false);
   const [confirm, setConfirm] = useState(false);
+
+  const matched = matchedCount(preview);
 
   const runPreview = async () => {
     setLoading(true);
@@ -37,11 +40,12 @@ export function LowConfidencePanel() {
   };
 
   const remove = async () => {
-    if (!preview || preview.matched_count === 0) return;
+    if (!preview || matched === 0) return;
     setLoading(true);
     try {
       const res = await documentService.deleteLowConfidence(preview.threshold, false);
-      toast.show({ title: (res.data as CleanupResponse)?.message || t('intake.lowConfidence.deleted', 'Documents deleted'), tone: 'success' });
+      const count = (res.data as CleanupResponse).deleted_count ?? matched;
+      toast.show({ title: t('intake.lowConfidence.deletedCount', '{{count}} documents deleted', { count }), tone: 'success' });
       setPreview(null);
       setConfirm(false);
     } catch {
@@ -51,10 +55,10 @@ export function LowConfidencePanel() {
     }
   };
 
-  const docs = preview?.documents ?? [];
+  const docs = (preview?.documents ?? []).slice(0, PREVIEW_ROWS);
   const columns: BoardColumn<CleanupDocument>[] = [
     { id: 'name', label: t('intake.lowConfidence.col.name', 'Name'), render: (d) => d.original_filename || d.filename },
-    { id: 'size', hideOnNarrow: true, label: t('intake.lowConfidence.col.size', 'Size'), align: 'end', width: 100, render: (d) => formatBytes(d.file_size, 2) },
+    { id: 'size', hideOnNarrow: true, label: t('intake.lowConfidence.col.size', 'Size'), align: 'end', width: 100, render: (d) => (d.file_size === undefined ? '—' : formatBytes(d.file_size, 2)) },
     {
       id: 'confidence',
       label: t('intake.lowConfidence.col.confidence', 'Confidence'),
@@ -77,7 +81,7 @@ export function LowConfidencePanel() {
       <p className={sharedStyles.lead}>
         {t(
           'intake.lowConfidence.lead',
-          'Find documents whose text recognition confidence is below a threshold. Preview the matches before deleting anything.',
+          'Find documents whose text recognition confidence is below a threshold. Photos are left out. Deleting is permanent, so preview the matches first.',
         )}
       </p>
       <div className={styles.thresholdRow}>
@@ -109,7 +113,7 @@ export function LowConfidencePanel() {
           <Button
             variant="danger"
             onPress={() => setConfirm(true)}
-            isDisabled={!preview || preview.matched_count === 0 || preview.threshold !== threshold || loading}
+            isDisabled={matched === 0 || preview?.threshold !== threshold || loading}
           >
             {t('intake.lowConfidence.delete', 'Delete matches')}
           </Button>
@@ -121,19 +125,27 @@ export function LowConfidencePanel() {
 
       {preview ? (
         <section className={sharedStyles.stack} aria-label={t('intake.lowConfidence.results', 'Preview results')}>
-          <Notice tone={preview.matched_count > 0 ? 'info' : 'ok'} live="status" title={preview.message} />
+          <Notice
+            tone={matched > 0 ? 'info' : 'ok'}
+            live="status"
+            title={
+              matched > 0
+                ? t('intake.lowConfidence.found', '{{count}} documents match', { count: matched })
+                : t('intake.lowConfidence.foundNone', 'No documents match')
+            }
+          />
           {docs.length > 0 ? (
             <>
               <BoardTable
                 aria-label={t('intake.lowConfidence.results', 'Preview results')}
                 columns={columns}
-                rows={docs.slice(0, PREVIEW_ROWS)}
+                rows={docs}
                 getRowId={(d) => d.id}
                 density="compact"
               />
-              {docs.length > PREVIEW_ROWS ? (
+              {matched > docs.length ? (
                 <p className={sharedStyles.meta}>
-                  {t('intake.lowConfidence.more', 'and {{count}} more', { count: docs.length - PREVIEW_ROWS })}
+                  {t('intake.lowConfidence.more', 'and {{count}} more', { count: matched - docs.length })}
                 </p>
               ) : null}
             </>
@@ -145,7 +157,7 @@ export function LowConfidencePanel() {
         isOpen={confirm}
         onOpenChange={setConfirm}
         title={t('intake.lowConfidence.confirmTitle', 'Delete {{count}} documents below {{threshold}}%?', {
-          count: preview?.matched_count ?? 0,
+          count: matched,
           threshold: preview?.threshold ?? threshold,
         })}
         confirmLabel={t('intake.lowConfidence.confirm', 'Delete documents')}
@@ -153,6 +165,7 @@ export function LowConfidencePanel() {
         onConfirm={remove}
       >
         <p>{t('intake.attention.deleteBody', 'This cannot be undone. The documents and their files are deleted permanently.')}</p>
+        <p>{t('intake.lowConfidence.photosKept', 'Photos are never part of this.')}</p>
       </ConfirmDialog>
     </div>
   );

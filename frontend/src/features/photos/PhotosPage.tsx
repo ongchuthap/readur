@@ -7,6 +7,7 @@ import { Add } from '../../ui/icons';
 import { PageHeader } from '../shell';
 import { AlbumsView } from './AlbumsView';
 import { photosHref, toApi, useUrlFilter, type UrlFilter } from './filters';
+import { SkippedFiles } from './SkippedFiles';
 import { LibraryView } from './LibraryView';
 import { PeopleView } from './PeopleView';
 import { PhotoViewer } from './PhotoViewer';
@@ -21,7 +22,8 @@ const VIEWS = ['library', 'people', 'albums'] as const;
 type View = (typeof VIEWS)[number];
 /** Browsers do not know HEIC as an image. */
 const ACCEPT = 'image/*,.heic,.heif';
-const isPicture = (file: File) => file.type.startsWith('image/') || /\.(heic|heif)$/i.test(file.name);
+/** The server keeps drawings (SVG) as documents only. */
+const isPicture = (file: File) => /^image\/(?!svg)/.test(file.type) || /\.(heic|heif)$/i.test(file.name);
 
 /** The photo library: every photo by date, the people in them, and albums. */
 export function PhotosPage() {
@@ -37,6 +39,12 @@ export function PhotosPage() {
   const upload = usePhotoUpload();
   const input = useRef<HTMLInputElement>(null);
   const [dropping, setDropping] = useState(false);
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const add = (files: FileList | null) => {
+    const all = [...(files ?? [])];
+    setSkipped(all.filter((file) => !isPicture(file)).map((file) => file.name));
+    upload.add(all.filter(isPicture));
+  };
 
   const show = (next: UrlFilter) => navigate(photosHref(next));
   const count = (n: number) => n.toLocaleString(i18n.language);
@@ -68,7 +76,7 @@ export function PhotosPage() {
         if (!holdsFiles(e)) return;
         e.preventDefault();
         setDropping(false);
-        upload.add([...e.dataTransfer.files].filter(isPicture));
+        add(e.dataTransfer.files);
       }}
     >
       <PageHeader
@@ -88,10 +96,11 @@ export function PhotosPage() {
         accept={ACCEPT}
         aria-label={t('photos.add', 'Add photos')}
         onChange={(e) => {
-          upload.add([...(e.target.files ?? [])].filter(isPicture));
+          add(e.target.files);
           e.target.value = '';
         }}
       />
+      <SkippedFiles names={skipped} onDismiss={() => setSkipped([])} />
       {upload.progress ? (
         <ProgressBar
           label={t('photos.adding', { ...upload.progress, defaultValue: 'Adding photos: {{done}} of {{total}}' })}

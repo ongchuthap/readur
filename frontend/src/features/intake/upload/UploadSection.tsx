@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { useTranslation } from 'react-i18next';
 import {
@@ -14,9 +14,13 @@ import LanguageSelector from '../../../components/LanguageSelector';
 import { isShownLit, litReason, useLitCount } from '../../board/litStore';
 import { formatBytes } from '../shared/format';
 import { NameCell, Notice, ProgressCell, sharedStyles } from '../shared/parts';
-import { ACCEPT, ACCEPTED_EXTENSIONS, MAX_FILE_SIZE, MAX_FILE_SIZE_MB } from './uploadConfig';
+import { typeNames } from '../../../lib/readableTypes';
+import { acceptFor } from './uploadConfig';
+import { RejectedFiles } from './RejectedFiles';
+import { useUploadLimits } from './useUploadLimits';
 import { useUploadOptions } from './useUploadOptions';
-import { useUploadQueue, type UploadItem, type UploadStatus } from './useUploadQueue';
+import { useUploads } from './UploadProvider';
+import type { UploadItem, UploadStatus } from './useUploadQueue';
 import { useDocumentDrawer } from '../../document/drawer/DocumentDrawerContext';
 import styles from './Upload.module.css';
 
@@ -34,16 +38,15 @@ export function UploadSection() {
   const drawer = useDocumentDrawer();
   const optionsId = useId();
   const options = useUploadOptions();
+  const limits = useUploadLimits();
+  const accept = useMemo(() => acceptFor(limits.extensions), [limits]);
   useLitCount('document');
-  const queue = useUploadQueue(() => ({
-    labelIds: options.selectedLabels.map((l) => l.id),
-    languages: options.languages,
-  }));
+  const { queue } = useUploads();
 
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
     onDrop: queue.add,
-    accept: ACCEPT,
-    maxSize: MAX_FILE_SIZE,
+    accept,
+    maxSize: limits.maxFileSizeMb * 1024 * 1024,
     multiple: true,
     noClick: true,
     noKeyboard: true,
@@ -157,23 +160,15 @@ export function UploadSection() {
           {t('intake.upload.chooseFiles', 'Choose files')}
         </Button>
         <p className={styles.accepted}>
-          {ACCEPTED_EXTENSIONS.join(' · ')}
+          {typeNames(limits.extensions).join(' · ')}
           <span aria-hidden="true"> · </span>
           <span>
-            {t('intake.upload.maxSize', 'max {{size}} MB per file', { size: MAX_FILE_SIZE_MB })}
+            {t('intake.upload.maxSize', 'max {{size}} MB per file', { size: limits.maxFileSizeMb })}
           </span>
         </p>
       </div>
 
-      {queue.rejected ? (
-        <Notice
-          tone="danger"
-          live="alert"
-          title={t('intake.upload.rejected', 'Some files were not added')}
-        >
-          {queue.rejected}
-        </Notice>
-      ) : null}
+      <RejectedFiles files={queue.rejected} maxFileSizeMb={limits.maxFileSizeMb} />
 
       <section className={styles.options} aria-labelledby={optionsId}>
         <h2 id={optionsId} className={sharedStyles.heading}>

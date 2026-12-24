@@ -15,6 +15,7 @@ use crate::utils::sync_cancelled::{cancelled, is_cancelled};
 use super::{WebDAVService, SyncProgress};
 use super::paths::normalize_watch_folder;
 use super::directory_commit::PendingDirectoryCommit;
+use super::folder_contents::{fingerprint_folders, keep_changed};
 use super::service::{DiscoveryTracking, WebDAVScanResult};
 
 /// Normalize a path by removing trailing slashes for consistent comparison
@@ -29,10 +30,10 @@ fn root_row_path(folder_path: &str) -> String {
     normalize_watch_folder(folder_path)
 }
 
-/// True when `path` is one of `failed` or lies anywhere beneath one of them.
-fn is_within_failed(path: &str, failed: &[String]) -> bool {
+/// True when `path` is one of `folders` or lies anywhere beneath one of them.
+fn is_within(path: &str, folders: &[String]) -> bool {
     let path = normalize_path(path);
-    failed.iter().any(|f| {
+    folders.iter().any(|f| {
         let f = normalize_path(f);
         path == f || path.starts_with(&format!("{}/", f))
     })
@@ -115,11 +116,17 @@ struct Evaluation {
     decision: SmartSyncDecision,
     root_listing: Option<WebDAVScanResult>,
     root_changed: bool,
+    /// What the sync would find, where evaluating meant listing everything.
+    listed: Option<SmartSyncResult>,
 }
 
 impl Evaluation {
     fn deep_scan() -> Self {
-        Self { decision: SmartSyncDecision::RequiresSync(SmartSyncStrategy::FullDeepScan), root_listing: None, root_changed: false }
+        Self::of(SmartSyncDecision::RequiresSync(SmartSyncStrategy::FullDeepScan))
+    }
+
+    fn of(decision: SmartSyncDecision) -> Self {
+        Self { decision, root_listing: None, root_changed: false, listed: None }
     }
 }
 
@@ -192,14 +199,16 @@ impl SmartSyncService {
         folder_path: &str,
         _progress: Option<&SyncProgress>, // Simplified: no complex progress tracking
     ) -> Result<SmartSyncDecision> {
-        Ok(self.evaluate(user_id, webdav_service, folder_path).await?.decision)
+        Ok(self.evaluate(user_id, None, webdav_service, folder_path).await?.decision)
     }
 
     /// Compares the folder's own ETag and its immediate subdirectories' ETags
-    /// with the stored ones to decide what, if anything, needs scanning.
+    /// with the stored ones to decide what, if anything, needs scanning. Where
+    /// those say nothing about deeper folders, everything is listed instead.
     async fn evaluate(
         &self,
         user_id: Uuid,
+        source_id: Option<Uuid>,
         webdav_service: &WebDAVService,
         folder_path: &str,
     ) -> Result<Evaluation> {
@@ -219,7 +228,7 @@ impl SmartSyncService {
         let normalized_folder_path = normalize_path(folder_path);
         let relevant_dirs: HashMap<String, String> = known_directories
             .into_iter()
-            .filter(|dir| normalize_path(&dir.directory_path).starts_with(&normalized_folder_path))
+            .filter(|dir| is_within(&dir.directory_path, std::slice::from_ref(&normalized_folder_path)))
             .map(|dir| (normalize_path(&dir.directory_path), dir.directory_etag))
             .collect();
         
@@ -232,6 +241,17 @@ impl SmartSyncService {
         
         info!("[{}] Found {} known directories for smart sync comparison", 
               eval_request_id, relevant_dirs.len());
+
+        if !webdav_service.get_config().folder_etags_cover_subfolders() {
+            let mut result = self.perform_full_deep_scan(user_id, source_id, webdav_service, folder_path).await?;
+            let nothing_new = keep_changed(&mut result.files, &result.directory_commit.directory_rows, &relevant_dirs)
+                && result.failed_directories.is_empty();
+            return Ok(if nothing_new {
+                Evaluation::of(SmartSyncDecision::SkipSync)
+            } else {
+                Evaluation { listed: Some(result), ..Evaluation::deep_scan() }
+            });
+        }
         
         // Do a shallow discovery of the root folder to check immediate changes
         match webdav_service.discover_tree(folder_path, false, None).await {
@@ -318,7 +338,7 @@ impl SmartSyncService {
                     let eval_elapsed = evaluation_start.elapsed();
                     info!("[{}] ✅ Smart sync: No directory changes detected for '{}', sync can be skipped (evaluated in {:.2}s)", 
                           eval_request_id, folder_path, eval_elapsed.as_secs_f64());
-                    return Ok(Evaluation { decision: SmartSyncDecision::SkipSync, root_listing: None, root_changed: false });
+                    return Ok(Evaluation::of(SmartSyncDecision::SkipSync));
                 }
                 
                 // Determine strategy based on scope of changes
@@ -344,6 +364,7 @@ impl SmartSyncService {
                         decision: SmartSyncDecision::RequiresSync(SmartSyncStrategy::TargetedScan(targets)),
                         root_listing: Some(root_discovery),
                         root_changed,
+                        listed: None,
                     });
                 }
             }
@@ -401,7 +422,7 @@ impl SmartSyncService {
         match strategy {
             SmartSyncStrategy::FullDeepScan => {
                 info!("[{}] 🔍 Performing full deep scan for: '{}'", sync_request_id, folder_path);
-                self.perform_full_deep_scan(user_id, source_id, webdav_service, folder_path, _progress, sync_request_id).await
+                self.perform_full_deep_scan(user_id, source_id, webdav_service, folder_path).await
             }
             SmartSyncStrategy::TargetedScan(target_dirs) => {
                 info!("[{}] 🎯 Performing targeted scan of {} directories: {:?}", 
@@ -427,7 +448,7 @@ impl SmartSyncService {
         let eval_and_sync_start = Instant::now();
         let eval_sync_request_id = Uuid::new_v4();
 
-        let evaluation = self.evaluate(user_id, webdav_service, folder_path).await?;
+        let evaluation = self.evaluate(user_id, source_id, webdav_service, folder_path).await?;
         match evaluation.decision {
             SmartSyncDecision::SkipSync => {
                 let total_elapsed = eval_and_sync_start.elapsed();
@@ -436,7 +457,10 @@ impl SmartSyncService {
                 Ok(None)
             }
             SmartSyncDecision::RequiresSync(strategy) => {
-                let mut result = self.perform_smart_sync(user_id, source_id, webdav_service, folder_path, strategy, _progress).await?;
+                let mut result = match evaluation.listed {
+                    Some(result) => result,
+                    None => self.perform_smart_sync(user_id, source_id, webdav_service, folder_path, strategy, _progress).await?,
+                };
                 if evaluation.root_changed {
                     if let Some(listing) = evaluation.root_listing {
                         Self::absorb_root_listing(folder_path, listing, &mut result);
@@ -511,7 +535,7 @@ impl SmartSyncService {
     fn directories_to_persist(user_id: Uuid, scan: &WebDAVScanResult) -> Vec<CreateWebDAVDirectory> {
         scan.directories
             .iter()
-            .filter(|d| !is_within_failed(&d.relative_path, &scan.failed_directories))
+            .filter(|d| !is_within(&d.relative_path, &scan.failed_directories))
             .map(|d| CreateWebDAVDirectory {
                 user_id,
                 directory_path: d.relative_path.clone(),
@@ -530,11 +554,12 @@ impl SmartSyncService {
         source_id: Option<Uuid>,
         webdav_service: &WebDAVService,
         folder_path: &str,
-        _progress: Option<&SyncProgress>, // Simplified: no complex progress tracking
-        _request_id: Uuid,
     ) -> Result<SmartSyncResult> {
         let tracking = self.tracking(user_id, source_id);
-        let scan = webdav_service.discover_tree(folder_path, true, Some(&tracking)).await?;
+        let mut scan = webdav_service.discover_tree(folder_path, true, Some(&tracking)).await?;
+        if !webdav_service.get_config().folder_etags_cover_subfolders() {
+            fingerprint_folders(&mut scan);
+        }
         info!("Deep scan found {} files and {} directories in folder {} ({} directories failed)",
               scan.files.len(), scan.directories.len(), folder_path, scan.failed_directories.len());
 
@@ -693,15 +718,15 @@ mod tests {
     }
 
     #[test]
-    fn test_is_within_failed_matches_self_and_descendants_only() {
+    fn test_is_within_matches_self_and_descendants_only() {
         let failed = vec!["/Docs/Broken/".to_string()];
-        assert!(is_within_failed("/Docs/Broken", &failed));
-        assert!(is_within_failed("/Docs/Broken/", &failed));
-        assert!(is_within_failed("/Docs/Broken/deep/er/", &failed));
-        assert!(!is_within_failed("/Docs/BrokenToo", &failed));
-        assert!(!is_within_failed("/Docs", &failed));
-        assert!(!is_within_failed("/Docs/Ok/x", &failed));
-        assert!(!is_within_failed("/Docs/Ok/x", &[]));
+        assert!(is_within("/Docs/Broken", &failed));
+        assert!(is_within("/Docs/Broken/", &failed));
+        assert!(is_within("/Docs/Broken/deep/er/", &failed));
+        assert!(!is_within("/Docs/BrokenToo", &failed));
+        assert!(!is_within("/Docs", &failed));
+        assert!(!is_within("/Docs/Ok/x", &failed));
+        assert!(!is_within("/Docs/Ok/x", &[]));
     }
 
     #[test]

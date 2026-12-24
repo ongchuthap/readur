@@ -123,7 +123,7 @@ fn trim(path: &str) -> &str {
 }
 
 /// The directory a file path lies in, without trailing slash (`""` for the root).
-fn parent_dir(file_path: &str) -> &str {
+pub(super) fn parent_dir(file_path: &str) -> &str {
     let trimmed = trim(file_path);
     match trimmed.rfind('/') {
         Some(index) => &trimmed[..index],

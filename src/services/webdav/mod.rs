@@ -4,6 +4,7 @@ pub mod common; // Common utilities and shared functions
 pub mod config;
 pub mod directory_commit;
 pub mod fallback_etag;
+mod folder_contents;
 pub mod paths;
 pub mod service; 
 pub mod smart_sync;

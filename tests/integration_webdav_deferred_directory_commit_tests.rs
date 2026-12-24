@@ -19,11 +19,13 @@ use wiremock::{
     Mock, MockServer, ResponseTemplate,
 };
 
+/// A server whose folders' ETags change with anything below them.
+const DAV: &str = "/remote.php/dav/files/u";
 
 fn entry(href: &str, etag: &str, is_dir: bool) -> String {
     let resourcetype = if is_dir { "<d:resourcetype><d:collection/></d:resourcetype>" } else { "<d:resourcetype/>" };
     format!(
-        r#"<d:response><d:href>{href}</d:href><d:propstat><d:prop>
+        r#"<d:response><d:href>{DAV}{href}</d:href><d:propstat><d:prop>
             <d:getlastmodified>Tue, 29 Jul 2025 01:34:17 GMT</d:getlastmodified>
             <d:getetag>"{etag}"</d:getetag>{resourcetype}<d:getcontentlength>10</d:getcontentlength>
             <d:getcontenttype>text/plain</d:getcontenttype>
@@ -38,12 +40,12 @@ fn multistatus(entries: &[String]) -> String {
 /// Mounts a PROPFIND listing under both spellings a scan may request.
 async fn listing(server: &MockServer, dir: &str, response: ResponseTemplate) {
     for at in [dir.trim_end_matches('/').to_string(), format!("{}/", dir.trim_end_matches('/'))] {
-        Mock::given(method("PROPFIND")).and(path(at)).respond_with(response.clone()).mount(server).await;
+        Mock::given(method("PROPFIND")).and(path(format!("{DAV}{at}"))).respond_with(response.clone()).mount(server).await;
     }
 }
 
 async fn download(server: &MockServer, file: &str, response: ResponseTemplate) {
-    Mock::given(method("GET")).and(path(file)).respond_with(response).mount(server).await;
+    Mock::given(method("GET")).and(path(format!("{DAV}{file}"))).respond_with(response).mount(server).await;
 }
 
 fn ok_listing(entries: &[String]) -> ResponseTemplate {
@@ -95,7 +97,7 @@ async fn webdav_source(ctx: &TestContext, user_id: Uuid, server: &MockServer) ->
                     "file_extensions": ["txt"],
                     "auto_sync": false,
                     "sync_interval_minutes": 60,
-                    "server_type": "generic"
+                    "server_type": "nextcloud"
                 }),
             },
         )
@@ -116,7 +118,7 @@ async fn stored_rows(ctx: &TestContext, user_id: Uuid) -> BTreeMap<String, Strin
 }
 
 async fn propfind_count(server: &MockServer, dir: &str) -> usize {
-    let dir = dir.trim_end_matches('/');
+    let dir = format!("{DAV}{}", dir.trim_end_matches('/'));
     server
         .received_requests()
         .await

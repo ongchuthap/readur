@@ -198,6 +198,16 @@ impl WebDAVConfig {
         }
     }
 
+    /// Whether a folder's ETag changes with anything below it, at any depth.
+    /// Only Nextcloud and ownCloud do that; they are also recognised by the
+    /// address, whatever type the user picked.
+    pub fn folder_etags_cover_subfolders(&self) -> bool {
+        matches!(
+            self.server_type.as_deref(),
+            Some("nextcloud" | "owncloud")
+        ) || self.server_url.contains("/remote.php/")
+    }
+
     /// Returns alternative WebDAV URLs to try if the primary one fails
     /// This is used for fallback mechanisms when encountering 405 errors
     pub fn webdav_fallback_urls(&self) -> Vec<String> {

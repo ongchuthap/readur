@@ -14,6 +14,9 @@ use wiremock::{
     Mock, MockServer, ResponseTemplate,
 };
 
+/// A server whose folders' ETags change with anything below them.
+const DAV: &str = "/remote.php/dav/files/testuser";
+
 fn service_for(server: &MockServer) -> WebDAVService {
     let config = WebDAVConfig {
         server_url: server.uri(),
@@ -22,7 +25,7 @@ fn service_for(server: &MockServer) -> WebDAVService {
         watch_folders: vec!["/Documents".to_string()],
         file_extensions: vec![],
         timeout_seconds: 5,
-        server_type: Some("generic".to_string()),
+        server_type: Some("nextcloud".to_string()),
     };
     let retry = RetryConfig { max_retries: 0, initial_delay_ms: 1, max_delay_ms: 1, rate_limit_backoff_ms: 1, ..RetryConfig::default() };
     WebDAVService::new_with_retry(config, retry).expect("service")
@@ -32,7 +35,7 @@ fn service_for(server: &MockServer) -> WebDAVService {
 fn entry(href: &str, is_dir: bool) -> String {
     let resourcetype = if is_dir { "<d:resourcetype><d:collection/></d:resourcetype>" } else { "<d:resourcetype/>" };
     format!(
-        r#"<d:response><d:href>{href}</d:href><d:propstat><d:prop>
+        r#"<d:response><d:href>{DAV}{href}</d:href><d:propstat><d:prop>
             {resourcetype}<d:getcontentlength>10</d:getcontentlength>
         </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"#
     )
@@ -58,7 +61,7 @@ async fn create_user(ctx: &TestContext) -> Uuid {
 
 async fn mount_listings(server: &MockServer) {
     Mock::given(method("PROPFIND"))
-        .and(path("/Documents"))
+        .and(path(format!("{DAV}/Documents")))
         .respond_with(ResponseTemplate::new(207).set_body_string(multistatus(&[
             entry("/Documents/", true),
             entry("/Documents/Sub/", true),
@@ -67,7 +70,7 @@ async fn mount_listings(server: &MockServer) {
         .mount(server)
         .await;
     Mock::given(method("PROPFIND"))
-        .and(path("/Documents/Sub/"))
+        .and(path(format!("{DAV}/Documents/Sub/")))
         .respond_with(ResponseTemplate::new(207).set_body_string(multistatus(&[
             entry("/Documents/Sub/", true),
             entry("/Documents/Sub/nested.pdf", false),

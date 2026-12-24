@@ -40,6 +40,12 @@ impl ExtensionFilter {
         extension.trim().trim_start_matches('.').trim().to_lowercase()
     }
 
+    /// Whether some file passes this filter that `before` left out.
+    pub fn allows_more_than(&self, before: &Self) -> bool {
+        !before.allows_all()
+            && (self.allows_all() || self.allowed.iter().any(|ext| !before.allowed.contains(ext)))
+    }
+
     /// True when no extensions were configured, meaning every file is allowed.
     pub fn allows_all(&self) -> bool {
         self.allowed.is_empty()
@@ -95,6 +101,17 @@ mod tests {
         assert!(filter.matches_name("report.pdf"));
         assert!(filter.matches_name("README"));
         assert!(filter.matches_extension(""));
+    }
+
+    #[test]
+    fn allowing_more_means_a_type_that_was_left_out() {
+        let filter = |types: &[&str]| ExtensionFilter::new(types);
+        assert!(filter(&["pdf", "txt"]).allows_more_than(&filter(&["pdf"])));
+        assert!(filter(&["txt"]).allows_more_than(&filter(&["pdf"])));
+        assert!(filter(&[]).allows_more_than(&filter(&["pdf"])));
+        assert!(!filter(&["pdf"]).allows_more_than(&filter(&["txt", ".PDF"])));
+        assert!(!filter(&["pdf"]).allows_more_than(&filter(&[])));
+        assert!(!filter(&[]).allows_more_than(&filter(&[])));
     }
 
     #[test]

@@ -20,7 +20,10 @@ use crate::{
     services::s3_service::S3Service,
     services::sources::source_responses_for_user,
     services::webdav::WebDAVConfig,
-    utils::outbound::{validate_outbound_url, validate_outbound_url_for_config},
+    utils::{
+        extension_filter::ExtensionFilter,
+        outbound::{validate_outbound_url, validate_outbound_url_for_config},
+    },
     AppState,
 };
 
@@ -282,6 +285,12 @@ pub async fn update_source(
         }
     };
 
+    if source.source_type == SourceType::WebDAV
+        && file_types(&source).allows_more_than(&file_types(&existing))
+    {
+        look_at_all_folders_again(&state, auth_user.user.id).await;
+    }
+
     // Get document counts
     let (total_documents, total_documents_ocr) = state
         .db
@@ -298,6 +307,20 @@ pub async fn update_source(
         source_id, response.name
     );
     Ok(Json(response).into_response())
+}
+
+/// The file types a source imports.
+fn file_types(source: &Source) -> ExtensionFilter {
+    let listed = source.config["file_extensions"].as_array();
+    ExtensionFilter::new(listed.into_iter().flatten().filter_map(|ext| ext.as_str()))
+}
+
+/// Makes the next WebDAV sync list every folder. It skips folders that did not
+/// change, and those may hold files of a type that was not imported before.
+async fn look_at_all_folders_again(state: &AppState, user_id: Uuid) {
+    if let Err(e) = state.db.clear_webdav_directories(user_id).await {
+        warn!("Files of added types are only found in folders that change: {e}");
+    }
 }
 
 /// Delete a source

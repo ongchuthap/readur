@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 // @ts-expect-error: a plain .mjs helper shared with the CLI check, without type declarations.
 import { ACCENT_HUE_GAP, PAIRS, blockVars, check, contrast, hueFailures, hueOf, parseThemes } from '../../../../scripts/contrast-check.mjs';
@@ -59,18 +59,23 @@ describe('contrast-check script', () => {
   });
 });
 
-describe('older token names', () => {
-  it('stay defined as aliases of the new ones', () => {
-    const aliases = blockVars(css, '/* Older names') as Record<string, string>;
-    expect(aliases).toMatchObject({
-      ground: 'var(--bg)',
-      signal: 'var(--new)',
-      'signal-ink': 'var(--new-fg)',
-      'danger-bg': 'var(--danger-soft)',
-      focus: 'var(--accent)',
-      'btn-bg': 'var(--primary)',
-      'btn-fg': 'var(--primary-fg)',
-    });
+describe('names in use', () => {
+  const src = resolve(__dirname, '../..');
+  const read = (ending: RegExp) =>
+    (readdirSync(src, { recursive: true }) as string[])
+      .filter((file) => ending.test(file) && !file.includes('__tests__'))
+      .map((file) => [file, readFileSync(resolve(src, file), 'utf8')] as const);
+
+  it('are all defined, in the tokens, a stylesheet or a component', () => {
+    const sheets = read(/\.css$/);
+    const definition = /(--[a-z][\w-]*)['"]?\]?\s*[:,]/g;
+    const defined = new Set([...sheets, ...read(/\.tsx?$/)].flatMap(([, text]) => [...text.matchAll(definition)].map((m) => m[1])));
+    // React Aria sets the width of what opened a popover.
+    defined.add('--trigger-width');
+    const missing = sheets.flatMap(([file, text]) =>
+      [...text.matchAll(/var\((--[a-z][\w-]*)/g)].filter((m) => !defined.has(m[1])).map((m) => `${file}: ${m[1]}`),
+    );
+    expect(missing).toEqual([]);
   });
 });
 

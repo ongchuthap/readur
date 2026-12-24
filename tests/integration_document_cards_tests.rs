@@ -103,7 +103,11 @@ async fn lists_and_searches_say_who_and_when() {
     library.set_text(paper, 80).await;
     let profile = json!({ "correspondent": "Điện lực Đống Đa", "document_type": "Hoá đơn", "document_date": "2026-11-03" });
     library
-        .ok("PATCH", &format!("/api/knowledge/documents/{paper}"), profile)
+        .ok(
+            "PATCH",
+            &format!("/api/knowledge/documents/{paper}"),
+            profile,
+        )
         .await;
 
     let listed = library.get("/api/documents").await;

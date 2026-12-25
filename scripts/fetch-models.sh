@@ -22,8 +22,18 @@ lines="$hub/PaddlePaddle/PP-OCRv6_tiny_det_onnx/resolve/2ba1506c0380b8f0b03dd142
 letters="$hub/dekthedev/PP-OCRv5-mobile-rec-vi-synth-RK3588/resolve/6bf8e49a3e20eefc3b1f719b49038d22cba57706"
 mkdir -p "$directory"
 
+# Some versions of macOS have shasum only.
+if command -v sha256sum >/dev/null 2>&1; then
+    sum="sha256sum"
+elif command -v shasum >/dev/null 2>&1; then
+    sum="shasum -a 256"
+else
+    echo "sha256sum or shasum is needed to check the models" >&2
+    exit 1
+fi
+
 is_right() { # FILE SHA256
-    printf '%s  %s\n' "$2" "$1" | sha256sum -c - >/dev/null 2>&1
+    printf '%s  %s\n' "$2" "$1" | $sum -c - >/dev/null 2>&1
 }
 
 fetch() { # URL FILE SHA256
